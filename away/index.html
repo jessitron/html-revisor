@@ -14,31 +14,30 @@
   <body data-hrv="1">
     <h1 data-hrv="2">html-revisor away mode</h1>
     <p data-hrv="3">
-      Jess is away. This directory is scratch; she deletes it after review. Agents report on their own pages, in the shape <a data-hrv="4" href="FORMAT.md">FORMAT.md</a> gives.
+      The report on the away mode run you asked for. Delete <code>away/</code> when you've read it. Each agent has a page of its own, in the shape <a data-hrv="4" href="FORMAT.md">FORMAT.md</a> gives.
     </p>
     <section data-hrv="5" id="round-1">
       <h2 data-hrv="6">Round 1</h2>
       <h3 data-hrv="7">Summary</h3>
       <div data-hrv="8" id="round-1-summary">
         <p data-hrv="9">
-          Five yaks landed, each as one merge on main. Nothing was deployed, so the vendored copy in iterate-on-docs runs the old code.
+          You said "do an away mode run." Agents went through the open yaks, picked five that needed no decision from you, and did them, one agent to a task. The names are made up for the run. All five are merged to main and pushed. None is deployed, so the html-revisor you use day to day, the copy in iterate-on-docs, still runs the old code.
         </p>
         <ul data-hrv="10">
-          <!-- @AI: This does not tell me what tasks they worked on and what they did. Remember that the last thing I told you was "do an away mode run" and that is ALL the context I have. Speak from there. -->
           <li data-hrv="11">
-            Marshal Portwine: the save and reply rules moved from <code>server.mjs</code> into <code>domain/revision.mjs</code>, through the step port. Answers, span names, and attributes stay as they were.
+            <strong>Move the save rules into the domain</strong> (Marshal Portwine). This was recommendation 1 in <code>ASSESSMENT.html</code>. When a browser saved an edit or a reply, <code>server.mjs</code> decided whether it conflicted and what to answer: domain rules sitting in the orchestration tier. They now live in a new file, <code>domain/revision.mjs</code>, with tests of their own. Saving behaves as it did, with the same spans. The reply rules moved too, which goes past what the yak named.
           </li>
           <li data-hrv="12">
-            Ottoline Slice: the generated edit tests split into two files. Suite wall time went from 8.8 s to about 5.4 s.
+            <strong>Shorten the test suite</strong> (Ottoline Slice). One file of generated edit tests took about 8 s, and the suite can't finish before its slowest file. That file is now two. The suite went from 8.8 s to about 5.4 s, short of the "near 4 s" the yak hoped for: test files run slower side by side, and nobody knows why yet.
           </li>
           <li data-hrv="13">
-            Lazarus Quill: <code>hrv.reverted</code> on <code>save markdown</code>, which a yak had marked done without landing. The yak was reopened and closed on the real work.
+            <strong>Land a telemetry attribute that never arrived</strong> (Lazarus Quill). A yak said a save made by the Revert button would carry <code>hrv.reverted</code>, so Honeycomb could tell Reverts from typing. It was marked done on October 18, but the commit stayed on an unmerged branch. The agent reopened the yak, ported the work to main, and added tests. Nobody has seen it in a real browser or in Honeycomb; that check is a yak for you.
           </li>
           <li data-hrv="14">
-            Hargreaves Sockpuller: <code>live-notice.test.mjs</code> went from 3.8 s to 2.2 s.
+            <strong>Shorten a second slow test file</strong> (Hargreaves Sockpuller). <code>live-notice.test.mjs</code> went from 3.8 s to 2.2 s by cutting its fixed pauses. The suite's total didn't move, because other files set it. The yak also asked for waits on a condition in place of fixed pauses, and the last of those pauses stayed.
           </li>
           <li data-hrv="15">
-            Mildred Lopper: the <code>check base</code> span is gone. <code>set directive</code> keeps its span until Jess decides.
+            <strong>Remove a span too short to earn its place</strong> (Mildred Lopper). You had said to remove the server step spans that never pass 1 ms. By the measurements, only <code>check base</code> qualified, and it's gone. <code>set directive</code> reached 1.17 ms once, so it stays until you decide.
           </li>
         </ul>
         <p data-hrv="16">
