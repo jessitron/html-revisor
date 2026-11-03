@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="176" lang="en">
+<html data-hrv-next="179" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor away mode</title>
@@ -45,42 +45,18 @@
         </p>
       </div>
       <h3 data-hrv="161">What needs you</h3>
-      <p data-hrv="162">Three things. Each says how it got here.</p>
-      <div data-hrv="163" id="round-1-needs-you">
-        <h4 data-hrv="164">Your October changes to the telemetry page never reached main</h4>
-        <p data-hrv="165">
-          <strong>How it got here.</strong> <code>OBSERVABILITY.html</code> is the public page that explains html-revisor's telemetry. On October 17 you iterated on it in a side worktree and left three directives. The agent carried them out on that branch, but the branch was never merged, so main's page doesn't have them. This run found that while rescuing <code>hrv.reverted</code> from the same branch.
-        </p>
-        <p data-hrv="166">
-          <strong>The three directives.</strong> Take your own Honeycomb team, environment, and <code>.be</code> out of the prose: "That environment is mine. This document is published on the internet. This information is not sensitive, but it can be confusing." Add a picture: html-revisor sends spans to Honeycomb, a person queries it and says "ah, I see what is happening." And "this document needs SECTIONS": one section per span, so you can direct a span as a unit.
-        </p>
-        <p data-hrv="167">
-          <strong>What's left.</strong> The commits don't apply to today's page, so each has to be redone. An agent can do that with no help from you; yak <code>lhk5</code> holds it. One thing is your call: the page's Honeycomb query links name your team and environment in their URLs, and the first directive's commit left them that way on purpose.
-        </p>
-        <p data-hrv="168">
-          <!-- @AI: it hasn't run the yak? oh dear. Yes, these are fine -->
-          <strong>I recommend</strong> keeping the links, since they're how you use the page, and you called the information not sensitive. <strong>Tell me</strong> if you want them out. Otherwise there's nothing to do but let an agent run the yak.
-        </p>
-        <h4 data-hrv="169">Check <code>hrv.reverted</code> in a real browser</h4>
-        <p data-hrv="170">
-          <!-- @AI: you can use a browser. You can use Honeycomb. Why do you need me for this? -->
-          <strong>How it got here.</strong> The Revert button in the box puts a scope back to its committed words, and that goes out as an ordinary save. <code>hrv.reverted</code> marks those saves in Honeycomb. The suite tests it in a fake tab, which takes a different code path from Chrome's: in Chrome, Revert types the words through the browser's own insert command, and the save only gets marked if that command's input event fires first. So the tests can pass while Chrome doesn't mark the save. The agents can't drive Chrome, so this one is yours, in yak <code>adx2</code>.
-        </p>
-        <p data-hrv="171">
-          <strong>What to do, about two minutes.</strong> From this repo, run the telemetry command in README's Telemetry section, which starts <code>./run</code> with <code>HRV_TELEMETRY=1</code>. The copy you use day to day has the old code, so it has to be this one. Open a page, edit a scope, wait for it to say saved, and press Revert. In Honeycomb, the second <code>save markdown</code> span should have <code>hrv.reverted = true</code>.
-        </p>
-        <p data-hrv="175">
-          <strong>If you do nothing.</strong> Your Reverts may go unmarked, and they'd count as ordinary saves in your queries. Nothing else depends on it.
-        </p>
-        <h4 data-hrv="172">Old worktrees and servers can go</h4>
-        <p data-hrv="173">
-          <strong>How it got here.</strong> October sessions left them behind, and this run touched none of them. Worktrees <code>agent-a5e579ab3090ce628</code>, <code>design-revert</code>, <code>observability-doc</code>, and <code>telemetry-client</code> are merged. Five old servers still run: pids 18193 and 18349 (from <code>observability-revert</code>), 69179 (<code>observability-doc</code>), 73789 (<code>box-session</code>), and the two from this run's tests, 58099 and 58109.
-        </p>
-        <p data-hrv="174">
-          <!-- @AI: yes please -->
-          <strong>I recommend</strong> removing the four merged worktrees and stopping those servers. Say so and I will. <code>observability-revert</code> stays until the telemetry page yak is done, since it holds that work.
-        </p>
-      </div>
+      <p data-hrv="162">Nothing now. All three asks are done.</p>
+      <ul data-hrv="163" id="round-1-needs-you">
+        <li data-hrv="176">
+          <strong>Your October changes to the telemetry page:</strong> on main, redone on today's page. Your team, environment, and <code>.be</code> are out of the prose, the picture is in, and each span has its own section. The query links keep your team and environment, as you confirmed.
+        </li>
+        <li data-hrv="177">
+          <strong><code>hrv.reverted</code> in a real browser:</strong> checked in Chrome, on main's code. An edit and then a Revert gave two <code>save markdown</code> spans in Honeycomb, the first with <code>hrv.reverted = false</code> and the second <code>true</code>.
+        </li>
+        <li data-hrv="178">
+          <strong>Old worktrees and servers:</strong> the four merged worktrees are removed, and the six servers are stopped.
+        </li>
+      </ul>
       <h3 data-hrv="17">Guesses, for the record</h3>
       <p data-hrv="18">
         The calls agents made along the way. Nothing here needs you: anything that does is under "What needs you" above.
