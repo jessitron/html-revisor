@@ -73,7 +73,7 @@ export function revise(text, change, kind, author, step = justRun) {
   const checked = check(el, change, kind, author);
   if (checked.conflict) return checked;
   const ended = kind === 'resolve' ? threadOf(el, author) : [];
-  if (kind === 'directive') step('set directive', () => setDirective(el, change.directive, author));
+  if (kind === 'directive') setDirective(el, change.directive, author);
   if (kind === 'resolve') step('resolve', () => removeThread(el, author));
   const revised = kind === 'markdown' ? reviseMarkdown(document, el, change, checked.spilled, author, step) : { document, changed: around([el]), answer: {} };
   if (!revised) return { refused: 'markdown edits need a scope under 4 KB and non-blank markdown' };
