@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="175" lang="en">
+<html data-hrv-next="176" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor away mode</title>
@@ -62,10 +62,13 @@
         </p>
         <h4 data-hrv="169">Check <code>hrv.reverted</code> in a real browser</h4>
         <p data-hrv="170">
-          <strong>How it got here.</strong> The Revert button in the box puts a scope back to its committed words, and that goes out as an ordinary save. <code>hrv.reverted</code> marks those saves in Honeycomb. It's tested in the fake tab the suite uses, and no real browser has sent it. The agents can't drive Chrome, so this one is yours, in yak <code>adx2</code>.
+          <strong>How it got here.</strong> The Revert button in the box puts a scope back to its committed words, and that goes out as an ordinary save. <code>hrv.reverted</code> marks those saves in Honeycomb. The suite tests it in a fake tab, which takes a different code path from Chrome's: in Chrome, Revert types the words through the browser's own insert command, and the save only gets marked if that command's input event fires first. So the tests can pass while Chrome doesn't mark the save. The agents can't drive Chrome, so this one is yours, in yak <code>adx2</code>.
         </p>
         <p data-hrv="171">
-          <strong>What to do, after a deploy.</strong> Open a page with telemetry on, edit a scope, press Revert, and look for <code>hrv.reverted = true</code> on <code>save markdown</code> in Honeycomb. It can't happen before a deploy, because the copy you run has the old code. I recommend waiting until you deploy for other reasons.
+          <strong>What to do, about two minutes.</strong> From this repo, run the telemetry command in README's Telemetry section, which starts <code>./run</code> with <code>HRV_TELEMETRY=1</code>. The copy you use day to day has the old code, so it has to be this one. Open a page, edit a scope, wait for it to say saved, and press Revert. In Honeycomb, the second <code>save markdown</code> span should have <code>hrv.reverted = true</code>.
+        </p>
+        <p data-hrv="175">
+          <strong>If you do nothing.</strong> Your Reverts may go unmarked, and they'd count as ordinary saves in your queries. Nothing else depends on it.
         </p>
         <h4 data-hrv="172">Old worktrees and servers can go</h4>
         <p data-hrv="173">
