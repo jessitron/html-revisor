@@ -37,6 +37,7 @@
             <strong>Shorten a second slow test file</strong> (Hargreaves Sockpuller). <code>live-notice.test.mjs</code> went from 3.8 s to 2.2 s by cutting its fixed pauses. The suite's total didn't move, because other files set it. The yak also asked for waits on a condition in place of fixed pauses, and the last of those pauses stayed.
           </li>
           <li data-hrv="15">
+            <!-- @AI: that is also too short to keep -->
             <strong>Remove a span too short to earn its place</strong> (Mildred Lopper). You had said to remove the server step spans that never pass 1 ms. By the measurements, only <code>check base</code> qualified, and it's gone. <code>set directive</code> reached 1.17 ms once, so it stays until you decide.
           </li>
         </ul>
@@ -125,15 +126,21 @@
           The architecture changed: <code>OVERVIEW.html</code> and <code>README.md</code> show <code>domain/revision.mjs</code>.
         </li>
         <li data-hrv="69">
+          <!-- @AI: don't know what you're talking about -->
           Your three directives from the <code>observability-revert</code> loop never reached main, and they are in yak <code>observabilityhtml-jesss-three-directives-left-on-worktree-observability-revert-lhk5</code>. One of them: the public page names your team and environment. That yak covers the prose. The page's Honeycomb query links name them too, in their URLs, and Lazarus Quill's new link is one more.
         </li>
         <li data-hrv="70">
+          <!-- @AI: this sounds fine -->
           Hargreaves Sockpuller's yak goal was partly unmet: <code>none()</code> stays a fixed wait, and the keep-alive theory was wrong. Close takes under 1 ms in that file.
         </li>
         <li data-hrv="71">
+          <!-- @AI: close enough. Clean up related yaks, we're good on test run time. -->
           Ottoline Slice's result fell short of the yak's "near 4 s": three files tie at about 5.3 s. Yak <code>why-do-computing-test-files-run-a-quarter-longer-side-by-side-y5ow</code> holds the open question.
         </li>
         <li data-hrv="72">
+          <!-- @AI: is it time to clean up TESTING.html? 
+Now that we're done optimizing the tests, we only need to document the testing strategies, including how to keep it fast.
+Test counts and timings should be dated as records for future comparison, not kept up-to-date every time we add a test -->
           <code>TESTING.html</code> is stale by three tests: it says 279, and the <code>client-sync.test.mjs</code> bar says 18 where the file has 21. Hargreaves Sockpuller measured on a branch without Lazarus Quill's tests. Yak: <code>testinghtml-says-279-tests-the-suite-has-282-rfpz</code>.
         </li>
         <li data-hrv="73">
