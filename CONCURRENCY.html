@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="151" lang="en">
+<html data-hrv-next="153" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
@@ -273,16 +273,22 @@
         </p>
         <ul data-hrv="135">
           <li data-hrv="136">
-            The tab's picture of the page goes stale. It can't show what anyone else wrote, so its bases, its boxes, and its Announcements all speak from an old page.
+            The tab's picture of the page goes stale. It can't show what anyone else wrote, so its bases, its boxes, and its Announcements all speak from an old page. -&gt; we need live updates, along with an "ack/view previous/reject change" button on them. ack removes the box that marks the update. The ... dangit what's the box in the bottom right called? it needs to take me to the next change as well
           </li>
           <li data-hrv="137">
-            No one keeps the order of changes. You can't ask what the agent changed since you looked, and the agent can't ask what you changed since it read.
+            No one keeps the order of changes. You can't ask what the agent changed since you looked, and the agent can't ask what you changed since it read. -&gt; yeah the server needs to feed the agent info (it was doing that with stdout in the last attempt) about what changed. And i need notices as above.
           </li>
           <li data-hrv="138">
-            The agent has no way to change content through the server. It has one for replies alone.
+            The agent has no way to change content through the server. It has one for replies alone. -&gt; yep it has to route change through the server.
           </li>
           <li data-hrv="139">
-            Turn-taking is built in all over: reload to see the agent's work, commits at turn ends, the formatter rewriting the whole file, IDs handed out on page load.
+            Turn-taking is built in all over: reload to see the agent's work, commits at turn ends, the formatter rewriting the whole file, IDs handed out on page load. -&gt; yep, all this needs to change.
+          </li>
+          <li data-hrv="151">
+            do you see the prior implementation? It had some useful design decisions in it, colors and stuff. We can resurrect those but we need more.
+          </li>
+          <li data-hrv="152">
+            the part about seeing agent changes in the file and being able to ack them, is particularly urgent. Needs design work too.
           </li>
         </ul>
       </div>
@@ -294,19 +300,26 @@
           My guess: a command of the same kind for content. “Replace this scope with this HTML, starting from this base”, plus “add this after that scope” and “remove this scope”. The agent reads a scope through the server too, which is where it gets the base. A refusal carries what the scope holds now, so the agent can redo its change on top.
         </p>
         <p data-hrv="143" class="guess">
+          <!-- @AI: nope we are taking this off the filesystem.
+but there's another complication: I still want frequent commits so that directives and changes aren't lost. Except some people might not, and when we don't NEED git diff for the turn-taking, this becomes optional. Configurable. It's an open question. -->
           The other way: the agent edits its own copy of the file with its usual tools and hands the server the whole copy; the server works out which scopes changed and takes each one that doesn't conflict. Kinder to the agent, and harder to get right. I'd build the first, and the second can sit on top of it later.
         </p>
       </div>
       <div data-hrv="144" class="question">
         <p data-hrv="145">
+          <!-- @AI: yikes. yeah because it did not handle concurrent edits. -->
           Does a directive save when the content under it changed? In the trial, the directive lost in conflict was refused 25 times because the agent had changed that paragraph: the server refuses any save, a directive too, whose base doesn't match.
         </p>
         <p data-hrv="146" class="guess">
+          <!-- @AI: good idea -->
           My guess: a directive is your words about the element, not a change to its content, so it saves every time. The Announcement tells the agent which content you were looking at when you wrote it.
         </p>
       </div>
       <div data-hrv="112" class="question">
         <p data-hrv="113">
+          <!-- @AI: this is a subset of the live updates that are needed. If I'm actively working on an edit, i don't want it to reload live, I want a button to see the new thing instead. 
+hmm, maybe I should always have a button. Yeah, let's start with "there are changes for this element" and a "load them" button for all new changes, then I can see the page change under me.
+Meanwhile if I reload the page, all changes should come in but still be marked so I can ack them. -->
           An agent change lands on the scope whose box you have open. You said: something flashy around it, telling you to reload.
         </p>
         <p data-hrv="147" class="guess">
@@ -315,6 +328,7 @@
       </div>
       <div data-hrv="148" class="question">
         <p data-hrv="149">
+          <!-- @AI: see all above :-) -->
           Is seeing what the agent changed part of this work? Three yaks ask for it: “urgent: a way for the AI to show me what changed and let me dismiss the notification as I look at it” (yours, today, with no notes on it yet), “Agent edits are visible: green crosshairs until marked seen”, and “Mark what the agent changed: this turn bright, last turn faint, clearable”.
         </p>
         <p data-hrv="150" class="guess">
