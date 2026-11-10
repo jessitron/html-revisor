@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="221" lang="en">
+<html data-hrv-next="339" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
@@ -30,6 +30,9 @@
   svg .danger { stroke: var(--danger); stroke-width: 2; }
   svg .danger-text { fill: var(--danger); font-weight: 600; }
   svg .you-text { fill: var(--you); font-weight: 600; }
+  svg .new-box { stroke: var(--server); }
+  svg .name { font-weight: 600; font-size: 13px; }
+  .words td:nth-child(3) { width: 30%; color: var(--muted); font-size: 13px; }
   svg .lane { stroke: var(--line); stroke-width: 1; }
   svg .think { stroke: var(--agent); stroke-width: 6; opacity: .45; }
   svg .head { fill: var(--muted); }
@@ -258,28 +261,24 @@
           <tr>
             <td data-hrv="153">How does the agent change content?</td>
             <td data-hrv="154">
-              Through the server, one scope per command: replace it, add after it, remove it. The agent's changes come off the filesystem: it edits no file, the live one or a copy.
+              Through the server, one scope per command: replace it, add after it, remove it, move it. A move with the contents unchanged is a move, not a content change. The agent's changes come off the filesystem: it edits no file, the live one or a copy.
             </td>
           </tr>
           <tr>
             <td data-hrv="155">Does a directive save over changed content?</td>
             <td data-hrv="156">
-              <!-- @AI: so it doesn't overwrite the changed content, it just succeeds at the save. The announcement includes the version ... ooh should we put versions on the scopes now? -->
-              Yes, every time. A directive is your words about the element, not a change to it. The Announcement says which content you were looking at.
+              Yes, every time, and it leaves the changed content as it is. A directive is your words about the element, not a change to it. Its Announcement carries the version of the content you were looking at.
             </td>
           </tr>
           <tr>
             <td data-hrv="157">How do you see an agent change?</td>
             <td data-hrv="158">
-              Nothing moves under you. The tab says there are changes for that element, and one button loads all the new ones. A loaded change wears a mark with three actions: ack, view previous, reject. Ack takes the mark off. A reload loads every change, each still marked.
+              Nothing moves under you. A changed element wears a mark, green crop marks, and keeps showing what you last saw until you click show. Once shown, the change offers ack, view previous, and reject. Ack takes the mark off. A reload shows the newest of everything, each change still marked and waiting for its ack.
             </td>
           </tr>
           <tr>
             <td data-hrv="159">How do you find the next change?</td>
-            <td data-hrv="160">
-              <!-- @AI: docket! that's the domain term -->
-              The docket, the box at the bottom right, counts them and takes you to the next.
-            </td>
+            <td data-hrv="160">The docket counts them and takes you to the next.</td>
           </tr>
           <tr>
             <td data-hrv="161">How does the agent hear what you did?</td>
@@ -299,6 +298,30 @@
               Seeing the agent's changes in the page and acking them. It's urgent, and it needs design work.
             </td>
           </tr>
+          <tr>
+            <td data-hrv="221">Where does the page live?</td>
+            <td data-hrv="222">
+              In the server's memory. The server writes the file when convenient, which may be every change. So the server knows much more than the current content: the changes, who made each, and which ones you haven't acked. Server memory is a fine place for all of it.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="223">Who commits?</td>
+            <td data-hrv="224">
+              The server, by a setting. To start, two choices: commit every change, or leave committing to the agent. Later the git setups that iterate-on-docs spells out for the agent (in place, squash, branch and merge, shadow) can move into the server's code.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="225">You edit content the agent changed, unseen?</td>
+            <td data-hrv="226">
+              Yours wins, and the agent's change is passed over. The green crop marks go when you start changing the content, and come back if you undo your way to where you started; then you can still show the agent's change. A directive there is no conflict.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="227">Does a change say why?</td>
+            <td data-hrv="228">
+              Provenance is kept. Every change gets an ID, an Announcement carries it, and the agent names the change it answers when it hands over its own. The “why?” on a mark is built later; the IDs are there from the start.
+            </td>
+          </tr>
         </tbody>
       </table>
       <p data-hrv="134" class="note">
@@ -308,24 +331,24 @@
     <section data-hrv="167" id="lifecycle">
       <h2 data-hrv="168">An agent change, start to ack</h2>
       <p data-hrv="169" class="note">
-        Your answers drawn as one path. Magenta words are your actions. The reject branch is my guess.
+        Your answers drawn as one path. Magenta words are your actions. A reload takes every new change straight to shown.
       </p>
       <svg data-hrv="170" viewBox="0 0 900 260" role="img" aria-label="An agent change goes to the server, lands in the file while the tab says changes are waiting, is loaded and shown with a mark, and is acked to a plain page or rejected back to the previous content.">
         <rect data-hrv="171" class="box agent-box" x="20" y="40" width="170" height="70" rx="8"></rect>
         <text data-hrv="172" x="105" y="70" text-anchor="middle">Agent hands the</text>
         <text data-hrv="173" x="105" y="90" text-anchor="middle">server one scope</text>
         <rect data-hrv="174" class="box server-box" x="250" y="40" width="170" height="70" rx="8"></rect>
-        <text data-hrv="175" x="335" y="70" text-anchor="middle">In the file</text>
-        <text data-hrv="176" x="335" y="90" text-anchor="middle" class="muted">tab: changes waiting</text>
+        <text data-hrv="175" x="335" y="70" text-anchor="middle">New: marked, not shown</text>
+        <text data-hrv="176" x="335" y="90" text-anchor="middle" class="muted">you see what you last saw</text>
         <rect data-hrv="177" class="box agent-box" x="480" y="40" width="170" height="70" rx="8"></rect>
-        <text data-hrv="178" x="565" y="70" text-anchor="middle"><!-- @AI: now I want it marked and NOT shown until I click show (except on page reload, that gives me the newest, with its little docket or something for ack/see previous/reject) -->Shown, with a mark</text>
-        <text data-hrv="179" x="565" y="90" text-anchor="middle" class="muted">and view previous</text>
+        <text data-hrv="178" x="565" y="70" text-anchor="middle">Shown, still marked</text>
+        <text data-hrv="179" x="565" y="90" text-anchor="middle" class="muted">ack · previous · reject</text>
         <rect data-hrv="180" class="box" x="710" y="40" width="170" height="70" rx="8"></rect>
         <text data-hrv="181" x="795" y="70" text-anchor="middle">Plain page</text>
         <text data-hrv="182" x="795" y="90" text-anchor="middle" class="muted">mark gone</text>
         <path data-hrv="183" class="arrow" d="M190 75 L248 75" marker-end="url(#head)"></path>
         <path data-hrv="184" class="arrow" d="M420 75 L478 75" marker-end="url(#head)"></path>
-        <text data-hrv="185" x="449" y="62" text-anchor="middle" class="you-text">Load</text>
+        <text data-hrv="185" x="449" y="62" text-anchor="middle" class="you-text">Show</text>
         <text data-hrv="186" x="449" y="130" text-anchor="middle" class="muted">or a reload</text>
         <path data-hrv="187" class="arrow" d="M650 75 L708 75" marker-end="url(#head)"></path>
         <text data-hrv="188" x="679" y="62" text-anchor="middle" class="you-text">Ack</text>
@@ -341,12 +364,12 @@
       </svg>
     </section>
     <section data-hrv="198" id="prototype">
-      <h2 data-hrv="199">
-        <!-- @AI: this is a great opportunity for linking to it so I can see pictures -->
-        What the replies prototype gives us
-      </h2>
+      <h2 data-hrv="199">What the replies prototype gives us</h2>
       <p data-hrv="200" class="note">
         You asked whether I see the prior implementation. It is on main, behind <code>--replies</code>, and REPLY-DESIGN.html draws it. These carry over to agent changes; the rest needs design.
+      </p>
+      <p data-hrv="229" class="note">
+        Pictures, on the published copy, which matches main: <a data-hrv="230" href="https://jessitron.github.io/html-revisor/REPLY-DESIGN.html#box" target="_blank">the box with a thread</a>, <a data-hrv="231" href="https://jessitron.github.io/html-revisor/REPLY-DESIGN.html#marker" target="_blank">the marker's three glyphs</a>, <a data-hrv="232" href="https://jessitron.github.io/html-revisor/REPLY-DESIGN.html#docket" target="_blank">the docket's replies row</a>, <a data-hrv="233" href="https://jessitron.github.io/html-revisor/REPLY-DESIGN.html#flow" target="_blank">the flow of one directive</a>. ⌘-click a link to follow it; a plain click opens a box on it.
       </p>
       <ul data-hrv="201">
         <li data-hrv="202">
@@ -362,10 +385,155 @@
           The server pushing each change it makes to the open tab, and refusing a stale reply with what the thread holds now.
         </li>
         <li data-hrv="206">
-          <!-- @AI: ooh I had forgotten the 'why' idea, neat! We can implement it later, but keep it in mind; provenance should be kept -->
           From the yaks: green crop marks on an element the agent changed, until you mark it seen. And a “why?” on each mark that leads to the directive that caused the change.
         </li>
       </ul>
+    </section>
+    <section data-hrv="234" id="model">
+      <h2 data-hrv="235">The domain model</h2>
+      <p data-hrv="236">
+        Today's model is in the code, in <code>domain/</code>, and nowhere drawn. It knows a page, its elements and scopes, directives and threads, and one save at a time. It has no word for who made a change, no memory of changes once they land, and no way to say “the agent's change, which you haven't seen”.
+      </p>
+      <p data-hrv="237" class="note">
+        A proposal, with the new parts outlined in blue. Every word here is up for correction.
+      </p>
+      <svg data-hrv="238" viewBox="0 0 900 440" role="img" aria-label="A writer makes a change. A change is kept in the log and told as an Announcement. A change changes a scope. The page holds scopes and is saved as the file. An agent change is new, shown, acked, rejected, passed over, or refused.">
+        <rect data-hrv="239" class="box" x="20" y="30" width="170" height="80" rx="8"></rect>
+        <text data-hrv="240" class="name" x="32" y="55">Writer</text>
+        <text data-hrv="241" class="muted" x="32" y="77">you · the agent</text>
+        <text data-hrv="242" class="muted" x="32" y="95">the disk?</text>
+        <rect data-hrv="243" class="box new-box" x="250" y="30" width="230" height="150" rx="8"></rect>
+        <text data-hrv="244" class="name" x="262" y="55">Change</text>
+        <text data-hrv="245" class="muted" x="262" y="77">its ID, its writer</text>
+        <text data-hrv="246" class="muted" x="262" y="95">a scope, and the version it starts from</text>
+        <text data-hrv="247" class="muted" x="262" y="113">cause: the change it answers</text>
+        <text data-hrv="248" class="muted" x="262" y="139">content · move · directive · reply</text>
+        <text data-hrv="249" class="muted" x="262" y="157">resolve · ack · reject</text>
+        <rect data-hrv="250" class="box new-box" x="540" y="30" width="130" height="80" rx="8"></rect>
+        <text data-hrv="251" class="name" x="552" y="55">Log</text>
+        <text data-hrv="252" class="muted" x="552" y="77">every change,</text>
+        <text data-hrv="253" class="muted" x="552" y="95">in order</text>
+        <rect data-hrv="254" class="box" x="730" y="30" width="150" height="80" rx="8"></rect>
+        <text data-hrv="255" class="name" x="742" y="55">Announcement</text>
+        <text data-hrv="256" class="muted" x="742" y="77">a change, told to</text>
+        <text data-hrv="257" class="muted" x="742" y="95">the other writer</text>
+        <path data-hrv="258" class="arrow" d="M190 70 L248 70" marker-end="url(#head)"></path>
+        <text data-hrv="259" x="219" y="60" text-anchor="middle">makes</text>
+        <path data-hrv="260" class="arrow" d="M480 70 L538 70" marker-end="url(#head)"></path>
+        <text data-hrv="261" x="509" y="60" text-anchor="middle">kept in</text>
+        <path data-hrv="262" class="arrow" d="M670 70 L728 70" marker-end="url(#head)"></path>
+        <text data-hrv="263" x="699" y="60" text-anchor="middle">told as</text>
+        <rect data-hrv="264" class="box" x="20" y="250" width="170" height="60" rx="8"></rect>
+        <text data-hrv="265" class="name" x="32" y="275">Page</text>
+        <text data-hrv="266" class="muted" x="32" y="295">live, in the server</text>
+        <rect data-hrv="267" class="box" x="20" y="360" width="170" height="60" rx="8"></rect>
+        <text data-hrv="268" class="name" x="32" y="385">File</text>
+        <text data-hrv="269" class="muted" x="32" y="405">written when convenient</text>
+        <path data-hrv="270" class="arrow" d="M105 310 L105 358" marker-end="url(#head)"></path>
+        <text data-hrv="271" x="115" y="340">saved as</text>
+        <rect data-hrv="272" class="box" x="250" y="250" width="230" height="130" rx="8"></rect>
+        <text data-hrv="273" class="name" x="262" y="275">Scope</text>
+        <text data-hrv="274" class="muted" x="262" y="297">version: its last content change</text>
+        <text data-hrv="275" class="muted" x="262" y="315">content, edited as markdown</text>
+        <text data-hrv="276" class="muted" x="262" y="333">thread: directives and replies</text>
+        <text data-hrv="277" class="muted" x="262" y="351">an ID, and IDs inside it</text>
+        <path data-hrv="278" class="arrow" d="M190 280 L248 280" marker-end="url(#head)"></path>
+        <text data-hrv="279" x="219" y="270" text-anchor="middle">holds</text>
+        <path data-hrv="280" class="arrow" d="M365 180 L365 248" marker-end="url(#head)"></path>
+        <text data-hrv="281" x="375" y="220">changes</text>
+        <rect data-hrv="282" class="box new-box" x="540" y="230" width="340" height="170" rx="8"></rect>
+        <text data-hrv="283" class="name" x="552" y="255">An agent change is</text>
+        <text data-hrv="284" class="muted" x="552" y="279">new: in the page, marked, not shown to you</text>
+        <text data-hrv="285" class="muted" x="552" y="299">shown: on view, still marked</text>
+        <text data-hrv="286" class="muted" x="552" y="319">acked: you saw it; the mark is gone</text>
+        <text data-hrv="287" class="muted" x="552" y="339">rejected: you saw it and said no</text>
+        <text data-hrv="288" class="muted" x="552" y="359">passed over: you edited the scope, unseen</text>
+        <text data-hrv="289" class="muted" x="552" y="379">refused: you changed the scope first</text>
+        <path data-hrv="290" class="arrow" d="M480 165 L598 228" marker-end="url(#head)"></path>
+      </svg>
+      <table data-hrv="291" class="words">
+        <thead>
+          <tr>
+            <th data-hrv="292">Word</th>
+            <th data-hrv="293">Means</th>
+            <th data-hrv="294">Where it stands</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td data-hrv="295">change</td>
+            <td data-hrv="296">
+              One thing a writer did to the page: content, a move, a directive, a reply, a resolve, an ack, a reject. It has an ID and it is kept.
+            </td>
+            <td data-hrv="297">In the code as the body of one save, gone once it lands.</td>
+          </tr>
+          <tr>
+            <td data-hrv="298">writer</td>
+            <td data-hrv="299">Who made a change: you, the agent, and maybe the disk.</td>
+            <td data-hrv="300">
+              New. “Author” is taken: <code>--author</code> sets the directive's prefix.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="301">log</td>
+            <td data-hrv="302">
+              The changes, in order, in the server's memory. It is how each writer finds out what the other did.
+            </td>
+            <td data-hrv="303">New. The name is a first try.</td>
+          </tr>
+          <tr>
+            <td data-hrv="304">version</td>
+            <td data-hrv="305">Of a scope: the ID of the last change to its content.</td>
+            <td data-hrv="306">New. Today a base, a hash. See the first question.</td>
+          </tr>
+          <tr>
+            <td data-hrv="307">page, file</td>
+            <td data-hrv="308">
+              The page is the live document in the server. The file is where the server saves it.
+            </td>
+            <td data-hrv="309">Today they are one thing.</td>
+          </tr>
+          <tr>
+            <td data-hrv="310">Announcement</td>
+            <td data-hrv="311">A change, told to the other writer, with its ID.</td>
+            <td data-hrv="312">Today it goes one way, from you to the agent, with no ID.</td>
+          </tr>
+          <tr>
+            <td data-hrv="313">new, shown, acked</td>
+            <td data-hrv="314">
+              What an agent change is to you: there but not seen, on view, done with.
+            </td>
+            <td data-hrv="315">New. “New” follows the prototype's “new reply”.</td>
+          </tr>
+          <tr>
+            <td data-hrv="316">rejected, passed over, refused</td>
+            <td data-hrv="317">
+              Three ways an agent change loses. You saw it and said no. You edited the scope without showing it. You had changed the scope before it arrived. The agent hears each one.
+            </td>
+            <td data-hrv="318">Refused is today's conflict. The other two are new.</td>
+          </tr>
+          <tr>
+            <td data-hrv="319">cause</td>
+            <td data-hrv="320">The change this one answers.</td>
+            <td data-hrv="321">New. Kept from the start; shown later.</td>
+          </tr>
+          <tr>
+            <td data-hrv="322">box session</td>
+            <td data-hrv="323">One opening of the box, from open to Done.</td>
+            <td data-hrv="324">In telemetry today. See the second question.</td>
+          </tr>
+          <tr>
+            <td data-hrv="325">crop marks</td>
+            <td data-hrv="326">
+              The corner marks around an element, the word you were reaching for. Magenta for hover and the open box today. Green would say the agent changed this.
+            </td>
+            <td data-hrv="327">In the code and DESIGN.html.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p data-hrv="328" class="note">
+        Words that stay as they are: directive, thread, turn, reply, scope, docket, marker, box, Done, Resolve, cleanup.
+      </p>
     </section>
     <section data-hrv="101" id="questions">
       <h2 data-hrv="102">Questions for you</h2>
@@ -374,59 +542,34 @@
       </p>
       <div data-hrv="104" class="question">
         <p data-hrv="105">
-          How far off the filesystem? On my idea that the agent edit a copy of the file, you wrote: “nope we are taking this off the filesystem.” I see two readings.
+          Version or base? You asked: “should we put versions on the scopes now?” Today each element has a base, a hash of its content. A hash can say “same or not”. It can't say which change made the content, or what came before.
         </p>
-        <p data-hrv="207" class="guess">
-          <!-- @AI: the file is in memory, IMO, and the server writes it when convenient (which may be every change) -->
-          The near one, and my guess: the agent stops touching files. The server still writes the HTML file on every change, and the file stays the record, so a crash loses nothing and the page works without the tool.
-        </p>
-        <p data-hrv="208" class="guess">
-          The far one: the live document lives in the server, and the file is written out now and then. Which did you mean?
+        <p data-hrv="329" class="guess">
+          My guess: yes. A scope's version is the ID of the last change to its content. A change says the version it starts from; an Announcement says the version you were looking at; view previous is the content one version back. Version becomes the word writers use. The hash stays inside the server, for noticing a file someone wrote behind its back.
         </p>
       </div>
-      <div data-hrv="209" class="question">
-        <p data-hrv="210">
-          Who commits, and when? You wrote: “I still want frequent commits so that directives and changes aren't lost. Except some people might not … Configurable. It's an open question.” Today the agent commits at each turn and the server never commits. With no turns, and an agent that doesn't touch the file, that rule has nowhere to stand.
+      <div data-hrv="330" class="question">
+        <p data-hrv="331">
+          Is one box session one change? Today each pause in your typing is a save, and Done announces what the box changed from open to close. Telemetry calls that span of time a box session. Your undo case made me look at it: you type over an unseen agent change, then undo back to where you began.
         </p>
-        <p data-hrv="211" class="guess">
-          <!-- @AI: sounds good.
-Check out the commit schemes in iterate-on-docs though; the server committing instead of the agent moves all those options into deterministic code. 
-Note that we don't need to implement more than "commit every change OR leave committing to the agent" initially -->
-          My guess: the server commits the page, its path alone, when a flag asks for it: after each box you close and each agent change. Without the flag nothing commits. The file write is what keeps your words from one moment to the next; the commits keep them from a later mistake.
+        <p data-hrv="332" class="guess">
+          My guess: yes, and it answers the undo case with the grain. Your saves while the box is open are drafts of one change, kept so no word is lost. The server judges the change by what the session comes to. While your content differs from what the box opened with, the agent's change is set aside and the crop marks are off. Undo back, and it is new again, crop marks on. Done with content changed: the agent's change is passed over, and the agent is told. Done with nothing changed: nothing happened.
         </p>
       </div>
-      <div data-hrv="212" class="question">
-        <p data-hrv="213">
-          <!-- @AI: see the server has to know a lot more than the current content -->
-          Where does a change you haven't acked live? You want marks to last through a reload, and view previous needs the content from before. That has to be kept somewhere.
+      <div data-hrv="333" class="question">
+        <p data-hrv="334">
+          Is the disk a writer? With the page in the server's memory, the file can still change underneath: your editor, a checkout, an agent that fumbles. The skill tells you today that you can edit the file by hand.
         </p>
-        <p data-hrv="214" class="guess">
-          <!-- @AI: whatever works. server memory is also acceptable -->
-          My guess: in the file, as directives are. A mark on the element, with its previous content in a comment beside it; ack and cleanup remove both. It lasts through a reload and a server restart, and a commit carries it. The cost: a rewritten diagram sits in the file twice until you ack. The other places are the server's memory, lost at a restart, and the last commit, which needs commits on.
+        <p data-hrv="335" class="guess">
+          My guess: yes, a third writer. The server watches the file, works out which scopes differ, and takes each as a change by the disk, marked the way an agent's is. Where it meets something you changed, yours wins, as with the agent.
         </p>
       </div>
-      <div data-hrv="215" class="question">
-        <p data-hrv="216">
-          <!-- @AI: At this point the content I'm editing should be in a green ... crosshairs? what's the correct word for this box... so I know the agent has changed it. That means I am ignoring its change, and mine wins.
-
-Ideally: the green box goes away once I start editing the element (changing content; not adding directives which is not a conflict)
-but if I undo my changes (undo! always a complication) then the green box comes back and I can click to see the agent's changes
-
-... but I'm open to alternatives that are with-the-grain of this concurrent editing project -->
-          You edit a scope the agent has changed, and you haven't loaded its change. The tab shows the old content, so your edit starts from the old content.
+      <div data-hrv="336" class="question">
+        <p data-hrv="337">
+          Does a move wear a mark? You said just now that a scope moved with its contents unchanged is a move, and should not show as a change. The yak “Mark what the agent changed” left this one open too.
         </p>
-        <p data-hrv="217" class="guess">
-          My guess, in two cases. You open a box on an element with a change waiting: the box loads that change first, so you never start from old content. Your box was open when the change landed: the box says so and offers the button, and nothing reloads. If you keep typing, your save wins. The agent's version becomes what view previous shows, and the agent is told its change was replaced.
-        </p>
-      </div>
-      <div data-hrv="218" class="question">
-        <p data-hrv="219">
-          <!-- @AI: the agent can tell the server the cause when it provides the change. 
-This implies IDs on announcements, right? I like that. I like provenance. -->
-          Does an agent change say why? On 2026-11-04 you asked for a “?” on each mark that leads to the directive or edit that caused the change. The hard part then was that the agent alone knows the cause.
-        </p>
-        <p data-hrv="220" class="guess">
-          My guess: yes. The agent's command takes the ID of the directive it answers, and the mark shows that directive's text. A change with no cause given shows none.
+        <p data-hrv="338" class="guess">
+          My guess: move is its own kind of change. The scope keeps its ID, its version, and its thread, and wears no content mark. It does get a quieter mark of its own, so a paragraph gone from where you left it is no surprise, and the docket can take you to where it went.
         </p>
       </div>
     </section>
