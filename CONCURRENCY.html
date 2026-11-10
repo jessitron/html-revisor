@@ -401,7 +401,7 @@
         <rect data-hrv="239" class="box" x="20" y="30" width="170" height="80" rx="8"></rect>
         <text data-hrv="240" class="name" x="32" y="55">Writer</text>
         <text data-hrv="241" class="muted" x="32" y="77">you · the agent</text>
-        <text data-hrv="242" class="muted" x="32" y="95">the disk?</text>
+        <text data-hrv="242" class="muted" x="32" y="95"><!-- @AI: that's an error, don't change it on disk. The server can announce the error and overwrite the file on disk (after committing, if the server is committing) -->the disk?</text>
         <rect data-hrv="243" class="box new-box" x="250" y="30" width="230" height="150" rx="8"></rect>
         <text data-hrv="244" class="name" x="262" y="55">Change</text>
         <text data-hrv="245" class="muted" x="262" y="77">its ID, its writer</text>
@@ -414,7 +414,7 @@
         <text data-hrv="252" class="muted" x="552" y="77">every change,</text>
         <text data-hrv="253" class="muted" x="552" y="95">in order</text>
         <rect data-hrv="254" class="box" x="730" y="30" width="150" height="80" rx="8"></rect>
-        <text data-hrv="255" class="name" x="742" y="55">Announcement</text>
+        <text data-hrv="255" class="name" x="742" y="55"><!-- @AI: right, which looks very different to the agent vs to me -->Announcement</text>
         <text data-hrv="256" class="muted" x="742" y="77">a change, told to</text>
         <text data-hrv="257" class="muted" x="742" y="95">the other writer</text>
         <path data-hrv="258" class="arrow" d="M190 70 L248 70" marker-end="url(#head)"></path>
@@ -433,7 +433,8 @@
         <text data-hrv="271" x="115" y="340">saved as</text>
         <rect data-hrv="272" class="box" x="250" y="250" width="230" height="130" rx="8"></rect>
         <text data-hrv="273" class="name" x="262" y="275">Scope</text>
-        <text data-hrv="274" class="muted" x="262" y="297">version: its last content change</text>
+        <text data-hrv="274" class="muted" x="262" y="297"><!-- @AI: does the version update on a new directive? 
+Directive and replies are different from changes, maybe? they're a conversation. They're about a scope, and each reference the version that was visible when they were made -->version: its last content change</text>
         <text data-hrv="275" class="muted" x="262" y="315">content, edited as markdown</text>
         <text data-hrv="276" class="muted" x="262" y="333">thread: directives and replies</text>
         <text data-hrv="277" class="muted" x="262" y="351">an ID, and IDs inside it</text>
@@ -442,7 +443,7 @@
         <path data-hrv="280" class="arrow" d="M365 180 L365 248" marker-end="url(#head)"></path>
         <text data-hrv="281" x="375" y="220">changes</text>
         <rect data-hrv="282" class="box new-box" x="540" y="230" width="340" height="170" rx="8"></rect>
-        <text data-hrv="283" class="name" x="552" y="255">An agent change is</text>
+        <text data-hrv="283" class="name" x="552" y="255"><!-- @AI: this is... how it gets announced to me? -->An agent change is</text>
         <text data-hrv="284" class="muted" x="552" y="279">new: in the page, marked, not shown to you</text>
         <text data-hrv="285" class="muted" x="552" y="299">shown: on view, still marked</text>
         <text data-hrv="286" class="muted" x="552" y="319">acked: you saw it; the mark is gone</text>
