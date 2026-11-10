@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="122" lang="en">
+<html data-hrv-next="151" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
@@ -178,7 +178,7 @@
             <td data-hrv="80">A lost change</td>
             <td data-hrv="81">Costs the same for anyone.</td>
             <td data-hrv="82">
-              The agent can read again and redo. Your typed words can't be regenerated. The rule can be lopsided: the agent gives way, and you lose nothing.
+              The agent can read again and redo. Your typed words can't be regenerated. So the rule is lopsided: the agent gives way, and the conflict becomes information for it to act on. You lose nothing.
             </td>
           </tr>
           <tr>
@@ -206,7 +206,7 @@
             <td data-hrv="92">Size</td>
             <td data-hrv="93">Many users, networks that split, offline.</td>
             <td data-hrv="94">
-              One human, one machine, one server. A server that puts changes in order is enough; I doubt this needs a CRDT.
+              One human, one agent, one machine, one server. A second human may come someday. A server that puts changes in order is enough; I doubt this needs a CRDT.
             </td>
           </tr>
           <tr>
@@ -220,10 +220,46 @@
       </table>
     </section>
     <section data-hrv="98" id="tension">
-      <h2 data-hrv="99">A tension in the docs</h2>
-      <p data-hrv="100">
-        <!-- @AI: not everything is up to date. seems to me that the server controlling writes is the only option here. -->
-        REPLY-DESIGN decided that the server should be the only process that writes the live file. The yak “Rethink who edits the live file” lists that as one of three options. I count it as open.
+      <h2 data-hrv="99">Decided</h2>
+      <p data-hrv="122" class="note">
+        Your answers from the first turn, in my words. Correct any I bent.
+      </p>
+      <table data-hrv="123">
+        <tbody>
+          <tr>
+            <td data-hrv="124">Who writes the live file?</td>
+            <td data-hrv="125">
+              The server controls every write. The agent hands its changes to the server. A write that goes around it is a fumble, and the server survives it.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="126">Who gives way?</td>
+            <td data-hrv="127">
+              The agent. Its change is refused, and the conflict isn't dropped: it becomes information the agent deals with. Your words never drop.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="128">How big is one agent change?</td>
+            <td data-hrv="129">
+              Any scope: a paragraph, a whole diagram, a section. The server assigns the IDs inside what the agent wrote. The server refuses the change if a human changed anything inside that scope meanwhile.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="130">How many writers?</td>
+            <td data-hrv="131">
+              One human and one agent. In away mode each agent has its own page. Two humans on one page is for someday: out of scope, kept in mind, so the design doesn't rule it out.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="132">What is this page?</td>
+            <td data-hrv="133">
+              A working page. It goes away, and it's fine in history or on view meanwhile.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p data-hrv="134" class="note">
+        The yak “Rethink who edits the live file” listed the server as one of three options; it now records this decision.
       </p>
     </section>
     <section data-hrv="101" id="questions">
@@ -232,54 +268,57 @@
         Answer on the question, or change my guess where it's wrong.
       </p>
       <div data-hrv="104" class="question">
-        <!-- @AI: dude you are not giving me context here.
-Do not think I have read everything that you are reading. Even if I wrote it, it was weeks ago -->
         <p data-hrv="105">
-          What is the bigger picture? The yak says the four symptoms aren't the scope of the fix.
+          What does “much bigger” cover? On the day of the trial you said the four symptoms aren't the scope of the fix. You may not recall what you meant, so here are my guesses at what sits under the symptoms. Nod, strike, or add.
+        </p>
+        <ul data-hrv="135">
+          <li data-hrv="136">
+            The tab's picture of the page goes stale. It can't show what anyone else wrote, so its bases, its boxes, and its Announcements all speak from an old page.
+          </li>
+          <li data-hrv="137">
+            No one keeps the order of changes. You can't ask what the agent changed since you looked, and the agent can't ask what you changed since it read.
+          </li>
+          <li data-hrv="138">
+            The agent has no way to change content through the server. It has one for replies alone.
+          </li>
+          <li data-hrv="139">
+            Turn-taking is built in all over: reload to see the agent's work, commits at turn ends, the formatter rewriting the whole file, IDs handed out on page load.
+          </li>
+        </ul>
+      </div>
+      <div data-hrv="140" class="question">
+        <p data-hrv="141">
+          How does the agent hand the server a change? Today it has one command, <code>reply.mjs</code>, and that adds a reply to a thread.
+        </p>
+        <p data-hrv="142" class="guess">
+          My guess: a command of the same kind for content. “Replace this scope with this HTML, starting from this base”, plus “add this after that scope” and “remove this scope”. The agent reads a scope through the server too, which is where it gets the base. A refusal carries what the scope holds now, so the agent can redo its change on top.
+        </p>
+        <p data-hrv="143" class="guess">
+          The other way: the agent edits its own copy of the file with its usual tools and hands the server the whole copy; the server works out which scopes changed and takes each one that doesn't conflict. Kinder to the agent, and harder to get right. I'd build the first, and the second can sit on top of it later.
         </p>
       </div>
-      <div data-hrv="106" class="question">
-        <p data-hrv="107">
-          May the agent keep editing the file with its own tools, or does every agent write go through the server?
+      <div data-hrv="144" class="question">
+        <p data-hrv="145">
+          Does a directive save when the content under it changed? In the trial, the directive lost in conflict was refused 25 times because the agent had changed that paragraph: the server refuses any save, a directive too, whose base doesn't match.
         </p>
-        <p data-hrv="108" class="guess">
-          <!-- @AI: nod -->
-          My guess: through the server by rule, and the server still survives a write that goes around it.
-        </p>
-      </div>
-      <div data-hrv="109" class="question">
-        <p data-hrv="110">When you and the agent change one element at once, who gives way?</p>
-        <p data-hrv="111" class="guess">
-          <!-- @AI: yeah the agent can deal with the conflict. this is that asymmetry, makes it different. The conflict isn't ignored, but becomes info for the agent to deal with -->
-          My guess: the agent, every time. Its change is refused or rebased; your words never drop.
+        <p data-hrv="146" class="guess">
+          My guess: a directive is your words about the element, not a change to its content, so it saves every time. The Announcement tells the agent which content you were looking at when you wrote it.
         </p>
       </div>
       <div data-hrv="112" class="question">
         <p data-hrv="113">
-          <!-- @AI: like a flashy box around it maybe? something to tell me I should reload -->
-          An agent edit lands on the element whose box you have open. What do you want to see?
+          An agent change lands on the scope whose box you have open. You said: something flashy around it, telling you to reload.
+        </p>
+        <p data-hrv="147" class="guess">
+          A reload is today's answer because the tab can't show content it didn't save. Once the agent's change comes through the server, the server can hand the tab the new content. My guess at the next step: the page shows the agent's change with no reload; the open box takes the flashy edge and says its content changed; a directive you're typing stays. If you were editing its Content, the box keeps your text and shows the agent's beside it, and you choose. Right direction, or is a reload enough for now?
         </p>
       </div>
-      <div data-hrv="114" class="question">
-        <p data-hrv="115">
-          <!-- @AI: even in away mode the different agents get their own pages.
-
-Right now it's one of me and an agent. Theoretically, what if there are two humans who can type in the document? That is out of scope for right now but worth keeping in mind because if the whole team can collaborate on it, why not! (someday) -->
-          How many writers? One of you and one agent, or several agents on one page, as in away mode?
+      <div data-hrv="148" class="question">
+        <p data-hrv="149">
+          Is seeing what the agent changed part of this work? Three yaks ask for it: “urgent: a way for the AI to show me what changed and let me dismiss the notification as I look at it” (yours, today, with no notes on it yet), “Agent edits are visible: green crosshairs until marked seen”, and “Mark what the agent changed: this turn bright, last turn faint, clearable”.
         </p>
-      </div>
-      <div data-hrv="116" class="question">
-        <p data-hrv="117">
-          <!-- @AI: a whole diagram or section (any scope) is fine. The server is responsible for assigning new IDs inside the new diagram, and for rejecting the write if a human made changes inside that scope meanwhile.
-
-Note the domain terms here, like scope. Not every element is a scope but many are. -->
-          How big may one agent change be? One element, or a whole diagram or section in one write?
-        </p>
-      </div>
-      <div data-hrv="118" class="question">
-        <p data-hrv="119">
-          <!-- @AI: this working page will go away but I'm totally good with it being in history or temporarily visible. It's an example of this project in action, aftter all. -->
-          Is this page one of the public docs, linked from OVERVIEW, or a working page that goes away?
+        <p data-hrv="150" class="guess">
+          My guess: yes, as the last part. Once each agent change goes through the server, the server knows which scopes the agent touched, and the tab can mark them until you dismiss them.
         </p>
       </div>
     </section>
