@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="153" lang="en">
+<html data-hrv-next="221" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
@@ -29,6 +29,7 @@
   svg .dashed { stroke-dasharray: 5 4; }
   svg .danger { stroke: var(--danger); stroke-width: 2; }
   svg .danger-text { fill: var(--danger); font-weight: 600; }
+  svg .you-text { fill: var(--you); font-weight: 600; }
   svg .lane { stroke: var(--line); stroke-width: 1; }
   svg .think { stroke: var(--agent); stroke-width: 6; opacity: .45; }
   svg .head { fill: var(--muted); }
@@ -221,9 +222,7 @@
     </section>
     <section data-hrv="98" id="tension">
       <h2 data-hrv="99">Decided</h2>
-      <p data-hrv="122" class="note">
-        Your answers from the first turn, in my words. Correct any I bent.
-      </p>
+      <p data-hrv="122" class="note">Your answers so far, in my words. Correct any I bent.</p>
       <table data-hrv="123">
         <tbody>
           <tr>
@@ -256,11 +255,111 @@
               A working page. It goes away, and it's fine in history or on view meanwhile.
             </td>
           </tr>
+          <tr>
+            <td data-hrv="153">How does the agent change content?</td>
+            <td data-hrv="154">
+              Through the server, one scope per command: replace it, add after it, remove it. The agent's changes come off the filesystem: it edits no file, the live one or a copy.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="155">Does a directive save over changed content?</td>
+            <td data-hrv="156">
+              Yes, every time. A directive is your words about the element, not a change to it. The Announcement says which content you were looking at.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="157">How do you see an agent change?</td>
+            <td data-hrv="158">
+              Nothing moves under you. The tab says there are changes for that element, and one button loads all the new ones. A loaded change wears a mark with three actions: ack, view previous, reject. Ack takes the mark off. A reload loads every change, each still marked.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="159">How do you find the next change?</td>
+            <td data-hrv="160">
+              The docket, the box at the bottom right, counts them and takes you to the next.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="161">How does the agent hear what you did?</td>
+            <td data-hrv="162">
+              The server feeds it each change you make, in order. The replies prototype did this on stdout.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="163">What of turn-taking goes?</td>
+            <td data-hrv="164">
+              All of it: reload to see the agent's work, commits at turn ends, the formatter rewriting the whole file, IDs handed out on page load.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="165">What comes first?</td>
+            <td data-hrv="166">
+              Seeing the agent's changes in the page and acking them. It's urgent, and it needs design work.
+            </td>
+          </tr>
         </tbody>
       </table>
       <p data-hrv="134" class="note">
         The yak “Rethink who edits the live file” listed the server as one of three options; it now records this decision.
       </p>
+    </section>
+    <section data-hrv="167" id="lifecycle">
+      <h2 data-hrv="168">An agent change, start to ack</h2>
+      <p data-hrv="169" class="note">
+        Your answers drawn as one path. Magenta words are your actions. The reject branch is my guess.
+      </p>
+      <svg data-hrv="170" viewBox="0 0 900 260" role="img" aria-label="An agent change goes to the server, lands in the file while the tab says changes are waiting, is loaded and shown with a mark, and is acked to a plain page or rejected back to the previous content.">
+        <rect data-hrv="171" class="box agent-box" x="20" y="40" width="170" height="70" rx="8"></rect>
+        <text data-hrv="172" x="105" y="70" text-anchor="middle">Agent hands the</text>
+        <text data-hrv="173" x="105" y="90" text-anchor="middle">server one scope</text>
+        <rect data-hrv="174" class="box server-box" x="250" y="40" width="170" height="70" rx="8"></rect>
+        <text data-hrv="175" x="335" y="70" text-anchor="middle">In the file</text>
+        <text data-hrv="176" x="335" y="90" text-anchor="middle" class="muted">tab: changes waiting</text>
+        <rect data-hrv="177" class="box agent-box" x="480" y="40" width="170" height="70" rx="8"></rect>
+        <text data-hrv="178" x="565" y="70" text-anchor="middle">Shown, with a mark</text>
+        <text data-hrv="179" x="565" y="90" text-anchor="middle" class="muted">and view previous</text>
+        <rect data-hrv="180" class="box" x="710" y="40" width="170" height="70" rx="8"></rect>
+        <text data-hrv="181" x="795" y="70" text-anchor="middle">Plain page</text>
+        <text data-hrv="182" x="795" y="90" text-anchor="middle" class="muted">mark gone</text>
+        <path data-hrv="183" class="arrow" d="M190 75 L248 75" marker-end="url(#head)"></path>
+        <path data-hrv="184" class="arrow" d="M420 75 L478 75" marker-end="url(#head)"></path>
+        <text data-hrv="185" x="449" y="62" text-anchor="middle" class="you-text">Load</text>
+        <text data-hrv="186" x="449" y="130" text-anchor="middle" class="muted">or a reload</text>
+        <path data-hrv="187" class="arrow" d="M650 75 L708 75" marker-end="url(#head)"></path>
+        <text data-hrv="188" x="679" y="62" text-anchor="middle" class="you-text">Ack</text>
+        <path data-hrv="189" class="arrow danger" d="M105 110 L105 168" marker-end="url(#danger-head)"></path>
+        <text data-hrv="190" x="20" y="190" class="danger-text">Refused</text>
+        <text data-hrv="191" x="20" y="210" class="muted">you changed that scope meanwhile;</text>
+        <text data-hrv="192" x="20" y="228" class="muted">the agent reads it again and redoes</text>
+        <path data-hrv="193" class="arrow" d="M565 110 L565 168" marker-end="url(#head)"></path>
+        <text data-hrv="194" x="575" y="145" class="you-text">Reject</text>
+        <rect data-hrv="195" class="box" x="480" y="170" width="170" height="70" rx="8"></rect>
+        <text data-hrv="196" x="565" y="200" text-anchor="middle">Previous content back</text>
+        <text data-hrv="197" x="565" y="220" text-anchor="middle" class="muted">the agent is told</text>
+      </svg>
+    </section>
+    <section data-hrv="198" id="prototype">
+      <h2 data-hrv="199">What the replies prototype gives us</h2>
+      <p data-hrv="200" class="note">
+        You asked whether I see the prior implementation. It is on main, behind <code>--replies</code>, and REPLY-DESIGN.html draws it. These carry over to agent changes; the rest needs design.
+      </p>
+      <ul data-hrv="201">
+        <li data-hrv="202">
+          Whose color is whose: magenta is yours, green the agent's. A glyph or a word backs each color, so color is never the only cue.
+        </li>
+        <li data-hrv="203">
+          The marker's glyph says the state: a pencil while you write, three green squares while the agent works, a green bubble for a new reply. Nothing blinks or moves.
+        </li>
+        <li data-hrv="204">
+          The docket's second row, “N new replies”, with its own arrows to step through them, and a green ring for 2 s when one arrives.
+        </li>
+        <li data-hrv="205">
+          The server pushing each change it makes to the open tab, and refusing a stale reply with what the thread holds now.
+        </li>
+        <li data-hrv="206">
+          From the yaks: green crop marks on an element the agent changed, until you mark it seen. And a “why?” on each mark that leads to the directive that caused the change.
+        </li>
+      </ul>
     </section>
     <section data-hrv="101" id="questions">
       <h2 data-hrv="102">Questions for you</h2>
@@ -269,70 +368,45 @@
       </p>
       <div data-hrv="104" class="question">
         <p data-hrv="105">
-          What does “much bigger” cover? On the day of the trial you said the four symptoms aren't the scope of the fix. You may not recall what you meant, so here are my guesses at what sits under the symptoms. Nod, strike, or add.
+          How far off the filesystem? On my idea that the agent edit a copy of the file, you wrote: “nope we are taking this off the filesystem.” I see two readings.
         </p>
-        <ul data-hrv="135">
-          <li data-hrv="136">
-            The tab's picture of the page goes stale. It can't show what anyone else wrote, so its bases, its boxes, and its Announcements all speak from an old page. -&gt; we need live updates, along with an "ack/view previous/reject change" button on them. ack removes the box that marks the update. The ... dangit what's the box in the bottom right called? it needs to take me to the next change as well
-          </li>
-          <li data-hrv="137">
-            No one keeps the order of changes. You can't ask what the agent changed since you looked, and the agent can't ask what you changed since it read. -&gt; yeah the server needs to feed the agent info (it was doing that with stdout in the last attempt) about what changed. And i need notices as above.
-          </li>
-          <li data-hrv="138">
-            The agent has no way to change content through the server. It has one for replies alone. -&gt; yep it has to route change through the server.
-          </li>
-          <li data-hrv="139">
-            Turn-taking is built in all over: reload to see the agent's work, commits at turn ends, the formatter rewriting the whole file, IDs handed out on page load. -&gt; yep, all this needs to change.
-          </li>
-          <li data-hrv="151">
-            do you see the prior implementation? It had some useful design decisions in it, colors and stuff. We can resurrect those but we need more.
-          </li>
-          <li data-hrv="152">
-            the part about seeing agent changes in the file and being able to ack them, is particularly urgent. Needs design work too.
-          </li>
-        </ul>
-      </div>
-      <div data-hrv="140" class="question">
-        <p data-hrv="141">
-          How does the agent hand the server a change? Today it has one command, <code>reply.mjs</code>, and that adds a reply to a thread.
+        <p data-hrv="207" class="guess">
+          The near one, and my guess: the agent stops touching files. The server still writes the HTML file on every change, and the file stays the record, so a crash loses nothing and the page works without the tool.
         </p>
-        <p data-hrv="142" class="guess">
-          My guess: a command of the same kind for content. “Replace this scope with this HTML, starting from this base”, plus “add this after that scope” and “remove this scope”. The agent reads a scope through the server too, which is where it gets the base. A refusal carries what the scope holds now, so the agent can redo its change on top.
-        </p>
-        <p data-hrv="143" class="guess">
-          <!-- @AI: nope we are taking this off the filesystem.
-but there's another complication: I still want frequent commits so that directives and changes aren't lost. Except some people might not, and when we don't NEED git diff for the turn-taking, this becomes optional. Configurable. It's an open question. -->
-          The other way: the agent edits its own copy of the file with its usual tools and hands the server the whole copy; the server works out which scopes changed and takes each one that doesn't conflict. Kinder to the agent, and harder to get right. I'd build the first, and the second can sit on top of it later.
+        <p data-hrv="208" class="guess">
+          The far one: the live document lives in the server, and the file is written out now and then. Which did you mean?
         </p>
       </div>
-      <div data-hrv="144" class="question">
-        <p data-hrv="145">
-          <!-- @AI: yikes. yeah because it did not handle concurrent edits. -->
-          Does a directive save when the content under it changed? In the trial, the directive lost in conflict was refused 25 times because the agent had changed that paragraph: the server refuses any save, a directive too, whose base doesn't match.
+      <div data-hrv="209" class="question">
+        <p data-hrv="210">
+          Who commits, and when? You wrote: “I still want frequent commits so that directives and changes aren't lost. Except some people might not … Configurable. It's an open question.” Today the agent commits at each turn and the server never commits. With no turns, and an agent that doesn't touch the file, that rule has nowhere to stand.
         </p>
-        <p data-hrv="146" class="guess">
-          <!-- @AI: good idea -->
-          My guess: a directive is your words about the element, not a change to its content, so it saves every time. The Announcement tells the agent which content you were looking at when you wrote it.
+        <p data-hrv="211" class="guess">
+          My guess: the server commits the page, its path alone, when a flag asks for it: after each box you close and each agent change. Without the flag nothing commits. The file write is what keeps your words from one moment to the next; the commits keep them from a later mistake.
         </p>
       </div>
-      <div data-hrv="112" class="question">
-        <p data-hrv="113">
-          <!-- @AI: this is a subset of the live updates that are needed. If I'm actively working on an edit, i don't want it to reload live, I want a button to see the new thing instead. 
-hmm, maybe I should always have a button. Yeah, let's start with "there are changes for this element" and a "load them" button for all new changes, then I can see the page change under me.
-Meanwhile if I reload the page, all changes should come in but still be marked so I can ack them. -->
-          An agent change lands on the scope whose box you have open. You said: something flashy around it, telling you to reload.
+      <div data-hrv="212" class="question">
+        <p data-hrv="213">
+          Where does a change you haven't acked live? You want marks to last through a reload, and view previous needs the content from before. That has to be kept somewhere.
         </p>
-        <p data-hrv="147" class="guess">
-          A reload is today's answer because the tab can't show content it didn't save. Once the agent's change comes through the server, the server can hand the tab the new content. My guess at the next step: the page shows the agent's change with no reload; the open box takes the flashy edge and says its content changed; a directive you're typing stays. If you were editing its Content, the box keeps your text and shows the agent's beside it, and you choose. Right direction, or is a reload enough for now?
+        <p data-hrv="214" class="guess">
+          My guess: in the file, as directives are. A mark on the element, with its previous content in a comment beside it; ack and cleanup remove both. It lasts through a reload and a server restart, and a commit carries it. The cost: a rewritten diagram sits in the file twice until you ack. The other places are the server's memory, lost at a restart, and the last commit, which needs commits on.
         </p>
       </div>
-      <div data-hrv="148" class="question">
-        <p data-hrv="149">
-          <!-- @AI: see all above :-) -->
-          Is seeing what the agent changed part of this work? Three yaks ask for it: “urgent: a way for the AI to show me what changed and let me dismiss the notification as I look at it” (yours, today, with no notes on it yet), “Agent edits are visible: green crosshairs until marked seen”, and “Mark what the agent changed: this turn bright, last turn faint, clearable”.
+      <div data-hrv="215" class="question">
+        <p data-hrv="216">
+          You edit a scope the agent has changed, and you haven't loaded its change. The tab shows the old content, so your edit starts from the old content.
         </p>
-        <p data-hrv="150" class="guess">
-          My guess: yes, as the last part. Once each agent change goes through the server, the server knows which scopes the agent touched, and the tab can mark them until you dismiss them.
+        <p data-hrv="217" class="guess">
+          My guess, in two cases. You open a box on an element with a change waiting: the box loads that change first, so you never start from old content. Your box was open when the change landed: the box says so and offers the button, and nothing reloads. If you keep typing, your save wins. The agent's version becomes what view previous shows, and the agent is told its change was replaced.
+        </p>
+      </div>
+      <div data-hrv="218" class="question">
+        <p data-hrv="219">
+          Does an agent change say why? On 2026-11-04 you asked for a “?” on each mark that leads to the directive or edit that caused the change. The hard part then was that the agent alone knows the cause.
+        </p>
+        <p data-hrv="220" class="guess">
+          My guess: yes. The agent's command takes the ID of the directive it answers, and the mark shows that directive's text. A change with no cause given shows none.
         </p>
       </div>
     </section>
