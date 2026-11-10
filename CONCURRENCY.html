@@ -52,6 +52,7 @@
     <section data-hrv="8" id="change">
       <h2 data-hrv="9">What this change is for</h2>
       <p data-hrv="10">
+        <!-- @AI: what is "run 01" ... are you looking at the ddd repo? insufficient context -->
         Turn-taking makes you wait. Replies showed the better shape: many small threads at once, the page as the conversation. Run 01 had 16 directives on the page against one chat message.
       </p>
       <p data-hrv="11">
@@ -93,7 +94,10 @@
       </p>
     </section>
     <section data-hrv="40" id="symptoms">
-      <h2 data-hrv="41">What broke in run 01</h2>
+      <h2 data-hrv="41">
+        <!-- @AI: oh this is probably named in a yak or something, I get it now. -->
+        What broke in run 01
+      </h2>
       <svg data-hrv="42" viewBox="0 0 900 230" role="img" aria-label="Timeline: the agent reads the file, you save a directive, the agent writes its old copy back, and the directive is gone.">
         <text data-hrv="43" x="20" y="64">You</text>
         <text data-hrv="44" x="20" y="124">File</text>
@@ -216,6 +220,7 @@
     <section data-hrv="98" id="tension">
       <h2 data-hrv="99">A tension in the docs</h2>
       <p data-hrv="100">
+        <!-- @AI: not everything is up to date. seems to me that the server controlling writes is the only option here. -->
         REPLY-DESIGN decided that the server should be the only process that writes the live file. The yak “Rethink who edits the live file” lists that as one of three options. I count it as open.
       </p>
     </section>
@@ -225,6 +230,8 @@
         Answer on the question, or change my guess where it's wrong.
       </p>
       <div data-hrv="104" class="question">
+        <!-- @AI: dude you are not giving me context here.
+Do not think I have read everything that you are reading. Even if I wrote it, it was weeks ago -->
         <p data-hrv="105">
           What is the bigger picture? The yak says the four symptoms aren't the scope of the fix.
         </p>
@@ -234,32 +241,42 @@
           May the agent keep editing the file with its own tools, or does every agent write go through the server?
         </p>
         <p data-hrv="108" class="guess">
+          <!-- @AI: nod -->
           My guess: through the server by rule, and the server still survives a write that goes around it.
         </p>
       </div>
       <div data-hrv="109" class="question">
         <p data-hrv="110">When you and the agent change one element at once, who gives way?</p>
         <p data-hrv="111" class="guess">
+          <!-- @AI: yeah the agent can deal with the conflict. this is that asymmetry, makes it different. The conflict isn't ignored, but becomes info for the agent to deal with -->
           My guess: the agent, every time. Its change is refused or rebased; your words never drop.
         </p>
       </div>
       <div data-hrv="112" class="question">
         <p data-hrv="113">
+          <!-- @AI: like a flashy box around it maybe? something to tell me I should reload -->
           An agent edit lands on the element whose box you have open. What do you want to see?
         </p>
       </div>
       <div data-hrv="114" class="question">
         <p data-hrv="115">
+          <!-- @AI: even in away mode the different agents get their own pages.
+
+Right now it's one of me and an agent. Theoretically, what if there are two humans who can type in the document? That is out of scope for right now but worth keeping in mind because if the whole team can collaborate on it, why not! (someday) -->
           How many writers? One of you and one agent, or several agents on one page, as in away mode?
         </p>
       </div>
       <div data-hrv="116" class="question">
         <p data-hrv="117">
+          <!-- @AI: a whole diagram or section (any scope) is fine. The server is responsible for assigning new IDs inside the new diagram, and for rejecting the write if a human made changes inside that scope meanwhile.
+
+Note the domain terms here, like scope. Not every element is a scope but many are. -->
           How big may one agent change be? One element, or a whole diagram or section in one write?
         </p>
       </div>
       <div data-hrv="118" class="question">
         <p data-hrv="119">
+          <!-- @AI: this working page will go away but I'm totally good with it being in history or temporarily visible. It's an example of this project in action, aftter all. -->
           Is this page one of the public docs, linked from OVERVIEW, or a working page that goes away?
         </p>
       </div>
