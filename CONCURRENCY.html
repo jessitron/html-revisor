@@ -264,6 +264,7 @@
           <tr>
             <td data-hrv="155">Does a directive save over changed content?</td>
             <td data-hrv="156">
+              <!-- @AI: so it doesn't overwrite the changed content, it just succeeds at the save. The announcement includes the version ... ooh should we put versions on the scopes now? -->
               Yes, every time. A directive is your words about the element, not a change to it. The Announcement says which content you were looking at.
             </td>
           </tr>
@@ -276,6 +277,7 @@
           <tr>
             <td data-hrv="159">How do you find the next change?</td>
             <td data-hrv="160">
+              <!-- @AI: docket! that's the domain term -->
               The docket, the box at the bottom right, counts them and takes you to the next.
             </td>
           </tr>
@@ -316,7 +318,7 @@
         <text data-hrv="175" x="335" y="70" text-anchor="middle">In the file</text>
         <text data-hrv="176" x="335" y="90" text-anchor="middle" class="muted">tab: changes waiting</text>
         <rect data-hrv="177" class="box agent-box" x="480" y="40" width="170" height="70" rx="8"></rect>
-        <text data-hrv="178" x="565" y="70" text-anchor="middle">Shown, with a mark</text>
+        <text data-hrv="178" x="565" y="70" text-anchor="middle"><!-- @AI: now I want it marked and NOT shown until I click show (except on page reload, that gives me the newest, with its little docket or something for ack/see previous/reject) -->Shown, with a mark</text>
         <text data-hrv="179" x="565" y="90" text-anchor="middle" class="muted">and view previous</text>
         <rect data-hrv="180" class="box" x="710" y="40" width="170" height="70" rx="8"></rect>
         <text data-hrv="181" x="795" y="70" text-anchor="middle">Plain page</text>
@@ -339,7 +341,10 @@
       </svg>
     </section>
     <section data-hrv="198" id="prototype">
-      <h2 data-hrv="199">What the replies prototype gives us</h2>
+      <h2 data-hrv="199">
+        <!-- @AI: this is a great opportunity for linking to it so I can see pictures -->
+        What the replies prototype gives us
+      </h2>
       <p data-hrv="200" class="note">
         You asked whether I see the prior implementation. It is on main, behind <code>--replies</code>, and REPLY-DESIGN.html draws it. These carry over to agent changes; the rest needs design.
       </p>
@@ -357,6 +362,7 @@
           The server pushing each change it makes to the open tab, and refusing a stale reply with what the thread holds now.
         </li>
         <li data-hrv="206">
+          <!-- @AI: ooh I had forgotten the 'why' idea, neat! We can implement it later, but keep it in mind; provenance should be kept -->
           From the yaks: green crop marks on an element the agent changed, until you mark it seen. And a “why?” on each mark that leads to the directive that caused the change.
         </li>
       </ul>
@@ -371,6 +377,7 @@
           How far off the filesystem? On my idea that the agent edit a copy of the file, you wrote: “nope we are taking this off the filesystem.” I see two readings.
         </p>
         <p data-hrv="207" class="guess">
+          <!-- @AI: the file is in memory, IMO, and the server writes it when convenient (which may be every change) -->
           The near one, and my guess: the agent stops touching files. The server still writes the HTML file on every change, and the file stays the record, so a crash loses nothing and the page works without the tool.
         </p>
         <p data-hrv="208" class="guess">
@@ -382,19 +389,30 @@
           Who commits, and when? You wrote: “I still want frequent commits so that directives and changes aren't lost. Except some people might not … Configurable. It's an open question.” Today the agent commits at each turn and the server never commits. With no turns, and an agent that doesn't touch the file, that rule has nowhere to stand.
         </p>
         <p data-hrv="211" class="guess">
+          <!-- @AI: sounds good.
+Check out the commit schemes in iterate-on-docs though; the server committing instead of the agent moves all those options into deterministic code. 
+Note that we don't need to implement more than "commit every change OR leave committing to the agent" initially -->
           My guess: the server commits the page, its path alone, when a flag asks for it: after each box you close and each agent change. Without the flag nothing commits. The file write is what keeps your words from one moment to the next; the commits keep them from a later mistake.
         </p>
       </div>
       <div data-hrv="212" class="question">
         <p data-hrv="213">
+          <!-- @AI: see the server has to know a lot more than the current content -->
           Where does a change you haven't acked live? You want marks to last through a reload, and view previous needs the content from before. That has to be kept somewhere.
         </p>
         <p data-hrv="214" class="guess">
+          <!-- @AI: whatever works. server memory is also acceptable -->
           My guess: in the file, as directives are. A mark on the element, with its previous content in a comment beside it; ack and cleanup remove both. It lasts through a reload and a server restart, and a commit carries it. The cost: a rewritten diagram sits in the file twice until you ack. The other places are the server's memory, lost at a restart, and the last commit, which needs commits on.
         </p>
       </div>
       <div data-hrv="215" class="question">
         <p data-hrv="216">
+          <!-- @AI: At this point the content I'm editing should be in a green ... crosshairs? what's the correct word for this box... so I know the agent has changed it. That means I am ignoring its change, and mine wins.
+
+Ideally: the green box goes away once I start editing the element (changing content; not adding directives which is not a conflict)
+but if I undo my changes (undo! always a complication) then the green box comes back and I can click to see the agent's changes
+
+... but I'm open to alternatives that are with-the-grain of this concurrent editing project -->
           You edit a scope the agent has changed, and you haven't loaded its change. The tab shows the old content, so your edit starts from the old content.
         </p>
         <p data-hrv="217" class="guess">
@@ -403,6 +421,8 @@
       </div>
       <div data-hrv="218" class="question">
         <p data-hrv="219">
+          <!-- @AI: the agent can tell the server the cause when it provides the change. 
+This implies IDs on announcements, right? I like that. I like provenance. -->
           Does an agent change say why? On 2026-11-04 you asked for a “?” on each mark that leads to the directive or edit that caused the change. The hard part then was that the agent alone knows the cause.
         </p>
         <p data-hrv="220" class="guess">
