@@ -36,6 +36,28 @@ test('notices: a reload shows a mark on what changed since the last load, and th
     tab.close();
   }));
 
+test('notices: the check tile sits in the marker\'s spot, and beside the marker when there is one', () =>
+  withServer(async (s) => {
+    (await openTab(s, 'page.html')).close();
+    agentEdit(s, 'First paragraph', 'First paragraph, edited');
+    const tab = await openTab(s, 'page.html');
+    // No layout in the tab: every element sits at (100, 50), the layer at the origin.
+    tab.window.HTMLElement.prototype.getBoundingClientRect = function () {
+      return this === tab.layer
+        ? { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }
+        : { left: 100, top: 50, right: 300, bottom: 70, width: 200, height: 20 };
+    };
+    const tile = tab.layer.querySelector(`.hrv-seen[data-for="${tab.idOf('p')}"]`);
+    tab.open('p');
+    tab.type('shorter');
+    assert.equal(tab.marker('p').style.left, '80px', 'the marker takes the spot left of the first line');
+    assert.equal(tile.style.left, '58px', 'the check tile steps outward beside it');
+    assert.equal(tile.style.top, '50px');
+    tab.type('');
+    assert.equal(tile.style.left, '80px', 'alone, it takes the marker\'s spot');
+    tab.close();
+  }));
+
 test('notices: an edit on disk marks the open tab without a reload; the check tile acks it, and the other tab hears', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');

@@ -203,6 +203,7 @@
   // top-aligned with the element's first line; with no room there, above the top-left corner.
   // A marker that would land on one already placed steps outward, further left or further up.
   // Inner elements go first, so a section and its first paragraph show two markers side by side.
+  // A notice's check tile is one more such tile, next after its element's marker.
   var TILE = 20, STEP = TILE + 2;
 
   function overlaps(a, b) {
@@ -224,24 +225,30 @@
     return { x: Math.max(2, spot.x), y: Math.max(2, spot.y) };
   }
 
+  // A notice's check tile places the same way, as a marker: beside its element's marker, the
+  // marker nearest, or alone in the marker's spot.
   function positionMarkers() {
     var o = layerOrigin();
     var els = [];
-    for (var id in markers) {
+    function add(tile, id, second) {
       var el = elementFor(id);
       var rect = el && el.getBoundingClientRect();
-      if (!rect || isHidden(rect)) { markers[id].style.display = 'none'; continue; }
-      els.push({ id: id, el: el, rect: rect });
+      if (!rect || isHidden(rect)) { tile.style.display = 'none'; return; }
+      els.push({ tile: tile, el: el, rect: rect, second: second });
     }
-    // Later in the document first, so a child places before its parent.
+    for (var id in markers) add(markers[id], id, false);
+    for (var n in noticeMarks) add(noticeMarks[n].tile, n, true);
+    // Later in the document first, so a child places before its parent; an element's marker
+    // before its check tile.
     els.sort(function (a, b) {
+      if (a.el === b.el) return a.second ? 1 : -1;
       return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? 1 : -1;
     });
     var placed = [];
     els.forEach(function (m) {
       var spot = markerSpot(m.rect, placed);
       placed.push(spot);
-      var marker = markers[m.id];
+      var marker = m.tile;
       marker.style.display = 'block';
       marker.style.left = spot.x - o.x + 'px';
       marker.style.top = spot.y - o.y + 'px';
@@ -290,8 +297,9 @@
 
   // ---- notices ----
 
-  // Content that changed since you last saw it wears green crop marks, and a check tile flush
-  // outside its top-right corner, over the crop mark there. Clicking the tile acks the notice:
+  // Content that changed since you last saw it wears green crop marks, and a check tile placed
+  // as a marker is (positionMarkers), beside the element's marker when it has one. Clicking the
+  // tile acks the notice:
   // the mark goes at once, and the server's answer is the truth. An element the tab doesn't have
   // (new on disk, shown after a reload) wears none; one whose content changed on disk wears its
   // mark over what the tab still shows.
@@ -312,6 +320,7 @@
     }
     for (var w in wanted) if (!noticeMarks[w]) noticeMarks[w] = noticeMark(w);
     positionNotices();
+    positionMarkers();
     updateDocket();
   }
 
@@ -329,22 +338,9 @@
     return { crop: makeCrop('hrv-crop hrv-notice'), tile: tile };
   }
 
-  // The tile's first choice is right of the element, top-aligned; with no room there, above the
-  // top-right corner.
+  // The crop marks; the tiles place with the markers (positionMarkers).
   function positionNotices() {
-    var o = layerOrigin();
-    var edge = document.documentElement.clientWidth + window.scrollX;
-    for (var id in noticeMarks) {
-      var mark = noticeMarks[id], el = elementFor(id);
-      positionCrop(mark.crop, el);
-      var rect = el && el.getBoundingClientRect();
-      if (!rect || isHidden(rect)) { mark.tile.style.display = 'none'; continue; }
-      var x = rect.right + window.scrollX, y = rect.top + window.scrollY;
-      if (x + TILE > edge - 2) { x -= TILE; y -= TILE; }
-      mark.tile.style.display = 'block';
-      mark.tile.style.left = x - o.x + 'px';
-      mark.tile.style.top = Math.max(2, y) - o.y + 'px';
-    }
+    for (var id in noticeMarks) positionCrop(noticeMarks[id].crop, elementFor(id));
   }
 
   // The marked elements the tab has, in document order: what the docket counts and steps through.

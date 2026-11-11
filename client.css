@@ -124,8 +124,9 @@ html:not([data-hrv-review="off"]) [data-hrv]:not(html, body):not([data-no-revise
 }
 
 /* A notice: content that changed since you last saw it. Green crop marks, the agent's color,
-   longer than hover's, and a check tile flush outside the top-right corner, over the crop mark
-   there, the mirror of the marker on the left. The tile acks it: "seen", and the mark goes. */
+   longer than hover's, and a check tile placed as a marker is: left of the first line, beside
+   the element's marker when it has one, or alone in the marker's spot. The tile acks it:
+   "seen", and the mark goes. Every green here is --hrv-reply, the agent's one green. */
 :is(#hrv-layer, .hrv-layer) .hrv-crop.hrv-notice { --arm: 14px; --ink: linear-gradient(var(--hrv-reply), var(--hrv-reply)); }
 :is(#hrv-layer, .hrv-layer) .hrv-seen {
   position: absolute; width: 20px; height: 20px; padding: 3px;
