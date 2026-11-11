@@ -65,7 +65,8 @@ test('notices: an edit on disk marks the open tab without a reload; the check ti
     const p = tab.idOf('p');
     agentEdit(s, 'First paragraph', 'First paragraph, edited');
     await until(() => marks(tab).tiles.length === 1 && marks(other).tiles.length === 1);
-    assert.match(tab.message(), /reload/, 'the docket says the page changed on disk');
+    await until(() => tab.el('p').textContent === 'First paragraph, edited');
+    assert.equal(tab.message(), '', 'the change shows: no reload');
     tab.click(tab.layer.querySelector(`.hrv-seen[data-for="${p}"]`));
     assert.deepEqual(marks(tab), { tiles: [], crops: 0 }, 'the mark goes at once');
     assert.equal(tab.box(), null, 'the tile opens no box');

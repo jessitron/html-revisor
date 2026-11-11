@@ -165,7 +165,7 @@ test('9b. injection: json script escapes <, client assets are last', () =>
     assert.ok(jsonScript.includes('\\u003c'));
     assert.equal(Object.values(directives)[0], '</script><b>hi</b>'); // reads back as typed
     assert.ok(html.indexOf('<style>') < html.indexOf('</head>'));
-    assert.ok(html.lastIndexOf('<script>') > html.indexOf('hrv-bases'));
+    assert.ok(html.lastIndexOf('<script id="hrv-client">') > html.indexOf('hrv-bases'));
     assert.match(html, /<\/script><\/body>\s*<\/html>\s*$/);
   }));
 

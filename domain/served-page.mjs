@@ -75,6 +75,7 @@ export function injectClient(document, { directives, threads = {}, bases, markdo
   body.appendChild(noticeData);
 
   const script = document.createElement('script');
+  script.setAttribute('id', 'hrv-client');
   script.textContent = js;
   body.appendChild(script);
 }

@@ -1,0 +1,131 @@
+// The tab shows the agent's changes without a reload: each verb swaps in what changed, keeps
+// the elements it didn't touch, wears a notice, and waits for an open box on what it touched.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { withServer, openTab, until } from './client-lib.mjs';
+
+// The agent's change, as change.mjs sends it. read gives the scope's version.
+const read = async (s, id) => (await fetch(`${s.base}/page.html?scope=${id}`, { headers: { Accept: 'application/json' } })).json();
+async function agent(s, body) {
+  const res = await fetch(`${s.base}/page.html`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const answer = await res.json();
+  assert.ok(answer.ok, JSON.stringify(answer));
+  return answer;
+}
+const replace = async (s, id, html) => agent(s, { change: 'replace', id, version: (await read(s, id)).version, html });
+
+const tiles = (tab) => [...tab.layer.querySelectorAll('.hrv-seen')].map((t) => t.getAttribute('data-for'));
+const texts = (tab, selector) => [...tab.document.querySelectorAll(selector)].map((e) => e.textContent.trim());
+
+test('an agent replace shows in the tab with no reload, wears a notice, and leaves the rest of the page as it was', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html');
+    const p = tab.idOf('p');
+    const [h1, ul] = [tab.el('h1'), tab.el('ul')];
+    await replace(s, p, '<p>First paragraph, <em>by the agent</em></p>');
+    await until(() => tab.el(`[data-hrv="${p}"] em`));
+    assert.equal(tab.el(`[data-hrv="${p}"]`).textContent, 'First paragraph, by the agent');
+    assert.ok(tab.el('h1') === h1 && tab.el('ul') === ul, 'untouched elements stay the same nodes');
+    await until(() => tiles(tab).includes(p));
+    assert.equal(tab.message(), '');
+    tab.open(`[data-hrv="${p}"]`);
+    assert.equal(tab.content().value, 'First paragraph, *by the agent*', 'its markdown came with it');
+    tab.type('First paragraph, mine', tab.content());
+    await until(() => s.read('page.html').includes('First paragraph, mine'));
+    assert.equal(tab.message(), '', 'a save on it lands');
+    tab.close();
+  }));
+
+test('add, remove, and move show; a moved element is the same node', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html');
+    const [h1, ul] = [tab.idOf('h1'), tab.idOf('ul')];
+    const [one, two] = [...tab.document.querySelectorAll('li')];
+    const added = await agent(s, { change: 'add', where: 'into', id: ul, html: '<li>three</li>' });
+    await until(() => texts(tab, 'li').length === 3);
+    assert.deepEqual(texts(tab, 'li'), ['one', 'two', 'three']);
+    assert.ok(tab.document.querySelectorAll('li')[0] === one, 'the items it kept are its own');
+    await until(() => tiles(tab).includes(added.ids[0]));
+    await agent(s, { change: 'move', id: one.getAttribute('data-hrv'), where: 'after', to: added.ids[0] });
+    await until(() => texts(tab, 'li')[2] === 'one');
+    assert.ok(tab.document.querySelectorAll('li')[2] === one, 'moved, not made again');
+    const id2 = two.getAttribute('data-hrv');
+    await agent(s, { change: 'remove', id: id2, version: (await read(s, id2)).version });
+    await until(() => texts(tab, 'li').length === 2);
+    assert.ok(!two.isConnected);
+    const section = await agent(s, { change: 'add', where: 'after', id: h1, html: '<section><h2>New</h2><p>Fresh</p></section>' });
+    await until(() => tab.el('section'));
+    assert.equal(tab.el('section').getAttribute('data-hrv'), section.id);
+    await until(() => tiles(tab).includes(section.id));
+    tab.close();
+  }));
+
+test('a directive the agent\'s HTML carried over shows its marker on the swapped-in element', () =>
+  withServer(async (s) => {
+    s.write('page.html', s.read('page.html').replace('<ul>', '<section><ul>').replace('</ul>', '</ul></section>'));
+    const tab = await openTab(s, 'page.html');
+    const li = tab.idOf('li');
+    tab.open('li');
+    tab.type('louder');
+    tab.done();
+    await until(() => s.read('page.html').includes('@AI: louder'));
+    const section = tab.idOf('section');
+    await replace(s, section, '<section><h2>Items</h2></section>');
+    await until(() => tab.el('section h2'));
+    assert.equal(tab.el('li'), null, 'the item went');
+    await until(() => tab.layer.querySelector(`.hrv-marker[data-for="${section}"]`));
+    assert.ok(!tab.layer.querySelector(`.hrv-marker[data-for="${li}"]`));
+    assert.equal(tab.count(), '1 directive', 'your words moved up to the section');
+    tab.close();
+  }));
+
+test('an open box holds the swap of its element until it closes; a change beside it shows at once', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html');
+    const p = tab.idOf('p');
+    const el = tab.el('p');
+    tab.open('p');
+    tab.type('a directive saves while it waits');
+    await until(() => tab.hint() === 'saved');
+    await replace(s, p, '<p>By the agent</p>');
+    await until(() => tab.message() === 'this element changed; close the box to see it');
+    assert.equal(tab.el('p').textContent, 'First paragraph', 'nothing changes under the box');
+    await replace(s, tab.idOf('h1'), '<h1>Agent title</h1>');
+    await until(() => tab.el('h1').textContent === 'Agent title');
+    assert.ok(tab.el('p') === el && tab.box(), 'the box stays open on its element');
+    // A directive on content that changed under it is refused, as it is today; step 3 lets it land.
+    tab.type('a directive saves while it waits, still');
+    await until(() => tab.hint() === 'not saved');
+    tab.done();
+    await until(() => tab.el('p').textContent === 'By the agent');
+    assert.ok(tab.el('p') === el, 'the same element: only its content changed');
+    assert.ok(s.read('page.html').includes('@AI: a directive saves while it waits -->'), 'the one before the change stays');
+    tab.close();
+  }));
+
+test('a box on an element whose parent changed stays open: the element is kept', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html');
+    const li = tab.el('li');
+    tab.open('li');
+    await agent(s, { change: 'add', where: 'into', id: tab.idOf('ul'), html: '<li>three</li>' });
+    await until(() => texts(tab, 'li').length === 3);
+    assert.ok(tab.el('li') === li && tab.box(), 'the box is still on its item');
+    assert.equal(tab.message(), '');
+    tab.close();
+  }));
+
+test('a swapped element keeps its marker and Revert', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html');
+    const ul = tab.idOf('ul');
+    tab.open('ul');
+    tab.type('more items');
+    tab.done();
+    await until(() => s.read('page.html').includes('@AI: more items'));
+    await agent(s, { change: 'add', where: 'into', id: ul, html: '<li>three</li>' });
+    await until(() => texts(tab, 'li').length === 3);
+    assert.ok(tab.marker('ul'), 'the list keeps its marker');
+    assert.equal(tab.count(), '1 directive');
+    tab.close();
+  }));

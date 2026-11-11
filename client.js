@@ -20,10 +20,11 @@
   var saving = false;       // a PUT is in flight
   var unsent = [];          // changes not yet sent, oldest first: {kind: 'directive'|'markdown'|'done', id}
   var version = null;       // fingerprint of the file as this tab last saw it
-  var changedOnDisk = false; // a save found the file changed by someone else
+  var shown = null;         // the version of the file whose content the page shows; catching up starts from it
   var inFlight = null;      // the change the PUT in flight carries
   var savedDirectives = {}; // id -> directive text as the file on disk holds it
   var boxBehind = false;    // the file changed the open box's directive; it catches up when the box closes
+  var boxHeld = false;      // the file changed content the open box is on; it swaps in when the box closes
   var notices = [];         // [{id, kind}]: what changed since you last saw it, in document order
   var acking = {};          // id (or 'all') -> acks of it on their way to the server
 
@@ -32,6 +33,7 @@
     directives = JSON.parse(data.textContent) || {};
     for (var d0 in directives) savedDirectives[d0] = directives[d0];
     version = data.getAttribute('data-version');
+    shown = version;
     threads = JSON.parse(document.getElementById('hrv-threads').textContent) || {};
     bases = JSON.parse(document.getElementById('hrv-bases').textContent) || {};
     markdowns = JSON.parse(document.getElementById('hrv-markdown').textContent) || {};
@@ -680,10 +682,10 @@
     updateDocket();
   }
 
-  // What the docket says when the file changed under the tab: content it can't show without a
-  // reload, or a change on disk to the directive in the open box, which shows when the box closes.
+  // What the docket says when the file changed under the open box: its element's content, or its
+  // directive on disk. Either shows when the box closes, so nothing changes under your typing.
   function notice() {
-    if (changedOnDisk) return 'the page changed on disk; reload to see it';
+    if (boxHeld) return 'this element changed; close the box to see it';
     if (boxBehind) return 'this directive changed on disk; close the box to see it';
     return null;
   }
@@ -1014,8 +1016,10 @@
         change.span.attributes['hrv.html.after'] = capped(data.html);
         change.span.attributes['hrv.html.after.length'] = data.html.length;
       }
-      // The file changed since this tab last saw it: catch up on what else changed.
+      // The file changed since this tab last saw it: catch up on what else changed. The page
+      // shows the save's file only when the save was the one change since what it showed.
       if (data.before !== version) addRefresh(null);
+      if (data.before === shown && !boxHeld) shown = data.after;
       version = data.after;
       showProblem(notice(), true);
       // A newer edit, waiting or queued, keeps the box at "saving…".
@@ -1114,13 +1118,15 @@
     var headers = { Accept: 'application/json' };
     if (span) headers.traceparent = '00-' + span.traceId + '-' + span.spanId + '-01';
     var failed = false;
-    fetch(location.pathname, { headers: headers, cache: 'no-store' }).then(function (res) {
+    // since: the version the page shows, so the answer carries what to swap in.
+    fetch(location.pathname + '?since=' + encodeURIComponent(shown || 'none'), { headers: headers, cache: 'no-store' }).then(function (res) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return res.json();
     }).then(function (state) {
       var caught = applyState(state, change.retry);
       if (span) {
-        span.attributes['hrv.changed'] = caught.changed;
+        span.attributes['hrv.swapped'] = caught.swapped;
+        span.attributes['hrv.held'] = caught.held;
         span.attributes['hrv.updated'] = caught.updated;
       }
     }).catch(function (err) {
@@ -1138,15 +1144,16 @@
     return unsent.some(function (c) { return c.id === id && c.kind !== 'done' && c.kind !== 'ack'; });
   }
 
-  // Take the file's threads, so markers and the docket match it: a reply turns its marker to the
-  // bubble, a directive the agent removed takes its marker away. A thread that changed under
-  // the open box shows in the box, and the field keeps what you typed past what the file had
-  // (turnInBox). The box's directive changed on disk waits until the box closes, so nothing
-  // changes under the user's typing, and so does an element with a change of the tab's waiting
-  // to go out. Content the tab can't show (an element whose base changed) keeps its old base,
-  // so a save there is refused, and the docket says to reload. retry is a turn the server
-  // refused because a reply came in first: {id, text}.
+  // Take the file's content and threads, so the page, markers, and the docket match it. Content
+  // first: the swaps (swapIn) put in what changed, so a new element's directive finds it. A
+  // reply turns its marker to the bubble, a directive the agent removed takes its marker away. A
+  // thread that changed under the open box shows in the box, and the field keeps what you typed
+  // past what the file had (turnInBox). The box's directive changed on disk waits until the box
+  // closes, so nothing changes under the user's typing, and so does an element with a change of
+  // the tab's waiting to go out. retry is a turn the server refused because a reply came in
+  // first: {id, text}.
   function applyState(state, retry) {
+    var swapped = swapIn(state);
     var ids = {}, updated = 0, later = false, came = false;
     [directives, threads, state.directives, state.threads].forEach(function (m) {
       for (var k in m) ids[k] = true;
@@ -1177,18 +1184,151 @@
       syncMarker(id);
       updated++;
     }
-    var changed = Array.prototype.some.call(document.querySelectorAll('[data-hrv]'), function (el) {
-      var k = el.getAttribute('data-hrv');
-      return !inLayer(el) && state.bases[k] !== bases[k];
-    });
-    if (changed) changedOnDisk = true;
     version = state.version;
     if (state.notices) syncNotices(state.notices);
     if (later) addRefresh(null);
     if (came) replyArrived();
     updateDocket();
     showNotice();
-    return { changed: changed, updated: updated };
+    schedulePosition();
+    return { swapped: swapped.count, held: swapped.held, updated: updated };
+  }
+
+  // ---- swapping in content the tab didn't save ----
+
+  // The state's swaps: [{id, html}], the outermost elements whose content changed since the
+  // version the page shows. In each, <!--hrv-keep N--> stands for an element the tab already has
+  // unchanged, wherever it sits now: the tab puts that element itself there, so it stays the same
+  // node, with the open box on it. A swap that would change the open box's element, or take it
+  // out of the page, is held until the box closes; the docket says so. A swap the page already
+  // shows (its base is the tab's) is no change. Bases and markdowns come from the state, except
+  // for held elements and those around them, which keep the old: a content save there is
+  // refused, as it was. Gives {count, held}.
+  function swapIn(state) {
+    var swaps = state.swaps || [];
+    var kept = {};
+    Array.prototype.forEach.call(document.querySelectorAll('[data-hrv]'), function (el) {
+      if (!inLayer(el)) kept[el.getAttribute('data-hrv')] = el;
+    });
+    var boxEl = box ? elementFor(boxId) : null;
+    var plans = [], held = [], lost = false;
+    swaps.forEach(function (s) {
+      var el = kept[s.id];
+      if (!el) { lost = true; return; }
+      if (bases[s.id] === state.bases[s.id]) return;
+      var made = fragmentFor(el, s.html);
+      var root = el === document.body ? bodyContent(made) : firstElement(made);
+      if (!root) { lost = true; return; }
+      if (boxEl && destroys(el, root, boxEl, kept)) { held.push(el); return; }
+      plans.push({ el: el, root: root });
+    });
+    plans.forEach(function (p) { swapOne(p.el, p.root, kept); });
+    // A page that lost track keeps its bases, so no save lands on content it doesn't show.
+    var stale = keepBasesOf(held);
+    if (state.bases && !lost) for (var id in state.bases) if (!stale[id]) bases[id] = state.bases[id];
+    if (state.markdowns && !lost) for (var k in state.markdowns) if (!stale[k]) markdowns[k] = state.markdowns[k];
+    if (held.length) boxHeld = true;
+    else if (lost) shown = null;   // the page isn't the version it named: the next catch-up takes the whole body
+    else if (state.swaps) shown = state.version;
+    if (lost) addRefresh(null);
+    if (plans.length) {
+      if (hovered && !hovered.isConnected) hovered = null;
+      if (flashed && !flashed.isConnected) flashed = null;
+      if (box && boxEl) box.querySelector('.hrv-what').textContent = describe(boxEl);
+    }
+    return { count: plans.length, held: held.length };
+  }
+
+  function firstElement(fragment) {
+    for (var n = fragment.firstChild; n; n = n.nextSibling) if (n.nodeType === 1) return n;
+    return null;
+  }
+
+  // A browser's template drops a <body> tag and keeps what's in it; a parser that keeps it
+  // gives the body element.
+  function bodyContent(fragment) {
+    var only = firstElement(fragment);
+    return only && only.localName === 'body' ? only : fragment;
+  }
+
+  var KEEP = /^hrv-keep (\d+)$/;
+  function keepOf(node) {
+    var m = node.nodeType === 8 && KEEP.exec(node.data);
+    return m ? m[1] : null;
+  }
+
+  function keepsIn(root) {
+    var found = [];
+    (function walk(n) {
+      for (var c = n.firstChild; c; c = c.nextSibling) {
+        if (keepOf(c)) found.push(c);
+        else if (c.nodeType === 1) walk(c);
+      }
+    })(root);
+    return found;
+  }
+
+  // The swap would change the box's element, or something in it, or leave it out of the page.
+  function destroys(el, root, boxEl, kept) {
+    if (el === boxEl || boxEl.contains(el)) return true;
+    if (!el.contains(boxEl)) return false;
+    return !keepsIn(root).some(function (c) {
+      var k = kept[keepOf(c)];
+      return k && k.contains(boxEl);
+    });
+  }
+
+  // The swap's content goes in. Keeps become the tab's own elements. An element whose tag and
+  // attributes are the same keeps its node and takes new children, and children already in
+  // place don't move, so the page doesn't jump; body always does this.
+  function swapOne(el, root, kept) {
+    var children = root.nodeType === 1 && el !== document.body && !sameElement(el, root) ? null : Array.prototype.slice.call(root.childNodes);
+    keepsIn(root).forEach(function (c) {
+      if (children && c.parentNode === root) return;
+      var k = kept[keepOf(c)];
+      if (k) c.parentNode.replaceChild(k, c);
+      else c.parentNode.removeChild(c);
+    });
+    if (!children) return el.parentNode.replaceChild(root, el);
+    setChildren(el, children.map(function (c) { return keepOf(c) ? kept[keepOf(c)] : c; }).filter(Boolean));
+  }
+
+  // The tab's element a against the file's b. A tabindex the tab lent for focus (returnFocus)
+  // isn't the file's.
+  function sameElement(a, b) {
+    var lent = a === document.activeElement && a.getAttribute('tabindex') === '-1' && !b.hasAttribute('tabindex') ? 1 : 0;
+    if (a.localName !== b.localName || a.attributes.length - lent !== b.attributes.length) return false;
+    for (var i = 0; i < b.attributes.length; i++) {
+      if (a.getAttribute(b.attributes[i].name) !== b.attributes[i].value) return false;
+    }
+    return true;
+  }
+
+  // The tool's own nodes in the body: the layer, and the scripts the server added.
+  function isTool(node) {
+    return node === layer || (node.nodeType === 1 && /^hrv-/.test(node.id || ''));
+  }
+
+  function setChildren(parent, nodes) {
+    var wanted = new Set(nodes);
+    Array.prototype.slice.call(parent.childNodes).forEach(function (n) {
+      if (!wanted.has(n) && !isTool(n)) parent.removeChild(n);
+    });
+    var at = parent.firstChild;
+    nodes.forEach(function (n) {
+      if (at === n) { at = n.nextSibling; return; }
+      parent.insertBefore(n, at);
+    });
+  }
+
+  // The IDs whose base and markdown stay as the tab had them: in a held swap, and around it.
+  function keepBasesOf(held) {
+    var stale = {};
+    held.forEach(function (el) {
+      Array.prototype.forEach.call(el.querySelectorAll('[data-hrv]'), function (e) { stale[e.getAttribute('data-hrv')] = true; });
+      for (var a = el; a && a.nodeType === 1; a = a.parentNode) if (a.hasAttribute('data-hrv')) stale[a.getAttribute('data-hrv')] = true;
+    });
+    return stale;
   }
 
   // The thread changed under the open box. It shows in the box. A reply after the turns the file
@@ -1306,9 +1446,10 @@
     dropBox();
     if (by === 'done' || by === 'key' || by === 'resolve') returnFocus(elementFor(id));
     syncMarker(id);   // closed, a turn of yours is the agent's to work on
-    // The file changed this directive while the box was open: catch up, after the box's saves.
-    if (boxBehind) {
+    // The file changed this element while the box was open: catch up, after the box's saves.
+    if (boxBehind || boxHeld) {
       boxBehind = false;
+      boxHeld = false;
       addRefresh(null);
     }
     saveNow();
