@@ -775,7 +775,7 @@
         <path data-hrv="518" class="crop" d="M116 122 L116 134 L128 134"></path>
         <path data-hrv="519" class="crop" d="M612 134 L624 134 L624 122"></path>
         <rect data-hrv="520" class="tile-agent" x="624" y="56" width="20" height="20" rx="3"></rect>
-        <text data-hrv="521" class="tile-text" x="634" y="71" text-anchor="middle">✓</text>
+        <text data-hrv="521" class="tile-text" x="634" y="71" text-anchor="middle"><!-- @AI: at least put it next to the directive. Add a yak for improving the design, because I think we have two greens now that are close but not the same, yuck -->✓</text>
         <path data-hrv="522" class="arrow" d="M700 40 L650 60" marker-end="url(#head)"></path>
         <text data-hrv="523" class="agent-text" x="706" y="36">Ack: click the check.</text>
         <text data-hrv="524" class="muted" x="706" y="54">The marks come off this scope.</text>
@@ -784,7 +784,9 @@
         <text data-hrv="527" class="muted" x="20" y="36">Your directive's marker</text>
         <text data-hrv="528" class="muted" x="20" y="52">keeps its place on the left.</text>
         <path data-hrv="529" class="arrow" d="M70 58 L94 68" marker-end="url(#head)"></path>
-        <rect data-hrv="530" class="docket" x="620" y="160" width="260" height="68" rx="8"></rect>
+        <rect data-hrv="530" class="docket" x="620" y="160" width="260" height="68" rx="8">
+          <!-- @AI: make this diagram show the real design, like bring in the CSS -->
+        </rect>
         <text data-hrv="531" x="636" y="186">3 directives</text>
         <text data-hrv="532" x="820" y="186">↑ ↓</text>
         <text data-hrv="533" class="agent-text" x="636" y="212">2 changes</text>
@@ -843,6 +845,7 @@
       <p data-hrv="559" class="note">
         A proposal, drawn from your decisions: the agent hands the server a change to one scope, the server assigns the IDs inside, and it refuses when you changed that scope meanwhile. It follows the shape of the reply command from the replies prototype, <code>reply.mjs</code>.
       </p>
+      <!-- @AI: what is "base" ? -->
       <pre data-hrv="560">node change.mjs &lt;page URL&gt; read &lt;id&gt;                      # the scope now: its HTML and its base
 node change.mjs &lt;page URL&gt; replace &lt;id&gt; &lt;base&gt; &lt; new.html   # new content for the scope
 node change.mjs &lt;page URL&gt; add after &lt;id&gt; &lt; new.html        # also: before, into
@@ -859,6 +862,7 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;       # 
           <tr>
             <td data-hrv="564">Base</td>
             <td data-hrv="565">
+              <!-- @AI: unclear: how does this relate to version? I see "version" defined in the domain model but not "base" or "hash" -->
               The scope's content as the agent last knew it, as a hash. The tab's saves carry one today. The agent gets it from an Announcement, from <code>read</code>, or from the answer to its last change. A directive or reply changes no base, so your turns never make the agent's change stale.
             </td>
           </tr>
@@ -917,6 +921,9 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;       # 
           Is the ack right? You asked what it looks like; <a data-hrv="580" href="#ack">the drawing above</a> is my guess: a green check tile at the scope's top right corner, and a check in the docket's row for all of them.
         </p>
         <p data-hrv="486" class="guess">
+          <!-- @AI: that's fine, we can move it later. I definitely don't want it so far from the directive box.
+
+oh hey, at some point we need "ack all" in the docket -->
           I'm building it this way. The other candidates were an Ack button in the directive box, and acking by stepping past a notice with the docket's arrows. The second one acks things you scrolled by without reading, so I left it out.
         </p>
       </div>
@@ -925,11 +932,13 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;       # 
           What counts as seen when a page first opens? The server keeps what you've seen in its memory, as you said was fine. So it has nothing to compare with the first time.
         </p>
         <p data-hrv="583" class="guess">
+          <!-- @AI: agree, a server restart is "everything is read" (or "nothing is read" which is the same thing) -->
           The first open since the server started counts the whole page as seen. In an iterate loop the server runs from start to end, so every agent turn after the first shows marks. A page the agent wrote before the server started shows none. The other choice is to compare with the last commit, which Revert reads already; that would mark the agent's first draft too.
         </p>
       </div>
       <div data-hrv="584" class="question">
         <p data-hrv="585">
+          <!-- @AI: well we can't stop it, but that might be out of date. -->
           May the agent still read the file on disk? You said “we are taking this off the filesystem” about the agent's writes. The <a data-hrv="586" href="#interface">interface</a> gives it a <code>read</code> command for one scope.
         </p>
         <p data-hrv="587" class="guess">
@@ -938,6 +947,7 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;       # 
       </div>
       <div data-hrv="588" class="question">
         <p data-hrv="589">
+          <!-- @AI: Good question. Please design the steps along with the release points. Only if we break turn-taking do we need a major version release, which I will want to test before pushing. -->
           When do you want this in the copy you run each day? The code lands on main here. Your iterate loops run the copy in iterate-on-docs, which changes when I deploy, and other machines get it when I release. CLAUDE.md says to ask you before a release.
         </p>
         <p data-hrv="590" class="guess">
@@ -946,9 +956,12 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;       # 
       </div>
       <div data-hrv="487" class="question">
         <p data-hrv="488">
+          <!-- @AI: this is good.
+We also need to show the other interface: announcements. -->
           Is the agent's command the right shape? <a data-hrv="591" href="#interface">The interface</a> has five verbs: read, replace, add, remove, move. Replace and remove carry a base and can be refused; add and move can't.
         </p>
         <p data-hrv="489" class="guess">
+          <!-- @AI: This makes sense, because the change was probably a response to that directive -->
           I'll build it as drawn when step 1 lands. The part I'm least sure of: a directive on an element the agent's new HTML drops moves up to the scope it replaced. The other choice is to refuse the change and make the agent answer the directive first.
         </p>
       </div>
