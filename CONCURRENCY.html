@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="703" lang="en">
+<html data-hrv-next="737" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
@@ -75,13 +75,13 @@
         There's friction on both sides of this. On my side, turn-taking gets tedious. I'm going for continual attention, and when the agent takes its turn, I have to move on to something else.<br><br>On the agent's side, writing HTML and looking at HTML diffs is painful. It takes up a lot of context and work. It's always gonna be harder than text chat, but let's make it as smooth as we can.
       </p>
       <p data-hrv="10">
-        Turn-taking makes you wait. When the agent can reply to directives in-thread, many facets of the conversation can proceed.
+        When the agent can reply to directives in-thread, many facets of the conversation can proceed.
       </p>
       <p data-hrv="120" class="note">
         The evidence is one trial, on 2026-10-28: 20 minutes of domain modeling on a page in mtg-deck-shuffler, you clicking in the browser while an agent replied in the page and edited the file, both at once. You left 16 directives on the page and sent one chat message. The yak “Get your concurrency together omfg” holds the report of what broke; the agent's retro is in the ddd repo, <code>experiments/01-card-returns-to-library.md</code>. This page calls it the trial.
       </p>
       <p data-hrv="11">
-        So two writers on one page is the main use. Today's design treats it as an exception.
+        So two writers on one page is the main use. The design at the trial treated it as an exception. This is that design:
       </p>
       <svg data-hrv="12" viewBox="0 0 900 270" role="img" aria-label="The tab saves through the server, which takes writes in turn. The agent reads and writes the file around the server.">
         <defs data-hrv="13">
@@ -110,24 +110,30 @@
         <text data-hrv="33" x="279" y="97" text-anchor="middle" class="muted">live notice</text>
         <path data-hrv="34" class="arrow" d="M550 65 L698 118" marker-end="url(#head)"></path>
         <path data-hrv="35" class="arrow dashed" d="M200 195 L400 102" marker-end="url(#head)"></path>
-        <text data-hrv="36" x="225" y="150" class="muted"><!-- @AI: what is this arrow? -->replies only</text>
+        <text data-hrv="36" x="312" y="168" class="muted">the agent's replies go through the server</text>
         <path data-hrv="37" class="arrow danger" d="M200 225 L698 158" marker-end="url(#danger-head)"></path>
         <text data-hrv="38" x="450" y="215" text-anchor="middle" class="danger-text">content edits go around the server</text>
       </svg>
       <p data-hrv="39" class="note">
-        <!-- @AI: These scenarios aren't clear from here - but maybe that's not important. at least bullet them -->
-        Three facts make the trouble: a save that meets a changed element is refused and asks for a reload; the tab can't show content it didn't save; the agent has no way to change content through the server.
+        Three facts made the trouble. Each one is behind a row of <a data-hrv="703" href="#symptoms">what broke</a>.
       </p>
+      <ul data-hrv="717" class="note">
+        <li data-hrv="718">
+          <strong>A refused save.</strong> When the agent changed an element while your box was open on it, the server refused every save from that box, your directive included, and asked you to reload.
+        </li>
+        <li data-hrv="719">
+          <strong>A tab that can't catch up.</strong> The tab could show only content it saved itself. To see the agent's change, you reloaded.
+        </li>
+        <li data-hrv="720">
+          <strong>A way around the server.</strong> The agent had no way to change content through the server, so it wrote the file. The server takes its own writes in turn, and the agent's write was outside that turn.
+        </li>
+      </ul>
       <p data-hrv="121" class="note">
-        <!-- @AI: put all the definitions in the words section -->
-        Words from the code. A <strong>base</strong> is a hash of an element's content as the tab last saw it; each save carries one, and the server refuses a save whose base doesn't match the file. A <strong>live notice</strong> is the server telling the open tab that the file changed. A <strong>scope</strong> is what you pick to edit: a block, a link, an image, a span. An <strong>Announcement</strong> is the line of JSON the server prints when you close a box, which is how the agent hears what you did.
+        Base, live notice, scope, Announcement: <a data-hrv="704" href="#words">the words table</a> defines each.
       </p>
     </section>
     <section data-hrv="40" id="symptoms">
-      <h2 data-hrv="41">
-        <!-- @AI: this is "a save tha tmeets a changed element is refused?" -->
-        What broke in the trial
-      </h2>
+      <h2 data-hrv="41">What broke in the trial</h2>
       <svg data-hrv="42" viewBox="0 0 900 230" role="img" aria-label="Timeline: the agent reads the file, you save a directive, the agent writes its old copy back, and the directive is gone.">
         <text data-hrv="43" x="20" y="64">You</text>
         <text data-hrv="44" x="20" y="124">File</text>
@@ -146,31 +152,48 @@
         <text data-hrv="57" x="670" y="110" class="danger-text">directive gone</text>
       </svg>
       <table data-hrv="58">
+        <thead>
+          <tr>
+            <th data-hrv="705">Symptom</th>
+            <th data-hrv="706">What happened</th>
+            <th data-hrv="707">The fact behind it</th>
+            <th data-hrv="708">Ended by</th>
+          </tr>
+        </thead>
         <tbody>
           <tr>
             <td data-hrv="59">Erased</td>
             <td data-hrv="60">
-              Your directive saved between the agent's read and its write. The agent's write won. It was never in a commit.
+              Your directive saved between the agent's read and its write. The agent's write won. It was never in a commit. The picture above shows this one.
             </td>
+            <td data-hrv="709">A way around the server.</td>
+            <td data-hrv="710">Step 2, when the agent uses the command</td>
           </tr>
           <tr>
             <td data-hrv="61">Lost in conflict</td>
             <td data-hrv="62">
               Your box was open on a paragraph the agent changed. 25 refused saves, and your directive never reached the file.
             </td>
+            <td data-hrv="711">A refused save.</td>
+            <td data-hrv="712">Step 3</td>
           </tr>
           <tr>
             <td data-hrv="63">Echo</td>
             <td data-hrv="64">
-              <!-- @AI: this part doesn't make sense -->
-              A box opened before an agent edit announced the agent's text as your revision. Six times.
+              You opened a box on a paragraph and left it open. The agent changed that paragraph. When you closed the box, the server told the agent that you had revised the paragraph, and the revision it reported was the agent's own text. That happened six times.
             </td>
+            <td data-hrv="713">
+              Not one of the three. At Done, the server compared what the box opened with against the file, whoever had changed the file.
+            </td>
+            <td data-hrv="714">Step 3</td>
           </tr>
           <tr>
             <td data-hrv="65">No sign</td>
             <td data-hrv="66">
               A box open across an agent edit doesn't show that its element changed.
             </td>
+            <td data-hrv="715">A tab that can't catch up.</td>
+            <td data-hrv="716">Step 2</td>
           </tr>
         </tbody>
       </table>
@@ -184,10 +207,7 @@
         <thead>
           <tr>
             <th data-hrv="71"></th>
-            <th data-hrv="72">
-              <!-- @AI: In the design for this, are we gonna use CRDTs? it seems like the thing -->
-              Google Docs, CRDTs
-            </th>
+            <th data-hrv="72">Google Docs, CRDTs</th>
             <th data-hrv="73">Here</th>
           </tr>
         </thead>
@@ -250,6 +270,21 @@
           </tr>
         </tbody>
       </table>
+      <div data-hrv="731" class="question" id="crdt">
+        <p data-hrv="732">You asked: are we going to use CRDTs? It seems like the thing.</p>
+        <p data-hrv="733" class="guess">
+          I recommend no, and here is the reasoning to push on. A CRDT (a data type that lets every copy of a document take edits alone and still end up the same) answers one question: how do edits merge when nobody is in charge of the order? Here somebody is. One server on one machine sees every change and puts them in order, so the question a CRDT answers doesn't come up.
+        </p>
+        <p data-hrv="734" class="guess">
+          The second reason is what a merge would give you. When you and the agent both change one paragraph, a CRDT keeps both sets of characters, and the result is a sentence neither of you wrote. You decided the other thing: your words stand, the agent's change is refused or passed over, and the agent redoes its change on top of yours. That rule is lopsided on purpose, and a CRDT is built to be even-handed.
+        </p>
+        <p data-hrv="735" class="guess">
+          The hard parts here are the ones in the rows above: which element is which after a rewrite, who made a change, and what it answers. A CRDT gives no help with those.
+        </p>
+        <p data-hrv="736" class="guess">
+          Where one would earn its place: two humans typing in one Content field at once. That is in “Later”. A text CRDT inside the field would fit there, and it would bring the tab its first library, which today is one plain script with no build.
+        </p>
+      </div>
     </section>
     <section data-hrv="98" id="tension">
       <h2 data-hrv="99">Decided</h2>
@@ -570,7 +605,7 @@
         <text data-hrv="412" class="muted" x="632" y="440">passed over: you edited over it, unseen</text>
         <text data-hrv="413" class="muted" x="632" y="458">rejected: you said no (later)</text>
       </svg>
-      <table data-hrv="291" class="words">
+      <table data-hrv="291" id="words" class="words">
         <thead>
           <tr>
             <th data-hrv="292">Word</th>
@@ -579,6 +614,13 @@
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td data-hrv="721">scope</td>
+            <td data-hrv="722">
+              What you pick to direct or edit: a block, a link, an image, a span. Scopes nest: a section holds its paragraphs.
+            </td>
+            <td data-hrv="723">In the code.</td>
+          </tr>
           <tr>
             <td data-hrv="295">change</td>
             <td data-hrv="296">
@@ -615,7 +657,16 @@
               Of a scope: the ID of the last change to its content, a number that counts up along the log. A turn doesn't move it.
             </td>
             <td data-hrv="306">
-              New. Today the code has a “base”: a hash (a short fingerprint computed from the scope's content, which changes when the content does). The tab sends it with each save. Until step 4 that hash is the version; after, the hash stays inside the server as a check.
+              New. Until step 4 the base stands in for it. <a data-hrv="724" href="#questions">A question</a> asks whether it should stay a hash.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="725">base</td>
+            <td data-hrv="726">
+              A hash of a scope's content: a short fingerprint that changes when the content does. The tab holds one for each scope as it last saw it and sends it with each save. The server refuses a content save whose base doesn't match the file.
+            </td>
+            <td data-hrv="727">
+              In the code. Today it is the version the agent is handed. After step 4 it stays inside the server as a check.
             </td>
           </tr>
           <tr>
@@ -628,7 +679,7 @@
           <tr>
             <td data-hrv="310">Announcement</td>
             <td data-hrv="311">
-              How the agent hears of your change or turn: a line of JSON, with its ID.
+              How the agent hears of your change or turn: a line of JSON the server prints when you close a box, with its ID.
             </td>
             <td data-hrv="312">In the code, with no ID.</td>
           </tr>
@@ -638,8 +689,15 @@
               How you hear of the agent's change or turn: a mark on the scope and a count in the docket. It looks nothing like an Announcement, so it gets its own word.
             </td>
             <td data-hrv="419">
-              The code has “live notice”, the server telling the tab the file changed. A “new reply” in the prototype is a notice of a turn.
+              In the code since step 1, for changes. A “new reply” in the prototype is a notice of a turn.
             </td>
+          </tr>
+          <tr>
+            <td data-hrv="728">live notice</td>
+            <td data-hrv="729">
+              The server telling the open tab that the file changed, so the tab can catch up with no reload. You never see one; you see the notice it brings.
+            </td>
+            <td data-hrv="730">In the code.</td>
           </tr>
           <tr>
             <td data-hrv="313">new, shown, acked</td>
@@ -670,7 +728,7 @@
           <tr>
             <td data-hrv="325">crop marks</td>
             <td data-hrv="326">
-              The corner marks around an element, the word you were reaching for. Magenta for hover and the open box today. Green would say the agent changed this.
+              The corner marks around an element, the word you were reaching for. Magenta for hover and the open box. Green says the agent changed this.
             </td>
             <td data-hrv="327">In the code and DESIGN.html.</td>
           </tr>
