@@ -411,10 +411,11 @@ test('Done after a Resolve announces it once, with the turns that went; a Clear 
     await s.done('thread.html', { id: q, directive: 'five' });
     await s.waitForLog('\n\{', 2);
     assert.deepEqual(announcements(s.stdout), [
-      { page: '/thread.html', id: p, element: 'p', heading: 'Title', resolved: [{ prefix: '@AI', text: 'one' }, { prefix: '@Human', text: 'two' }] },
+      { page: '/thread.html', id: p, element: 'p', heading: 'Title', resolved: [{ prefix: '@AI', text: 'one' }, { prefix: '@Human', text: 'two' }], version: bases[p] },
       {
         page: '/thread.html', id: q, element: 'p', heading: 'Title', directive: { before: 'five', after: '' },
         resolved: [{ prefix: '@AI', text: 'three' }, { prefix: '@Human', text: 'four' }, { prefix: '@AI', text: 'five' }],
+        version: bases[q],
       },
     ]);
     assert.deepEqual(await (await s.done('thread.html', { id: p, directive: '' })).json(), { announced: false }, 'a Resolve announces once');
@@ -428,7 +429,7 @@ test('a Clear announces the directive gone, with no resolved', () =>
     await s.put('page.html', { id: p, base: typed.bases[p], directive: '' });
     await s.done('page.html', { id: p, directive: 'say more' });
     await s.waitForLog('\n\{', 1);
-    assert.deepEqual(announcements(s.stdout), [{ page: '/page.html', id: p, element: 'p', heading: 'Title', directive: { before: 'say more', after: '' } }]);
+    assert.deepEqual(announcements(s.stdout), [{ page: '/page.html', id: p, element: 'p', heading: 'Title', directive: { before: 'say more', after: '' }, version: bases[p] }]);
   }));
 
 test('a PUT body must be one change: id, base, and a directive, a markdown, or resolve', () =>
@@ -458,7 +459,9 @@ test('Done announces what the box changed: a revision and a directive, under its
       directive: { before: '', after: 'say more - - here' },
       revision: { before: 'First paragraph', after: 'First *paragraph*' },
       thread,
+      version: saved.bases[p],
     }]);
+    assert.notEqual(saved.bases[p], bases[p], 'the version after the box session: the agent hands it to change.mjs');
     assert.doesNotMatch(s.stdout, /saved|pending/, 'saves print nothing');
   }));
 
@@ -474,7 +477,7 @@ test('Done with nothing changed announces nothing; a directive alone is no revis
     await s.waitForLog('\n\{', 1);
     const thread = announcements(s.stdout)[0]?.thread;
     assert.deepEqual(announcements(s.stdout), [{
-      page: '/page.html', id: img, element: 'img', heading: 'Title', directive: { before: '', after: 'bigger' }, thread,
+      page: '/page.html', id: img, element: 'img', heading: 'Title', directive: { before: '', after: 'bigger' }, thread, version: bases[img],
     }]);
   }));
 

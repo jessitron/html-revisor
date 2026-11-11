@@ -175,7 +175,8 @@ test('an Announcement of a Resolve carries the turns that went, even with nothin
   const document = page('<h1>Title</h1><p>text</p>');
   const id = idOf(document, 'p');
   const ended = turns(['@AI', 'one'], ['@Human', 'two']);
-  assert.deepEqual(announcementOf(document, id, { directive: '' }, '@AI', ended), { id, element: 'p', heading: 'Title', resolved: ended });
+  const version = baseOf(elementById(document, id), '@AI');
+  assert.deepEqual(announcementOf(document, id, { directive: '' }, '@AI', ended), { id, element: 'p', heading: 'Title', resolved: ended, version });
   assert.equal(announcementOf(document, id, { directive: '' }, '@AI'), null, 'no Resolve, nothing changed');
 });
 
