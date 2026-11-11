@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="491" lang="en">
+<html data-hrv-next="592" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
@@ -37,12 +37,21 @@
   svg .think { stroke: var(--agent); stroke-width: 6; opacity: .45; }
   svg .head { fill: var(--muted); }
   svg .danger-head { fill: var(--danger); }
+  svg .crop { fill: none; stroke: var(--agent); stroke-width: 2.5; }
+  svg .tile-agent { fill: var(--agent); }
+  svg .tile-you { fill: var(--you); }
+  svg .tile-text { fill: #fff; font-weight: 700; font-size: 13px; }
+  svg .docket { fill: var(--page); stroke: var(--ink); stroke-width: 1.5; }
+  svg .agent-text { fill: var(--agent); font-weight: 600; }
+  pre { background: var(--page); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; font: 13px/1.45 ui-monospace, Menlo, monospace; }
+  .state-done { color: var(--agent); font-weight: 600; }
+  .state-now { color: var(--server); font-weight: 600; }
 </style>
   </head>
   <body data-hrv="1">
     <h1 data-hrv="2">html-revisor: concurrent changes</h1>
     <p data-hrv="3" class="lede">
-      What Claude understands so far about making the page hold up while you and an agent change it at once. A first draft to correct, not a design.
+      How the page will hold up while you and an agent change it at once: what's decided, the model, and the build, which has started. <a data-hrv="491" href="#steps">Steps</a> shows where the build stands, and <a data-hrv="492" href="#questions">Questions</a> holds the guesses I'm building on until you confirm them.
     </p>
     <section data-hrv="4" id="purpose">
       <h2 data-hrv="5">What the project is for</h2>
@@ -356,6 +365,24 @@
               Reject is a feature for later. Seeing before and after matters, and it is farther off than the first steps.
             </td>
           </tr>
+          <tr>
+            <td data-hrv="493">What comes first?</td>
+            <td data-hrv="494">
+              Green crop marks on whatever changed since you last acked it, with no change to how the agent works. The <a data-hrv="495" href="#steps">steps</a> follow in order.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="496">What do you call the agent's change reaching you?</td>
+            <td data-hrv="497">
+              A notice: a mark on the scope and a count in the docket. The agent hears through an Announcement. “Log” stays as the word for changes and turns in order until it chafes.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="498">Where do the domain's rules live?</td>
+            <td data-hrv="499">
+              In one Tier II thing: the page takes a change or a turn and answers landed, refused, or passed over.
+            </td>
+          </tr>
         </tbody>
       </table>
       <p data-hrv="134" class="note">
@@ -647,7 +674,6 @@
       </svg>
       <ul data-hrv="456">
         <li data-hrv="457">
-          <!-- @AI: brilliant -->
           Domain, Tier II: the page becomes one thing that takes a change or a turn and answers with what happened: landed, refused, passed over. Pure, as <code>domain/revision.mjs</code> is today for one save. The rules for who gives way live here.
         </li>
         <li data-hrv="458">
@@ -672,17 +698,20 @@
             <th data-hrv="465">Step</th>
             <th data-hrv="466">What you get</th>
             <th data-hrv="467">What it takes</th>
+            <th data-hrv="500">State</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td data-hrv="468">1. Green crop marks</td>
             <td data-hrv="469">
-              <!-- @AI: ok. what does ACK look like? -->
               Content that changed since you last acked it wears green crop marks. The docket counts the notices and steps through them. Ack takes a mark off. Marks last through a reload.
             </td>
             <td data-hrv="470">
               The server remembers what you acked. No change to how the agent works: it fits today's turn-taking.
+            </td>
+            <td data-hrv="501" class="state-now">
+              Building. <a data-hrv="502" href="#ack">How it looks</a>
             </td>
           </tr>
           <tr>
@@ -693,6 +722,7 @@
             <td data-hrv="473">
               A command, the tab swapping in content it didn't save, and the skill telling the agent to stop editing the file.
             </td>
+            <td data-hrv="503">Next. <a data-hrv="504" href="#interface">The interface</a></td>
           </tr>
           <tr>
             <td data-hrv="474">3. Your words always land</td>
@@ -700,6 +730,7 @@
               A directive saves whatever happened to the content. An Announcement reports your box session and nothing of the agent's. Ends the directive lost in conflict, and the echo.
             </td>
             <td data-hrv="476">The box session as one change, in the server.</td>
+            <td data-hrv="505">Waiting</td>
           </tr>
           <tr>
             <td data-hrv="477">4. The server owns the page</td>
@@ -709,6 +740,7 @@
             <td data-hrv="479">
               The big one: the domain's new centre. Replies can come out from behind their flag after it.
             </td>
+            <td data-hrv="506">Waiting</td>
           </tr>
           <tr>
             <td data-hrv="480">5. Marked, not shown</td>
@@ -716,6 +748,7 @@
               An agent change waits behind its mark until you click show. Passed over when you edit instead. View previous.
             </td>
             <td data-hrv="482">Design work in DESIGN.html, and the tab holding two pictures.</td>
+            <td data-hrv="507">Waiting</td>
           </tr>
           <tr>
             <td data-hrv="483">Later</td>
@@ -723,6 +756,153 @@
               Reject. The “why?” on a mark. A marker for a move. Two humans. Taking in disk edits.
             </td>
             <td data-hrv="485"></td>
+            <td data-hrv="508"></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+    <section data-hrv="509" id="ack">
+      <h2 data-hrv="510">Step 1: what a notice and its ack look like</h2>
+      <p data-hrv="511" class="note">
+        You asked “what does ACK look like?” on step 1. This is my guess, and it is what's being built. DESIGN.html will draw it from the real styles once the build lands.
+      </p>
+      <svg data-hrv="512" viewBox="0 0 900 250" role="img" aria-label="A paragraph wearing green crop marks, with a check tile at its top right corner and a docket row counting changes">
+        <rect data-hrv="513" class="box" x="120" y="60" width="500" height="70" rx="2"></rect>
+        <text data-hrv="514" x="136" y="88">A paragraph the agent reworded while you were elsewhere.</text>
+        <text data-hrv="515" class="muted" x="136" y="110">It shows its new content. The green marks stay until you ack.</text>
+        <path data-hrv="516" class="crop" d="M116 68 L116 56 L128 56"></path>
+        <path data-hrv="517" class="crop" d="M612 56 L624 56 L624 68"></path>
+        <path data-hrv="518" class="crop" d="M116 122 L116 134 L128 134"></path>
+        <path data-hrv="519" class="crop" d="M612 134 L624 134 L624 122"></path>
+        <rect data-hrv="520" class="tile-agent" x="624" y="56" width="20" height="20" rx="3"></rect>
+        <text data-hrv="521" class="tile-text" x="634" y="71" text-anchor="middle">✓</text>
+        <path data-hrv="522" class="arrow" d="M700 40 L650 60" marker-end="url(#head)"></path>
+        <text data-hrv="523" class="agent-text" x="706" y="36">Ack: click the check.</text>
+        <text data-hrv="524" class="muted" x="706" y="54">The marks come off this scope.</text>
+        <rect data-hrv="525" class="tile-you" x="96" y="60" width="20" height="20" rx="3"></rect>
+        <text data-hrv="526" class="tile-text" x="106" y="75" text-anchor="middle">✎</text>
+        <text data-hrv="527" class="muted" x="20" y="36">Your directive's marker</text>
+        <text data-hrv="528" class="muted" x="20" y="52">keeps its place on the left.</text>
+        <path data-hrv="529" class="arrow" d="M70 58 L94 68" marker-end="url(#head)"></path>
+        <rect data-hrv="530" class="docket" x="620" y="160" width="260" height="68" rx="8"></rect>
+        <text data-hrv="531" x="636" y="186">3 directives</text>
+        <text data-hrv="532" x="820" y="186">↑ ↓</text>
+        <text data-hrv="533" class="agent-text" x="636" y="212">2 changes</text>
+        <text data-hrv="534" x="790" y="212">↑ ↓</text>
+        <rect data-hrv="535" class="tile-agent" x="846" y="198" width="20" height="20" rx="3"></rect>
+        <text data-hrv="536" class="tile-text" x="856" y="213" text-anchor="middle">✓</text>
+        <text data-hrv="537" class="muted" x="330" y="186">The docket's new row counts the notices.</text>
+        <text data-hrv="538" class="muted" x="330" y="204">Its arrows step to the next one.</text>
+        <text data-hrv="539" class="muted" x="330" y="222">Its check acks every one.</text>
+        <path data-hrv="540" class="arrow" d="M580 200 L616 200" marker-end="url(#head)"></path>
+      </svg>
+      <table data-hrv="541">
+        <thead>
+          <tr>
+            <th data-hrv="542">When</th>
+            <th data-hrv="543">What the server counts as seen by you</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td data-hrv="544">You open the page for the first time since the server started</td>
+            <td data-hrv="545">The whole page. No marks.</td>
+          </tr>
+          <tr>
+            <td data-hrv="546">You save content in the directive box, or tick a checkbox</td>
+            <td data-hrv="547">
+              What your change made. Your edit on a marked scope takes its mark off.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="548">You click a check</td>
+            <td data-hrv="549">
+              That scope and everything inside it. The docket's check: the whole page.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="550">You leave a directive, or open the directive box and close it</td>
+            <td data-hrv="551">Nothing new. The mark stays.</td>
+          </tr>
+          <tr>
+            <td data-hrv="552">You reload</td>
+            <td data-hrv="553">Nothing new. The marks are still there.</td>
+          </tr>
+          <tr>
+            <td data-hrv="554">The server restarts</td>
+            <td data-hrv="555">It forgets: the next open counts the whole page as seen.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p data-hrv="556" class="note">
+        Which scope wears the mark: the innermost one whose own content changed, so a reworded paragraph marks the paragraph and not its section. A new section wears one mark around the whole of it. A scope that was removed, or scopes in a new order, mark the scope that held them.
+      </p>
+    </section>
+    <section data-hrv="557" id="interface">
+      <h2 data-hrv="558">Step 2: the server–agent interface</h2>
+      <p data-hrv="559" class="note">
+        A proposal, drawn from your decisions: the agent hands the server a change to one scope, the server assigns the IDs inside, and it refuses when you changed that scope meanwhile. It follows the shape of the reply command from the replies prototype, <code>reply.mjs</code>.
+      </p>
+      <pre data-hrv="560">node change.mjs &lt;page URL&gt; read &lt;id&gt;                      # the scope now: its HTML and its base
+node change.mjs &lt;page URL&gt; replace &lt;id&gt; &lt;base&gt; &lt; new.html   # new content for the scope
+node change.mjs &lt;page URL&gt; add after &lt;id&gt; &lt; new.html        # also: before, into
+node change.mjs &lt;page URL&gt; remove &lt;id&gt; &lt;base&gt;
+node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;       # also: before, into</pre>
+      <table data-hrv="561">
+        <thead>
+          <tr>
+            <th data-hrv="562">Part</th>
+            <th data-hrv="563">How it works</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td data-hrv="564">Base</td>
+            <td data-hrv="565">
+              The scope's content as the agent last knew it, as a hash. The tab's saves carry one today. The agent gets it from an Announcement, from <code>read</code>, or from the answer to its last change. A directive or reply changes no base, so your turns never make the agent's change stale.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="566">Landed</td>
+            <td data-hrv="567">
+              Exit 0 and one line of JSON: the scope's ID, its new base, and the IDs the server gave the new elements. The file is written, your tab swaps the content in with no reload, and the scope gets a notice.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="568">Refused</td>
+            <td data-hrv="569">
+              Exit 1 and one line of JSON: why, and what the scope holds now (HTML and base), so the agent can make its change again on top of yours. Nothing is written.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="570">IDs</td>
+            <td data-hrv="571">
+              The agent keeps <code>data-hrv</code> on elements it kept and leaves it off new ones. The server numbers the new ones.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="572">Your directives inside the scope</td>
+            <td data-hrv="573">
+              They stay. A directive rides with its element by ID. When the agent's HTML drops that element, the directive moves up to the scope the agent replaced. The agent can't erase your words by rewriting around them, which ends the erased directive from the trial.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="574">Add and move</td>
+            <td data-hrv="575">
+              Take no base: they change no scope's content, so they always land unless the scope they name is gone. A move carries the scope's content and directives along and makes no content notice.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="576">Cause</td>
+            <td data-hrv="577">
+              <code>--cause &lt;Announcement ID&gt;</code> names what the change answers. It waits for step 4, when Announcements get IDs.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="578">Reading the page</td>
+            <td data-hrv="579">
+              Through step 3 the agent may still read the file on disk, since the server writes it on every change. It stops writing it.
+            </td>
           </tr>
         </tbody>
       </table>
@@ -734,19 +914,42 @@
       </p>
       <div data-hrv="104" class="question">
         <p data-hrv="105">
-          Is step 1 the right first step? You asked whether to put off the pending change and go first with green crop marks alone. I say yes, and one step further: the first step doesn't wait for the agent to go through the server either.
+          Is the ack right? You asked what it looks like; <a data-hrv="580" href="#ack">the drawing above</a> is my guess: a green check tile at the scope's top right corner, and a check in the docket's row for all of them.
         </p>
         <p data-hrv="486" class="guess">
-          The server remembers, for each element, the content you last acked. Whatever differs wears green crop marks, however it got there. That works with today's turn-taking loop, where the agent edits the file and you reload, so you'd have it in every iteration within days. The marks, the docket row, and the ack carry forward unchanged when the agent's changes start coming through the server in step 2. A scope that moved with the same content keeps its ID and its content, so it wears no mark.
+          I'm building it this way. The other candidates were an Ack button in the directive box, and acking by stepping past a notice with the docket's arrows. The second one acks things you scrolled by without reading, so I left it out.
+        </p>
+      </div>
+      <div data-hrv="581" class="question">
+        <p data-hrv="582">
+          What counts as seen when a page first opens? The server keeps what you've seen in its memory, as you said was fine. So it has nothing to compare with the first time.
+        </p>
+        <p data-hrv="583" class="guess">
+          The first open since the server started counts the whole page as seen. In an iterate loop the server runs from start to end, so every agent turn after the first shows marks. A page the agent wrote before the server started shows none. The other choice is to compare with the last commit, which Revert reads already; that would mark the agent's first draft too.
+        </p>
+      </div>
+      <div data-hrv="584" class="question">
+        <p data-hrv="585">
+          May the agent still read the file on disk? You said “we are taking this off the filesystem” about the agent's writes. The <a data-hrv="586" href="#interface">interface</a> gives it a <code>read</code> command for one scope.
+        </p>
+        <p data-hrv="587" class="guess">
+          Yes through step 3: the server writes the file on every change, so reading it is safe, and agents are good at reading files. It stops writing. Step 4 can take reading away if the file starts to lag the page.
+        </p>
+      </div>
+      <div data-hrv="588" class="question">
+        <p data-hrv="589">
+          When do you want this in the copy you run each day? The code lands on main here. Your iterate loops run the copy in iterate-on-docs, which changes when I deploy, and other machines get it when I release. CLAUDE.md says to ask you before a release.
+        </p>
+        <p data-hrv="590" class="guess">
+          I'll serve this page from main so you can try each step here first, and leave the deploy until you say.
         </p>
       </div>
       <div data-hrv="487" class="question">
         <p data-hrv="488">
-          <!-- @AI: I like it -->
-          Is “notice” the word for your side? You pointed out that an Announcement looks very different to the agent than to you, and that the states I drew (new, shown, acked) are how a change gets announced to you. So I split them: the agent gets an Announcement, you get a notice.
+          Is the agent's command the right shape? <a data-hrv="591" href="#interface">The interface</a> has five verbs: read, replace, add, remove, move. Replace and remove carry a base and can be refused; add and move can't.
         </p>
         <p data-hrv="489" class="guess">
-          The code says “live notice” for the server telling the tab that the file changed, which is the same idea in a smaller form. “Log” is also a first try; “history” is the other candidate.
+          I'll build it as drawn when step 1 lands. The part I'm least sure of: a directive on an element the agent's new HTML drops moves up to the scope it replaced. The other choice is to refuse the change and make the agent answer the directive first.
         </p>
       </div>
     </section>
