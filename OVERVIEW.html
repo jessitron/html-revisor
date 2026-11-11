@@ -718,11 +718,14 @@ first.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;one&lt;/li&gt;&lt;li&gt;two&lt;/li&gt;&lt;/u
           </div>
           <div class="body">
             <div class="callout">
-              <span class="prop">Only that change can conflict</span> <span class="say">No file-wide version. If an agent changed the file elsewhere, the save goes through, and the tab swaps that change in.</span>
+              <span class="prop">Only a content change can conflict</span> <span class="say">No file-wide version. If an agent changed the file elsewhere, the save goes through, and the tab swaps that change in. A directive is a turn, not a change: it always lands.</span>
             </div>
-            <pre>{id: "6", base: "a1c4", directive: "say more"}
+            <pre>{id: "6", base: "a1c4", markdown: "one, more"}
   base matches li 6        →  applied; answer has new bases
-  base differs, or no li 6 →  412, nothing written: error, reload suggested</pre>
+  base differs, or no li 6 →  412, nothing written: the box says so once
+{id: "6", base: "a1c4", directive: "say more", ancestors: ["5", "2"]}
+  li 6 there               →  applied, whatever its content
+  no li 6                  →  applied on ul 5, after its directive</pre>
           </div>
         </div>
         <div class="step" id="d-texts">
