@@ -4,9 +4,9 @@
 import { parse, serialize } from './canonical.mjs';
 import { ID, elementById, assignIds } from './identity.mjs';
 import { collectDirectives, threadOf, removeThreads, removeThread, setDirective, placeReply, replyCount } from './directives.mjs';
-import { editable, scopeElements } from './scopes.mjs';
+import { scopeElements } from './scopes.mjs';
 import { fingerprint, baseOf, basesOf, threadBaseOf, around } from './bases.mjs';
-import { markdownsOf, saveMarkdown, spillOf, settle, spillIds, servedHTML, holderOf } from './markdown-edits.mjs';
+import { markdownsNear, saveMarkdown, spillOf, settle, spillIds, servedHTML, holderOf } from './markdown-edits.mjs';
 
 // The step port: step(name, fn) runs fn and returns what it returns. The caller supplies it to
 // observe each step, as a span, and hands fn a note(attributes) for what the step found out;
@@ -106,15 +106,6 @@ export function answerOf({ document, changed, answer, kind, text, written }, aut
   });
   const markdowns = kind === 'markdown' ? { markdowns: step('markdowns', (note) => markdownsNear(served, now, note)) } : {};
   return { ok: true, count, ...answer, bases, ...markdowns, before: fingerprint(text), after: fingerprint(written) };
-}
-
-function markdownsNear(served, elements, note) {
-  const scopes = new Set(scopeElements(served));
-  const mine = elements.filter((e) => scopes.has(e));
-  note({ 'hrv.scope.count': mine.length });
-  // A scope the save grew past the limit loses its Content field: null tells the tab.
-  const grown = mine.filter((e) => e.hasAttribute(ID) && e.localName !== 'body' && !editable(e));
-  return { ...Object.fromEntries(grown.map((e) => [e.getAttribute(ID), null])), ...markdownsOf(mine) };
 }
 
 // The agent's reply: {id, thread, reply}, thread being the thread base it started from. A turn

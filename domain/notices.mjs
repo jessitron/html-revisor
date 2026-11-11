@@ -23,7 +23,7 @@ import { isTurn } from './directives.mjs';
 
 // The unit's own content, with a placeholder for each unit in it that keep(id) accepts. Gives
 // the fingerprint and the IDs of every unit in it, in order.
-function ownOf(el, author, keep = () => true) {
+export function ownOf(el, author, keep = () => true) {
   const children = [];
   const fill = (copy, from) => {
     for (const n of from.childNodes) {
@@ -49,7 +49,7 @@ function ownOf(el, author, keep = () => true) {
 }
 
 // The units directly in el: elements with an ID whose nearest unit around them is el.
-function unitsIn(el) {
+export function unitsIn(el) {
   return [...el.children].flatMap((c) => (c.hasAttribute(ID) ? [c] : unitsIn(c)));
 }
 
