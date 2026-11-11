@@ -507,7 +507,15 @@ Directive and replies are different from changes, maybe? they're a conversation.
             <td data-hrv="315">New. “New” follows the prototype's “new reply”.</td>
           </tr>
           <tr>
-            <td data-hrv="316">rejected, passed over, refused</td>
+            <td data-hrv="316">
+              <!-- @AI: hey, this "rejected" part could totally be a feature that we add later. Let's not build it right now. 
+Seeing the before/after seems important - but even that is farther than we have now.
+
+Do you think we should push off the pending-change and go first with just the green crop marks around the item that has changed?
+How shall we break this down?
+... maybe that's a question for after you think about the architecture. At any rate it's open -->
+              rejected, passed over, refused
+            </td>
             <td data-hrv="317">
               Three ways an agent change loses. You saw it and said no. You edited the scope without showing it. You had changed the scope before it arrived. The agent hears each one.
             </td>
@@ -519,12 +527,18 @@ Directive and replies are different from changes, maybe? they're a conversation.
             <td data-hrv="321">New. Kept from the start; shown later.</td>
           </tr>
           <tr>
-            <td data-hrv="322">box session</td>
+            <td data-hrv="322">
+              <!-- @AI: is this the directive box? -->
+              box session
+            </td>
             <td data-hrv="323">One opening of the box, from open to Done.</td>
             <td data-hrv="324">In telemetry today. See the second question.</td>
           </tr>
           <tr>
-            <td data-hrv="325">crop marks</td>
+            <td data-hrv="325">
+              <!-- @AI: ah that's what this is called! good, I need to be clear -->
+              crop marks
+            </td>
             <td data-hrv="326">
               The corner marks around an element, the word you were reaching for. Magenta for hover and the open box today. Green would say the agent changed this.
             </td>
@@ -546,6 +560,7 @@ Directive and replies are different from changes, maybe? they're a conversation.
           Version or base? You asked: “should we put versions on the scopes now?” Today each element has a base, a hash of its content. A hash can say “same or not”. It can't say which change made the content, or what came before.
         </p>
         <p data-hrv="329" class="guess">
+          <!-- @AI: is version going to be an incrementing number now, or still a hash? ... or we could have both -->
           My guess: yes. A scope's version is the ID of the last change to its content. A change says the version it starts from; an Announcement says the version you were looking at; view previous is the content one version back. Version becomes the word writers use. The hash stays inside the server, for noticing a file someone wrote behind its back.
         </p>
       </div>
@@ -554,14 +569,19 @@ Directive and replies are different from changes, maybe? they're a conversation.
           Is one box session one change? Today each pause in your typing is a save, and Done announces what the box changed from open to close. Telemetry calls that span of time a box session. Your undo case made me look at it: you type over an unseen agent change, then undo back to where you began.
         </p>
         <p data-hrv="332" class="guess">
+          <!-- @AI: this sounds good -->
           My guess: yes, and it answers the undo case with the grain. Your saves while the box is open are drafts of one change, kept so no word is lost. The server judges the change by what the session comes to. While your content differs from what the box opened with, the agent's change is set aside and the crop marks are off. Undo back, and it is new again, crop marks on. Done with content changed: the agent's change is passed over, and the agent is told. Done with nothing changed: nothing happened.
         </p>
       </div>
       <div data-hrv="333" class="question">
         <p data-hrv="334">
+          <!-- @AI: yeah that skill is gonna change -->
           Is the disk a writer? With the page in the server's memory, the file can still change underneath: your editor, a checkout, an agent that fumbles. The skill tells you today that you can edit the file by hand.
         </p>
         <p data-hrv="335" class="guess">
+          <!-- @AI: Let's go with no. This is a possible future feature to keep in mind in the architecture.
+
+My intention rn is that the server owns the page and the file, and that a change underneath it is an error and gets overwritten because the server is in charge. -->
           My guess: yes, a third writer. The server watches the file, works out which scopes differ, and takes each as a change by the disk, marked the way an agent's is. Where it meets something you changed, yours wins, as with the agent.
         </p>
       </div>
@@ -570,6 +590,7 @@ Directive and replies are different from changes, maybe? they're a conversation.
           Does a move wear a mark? You said just now that a scope moved with its contents unchanged is a move, and should not show as a change. The yak “Mark what the agent changed” left this one open too.
         </p>
         <p data-hrv="338" class="guess">
+          <!-- @AI: it could get its own marker, yeah, that's not ridiculous. What that looks like though, hmm. -->
           My guess: move is its own kind of change. The scope keeps its ID, its version, and its thread, and wears no content mark. It does get a quieter mark of its own, so a paragraph gone from where you left it is no surprise, and the docket can take you to where it went.
         </p>
       </div>
