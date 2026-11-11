@@ -24,6 +24,8 @@
   var inFlight = null;      // the change the PUT in flight carries
   var savedDirectives = {}; // id -> directive text as the file on disk holds it
   var boxBehind = false;    // the file changed the open box's directive; it catches up when the box closes
+  var notices = [];         // [{id, kind}]: what changed since you last saw it, in document order
+  var acking = {};          // id (or 'all') -> acks of it on their way to the server
 
   try {
     var data = document.getElementById('hrv-directives');
@@ -34,6 +36,7 @@
     bases = JSON.parse(document.getElementById('hrv-bases').textContent) || {};
     markdowns = JSON.parse(document.getElementById('hrv-markdown').textContent) || {};
     committed = JSON.parse(document.getElementById('hrv-committed').textContent) || {};
+    notices = JSON.parse(document.getElementById('hrv-notices').textContent) || [];
   } catch (e) {
     directives = directives || {};
   }
@@ -181,10 +184,10 @@
     positionHover();
   }
 
-  // Over a marker, its element shows crop marks too.
+  // Over a marker or a check tile, its element shows crop marks too.
   document.addEventListener('mouseover', function (e) {
     if (!inLayer(e.target)) { setHover(targetElement(e.target)); return; }
-    var marker = e.target.closest('.hrv-marker');
+    var marker = e.target.closest('.hrv-marker, .hrv-seen');
     setHover(marker ? elementFor(marker.getAttribute('data-for')) : null);
   }, true);
 
@@ -283,6 +286,107 @@
     if (top < 8) top = m.bottom + 6;
     tip.style.left = left + window.scrollX - o.x + 'px';
     tip.style.top = top + window.scrollY - o.y + 'px';
+  }
+
+  // ---- notices ----
+
+  // Content that changed since you last saw it wears green crop marks, and a check tile flush
+  // outside its top-right corner, over the crop mark there. Clicking the tile acks the notice:
+  // the mark goes at once, and the server's answer is the truth. An element the tab doesn't have
+  // (new on disk, shown after a reload) wears none; one whose content changed on disk wears its
+  // mark over what the tab still shows.
+  var noticeMarks = {};     // id -> {crop, tile}
+
+  // Take the server's notices, less any ack still on its way.
+  var heardNotices = notices;   // the server's last word
+  function syncNotices(list) {
+    heardNotices = list;
+    notices = acking.all ? [] : list.filter(function (n) { return !acking[n.id]; });
+    var wanted = {};
+    notices.forEach(function (n) { if (elementFor(n.id)) wanted[n.id] = true; });
+    for (var id in noticeMarks) {
+      if (wanted[id]) continue;
+      noticeMarks[id].crop.remove();
+      noticeMarks[id].tile.remove();
+      delete noticeMarks[id];
+    }
+    for (var w in wanted) if (!noticeMarks[w]) noticeMarks[w] = noticeMark(w);
+    positionNotices();
+    updateDocket();
+  }
+
+  function noticeMark(id) {
+    var tile = document.createElement('div');
+    tile.className = 'hrv-seen';
+    tile.setAttribute('data-for', id);
+    tile.title = 'Seen: take this mark off';
+    tile.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      ackNotice(id);
+    });
+    layer.appendChild(tile);
+    return { crop: makeCrop('hrv-crop hrv-notice'), tile: tile };
+  }
+
+  // The tile's first choice is right of the element, top-aligned; with no room there, above the
+  // top-right corner.
+  function positionNotices() {
+    var o = layerOrigin();
+    var edge = document.documentElement.clientWidth + window.scrollX;
+    for (var id in noticeMarks) {
+      var mark = noticeMarks[id], el = elementFor(id);
+      positionCrop(mark.crop, el);
+      var rect = el && el.getBoundingClientRect();
+      if (!rect || isHidden(rect)) { mark.tile.style.display = 'none'; continue; }
+      var x = rect.right + window.scrollX, y = rect.top + window.scrollY;
+      if (x + TILE > edge - 2) { x -= TILE; y -= TILE; }
+      mark.tile.style.display = 'block';
+      mark.tile.style.left = x - o.x + 'px';
+      mark.tile.style.top = Math.max(2, y) - o.y + 'px';
+    }
+  }
+
+  // The marked elements the tab has, in document order: what the docket counts and steps through.
+  function noticeElements() {
+    return Object.keys(noticeMarks).map(elementFor).filter(Boolean)
+      .sort(function (a, b) { return follows(a, b) ? -1 : 1; });
+  }
+
+  // Ack: you've seen it. id 'all' acks every notice. It takes its turn with the saves.
+  function ackNotice(id) {
+    acking[id] = (acking[id] || 0) + 1;
+    syncNotices(heardNotices);
+    unsent.push({ kind: 'ack', id: id });
+    saveNow();
+  }
+
+  function sendAck(change) {
+    var failed = false;
+    fetch(location.pathname, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ack: change.id })
+    }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }).then(function (data) {
+      settleAck(change.id);
+      syncNotices(data.notices || []);
+    }).catch(function (err) {
+      // The mark comes back: the server hasn't seen the ack.
+      failed = 'ack failed: ' + (err && err.message ? err.message : err);
+      settleAck(change.id);
+      syncNotices(heardNotices);
+      showProblem(failed);
+    }).then(function () {
+      saving = false;
+      if (!failed) saveNow();
+    });
+  }
+
+  function settleAck(id) {
+    if (--acking[id] <= 0) delete acking[id];
   }
 
   // ---- directive box placement ----
@@ -421,6 +525,7 @@
 
   function positionAll() {
     positionMarkers();
+    positionNotices();
     positionBox();
     positionCrop(selectedCrop, box ? elementFor(boxId) : null);
     positionHover();
@@ -474,7 +579,8 @@
   // ---- the docket ----
 
   // Bottom right of the window. It counts the directives, steps through them in document order,
-  // and holds a save error or the stale-file warning. Its icon and count switch review mode.
+  // and holds a save error or the stale-file warning. Rows below it count new replies and
+  // changes (the notices). Its icon and count switch review mode.
   var current = null;       // id of the element last stepped to or clicked
   var problem = null;       // the save error or stale warning the docket shows, if any
   var flashTimer = null;
@@ -506,14 +612,36 @@
   docket.appendChild(repliesMain);
   docket.appendChild(stepButton('↑', 'Previous new reply', -1, isNewReply)).classList.add('hrv-row2');
   docket.appendChild(stepButton('↓', 'Next new reply', 1, isNewReply)).classList.add('hrv-row2');
+  // The third row counts the notices, content changed since you last saw it, steps through
+  // them, and acks them all with its check. It shows only when there is one.
+  var changesMain = document.createElement('div');
+  changesMain.className = 'hrv-docket-main hrv-row3';
+  var changesIcon = document.createElement('span');
+  changesIcon.className = 'hrv-icon-changes';
+  var changesCount = document.createElement('span');
+  var seenAll = document.createElement('div');
+  seenAll.className = 'hrv-seen-all';
+  seenAll.title = 'Seen all: take every mark off';
+  seenAll.addEventListener('click', function (e) {
+    e.stopPropagation();
+    ackNotice('all');
+  });
+  changesMain.appendChild(changesIcon);
+  changesMain.appendChild(changesCount);
+  changesMain.appendChild(seenAll);
+  changesMain.addEventListener('click', function () { setReviewing(!reviewing); });
+  docket.appendChild(changesMain);
+  docket.appendChild(stepButton('↑', 'Previous change', -1, null, noticeElements)).classList.add('hrv-row3');
+  docket.appendChild(stepButton('↓', 'Next change', 1, null, noticeElements)).classList.add('hrv-row3');
   layer.appendChild(docket);
 
-  function stepButton(arrow, title, dir, only) {
+  // source: the elements to step through, when not the directives'.
+  function stepButton(arrow, title, dir, only, source) {
     var b = document.createElement('div');
     b.className = 'hrv-step';
     b.textContent = arrow;
     b.title = title;
-    b.addEventListener('click', function () { step(dir, only); });
+    b.addEventListener('click', function () { step(dir, only, source); });
     return b;
   }
 
@@ -522,14 +650,16 @@
   }
 
   function updateDocket() {
-    var n = directiveCount(), r = newReplyCount();
+    var n = directiveCount(), r = newReplyCount(), c = noticeElements().length;
     docketCount.textContent = n + (n === 1 ? ' directive' : ' directives') + (reviewing ? '' : ' · review off');
     repliesCount.textContent = r + (r === 1 ? ' new reply' : ' new replies');
+    changesCount.textContent = c + (c === 1 ? ' change' : ' changes');
     docketMsg.textContent = problem || '';
-    docketMain.title = repliesMain.title = reviewing
+    docketMain.title = repliesMain.title = changesMain.title = reviewing
       ? 'Review mode: click to hide the marks and read the page'
       : 'Review mode is off: click to leave directives again';
-    docket.className = 'hrv-docket' + (n === 0 ? ' hrv-none' : '') + (r > 0 ? ' hrv-stacked' : '') +
+    docket.className = 'hrv-docket' + (n === 0 ? ' hrv-none' : '') + (r > 0 || c > 0 ? ' hrv-stacked' : '') +
+      (r > 0 ? ' hrv-replying' : '') + (c > 0 ? ' hrv-changing' : '') +
       (reviewing ? '' : ' hrv-off') + (problem ? ' hrv-error' : '') + (arrived ? ' hrv-arrived' : '');
   }
 
@@ -585,9 +715,10 @@
   // Scroll the next (dir 1) or previous (dir -1) directive's element to the middle of the window
   // and show its crop marks for a moment. Its marker's tip shows what it says, until the next click,
   // so you can read through the directives without opening each one. Wraps around at the ends.
-  // only narrows the steps, to new replies for the docket's second row.
-  function step(dir, only) {
-    var els = directiveElements(only);
+  // only narrows the steps, to new replies for the docket's second row. source() gives other
+  // elements to step through, the notices' for the third row, which shows no tip.
+  function step(dir, only, source) {
+    var els = source ? source() : directiveElements(only);
     if (!els.length) return;
     var from = current !== null && elementFor(current);
     var target = null;
@@ -603,7 +734,8 @@
     target.scrollIntoView({ block: 'center', behavior: 'smooth' });
     flashed = target;
     positionHover();
-    showTip(current);
+    if (source) hideTip();
+    else showTip(current);
     clearTimeout(flashTimer);
     flashTimer = setTimeout(function () {
       flashed = null;
@@ -842,6 +974,7 @@
     var change = unsent.shift();
     if (change.kind === 'done') return sendDone(change);
     if (change.kind === 'refresh') return refresh(change);
+    if (change.kind === 'ack') return sendAck(change);
     var failed = false;
     var fromBox = !!box;   // a save made while a box is open reports in the box
     inFlight = change;
@@ -880,6 +1013,7 @@
       if (change.kind === 'directive') savedDirectives[change.id] = body.directive;
       if (change.kind === 'resolve') savedDirectives[change.id] = '';
       if (change.kind === 'markdown') applyScope(change.id, data, change.session, body.spill);
+      if (data.notices) syncNotices(data.notices);
       if (change.span && typeof data.html === 'string') {
         change.span.attributes['hrv.html.after'] = capped(data.html);
         change.span.attributes['hrv.html.after.length'] = data.html.length;
@@ -955,6 +1089,12 @@
       addRefresh(heard.version);
       if (!saving && !saveTimer) saveNow();
     });
+    // An ack, from this tab or another: the notices now.
+    events.addEventListener('notices', function (e) {
+      var heard;
+      try { heard = JSON.parse(e.data); } catch (err) { return; }
+      syncNotices(heard.notices || []);
+    });
   }
 
   // Queue a catch-up to the version named, or to whatever the file holds when version is null.
@@ -999,7 +1139,7 @@
 
   // A change for id waits to go out: the state from the server doesn't have it yet.
   function waiting(id) {
-    return unsent.some(function (c) { return c.id === id && c.kind !== 'done'; });
+    return unsent.some(function (c) { return c.id === id && c.kind !== 'done' && c.kind !== 'ack'; });
   }
 
   // Take the file's threads, so markers and the docket match it: a reply turns its marker to the
@@ -1047,6 +1187,7 @@
     });
     if (changed) changedOnDisk = true;
     version = state.version;
+    if (state.notices) syncNotices(state.notices);
     if (later) addRefresh(null);
     if (came) replyArrived();
     updateDocket();
@@ -1522,6 +1663,7 @@
 
   for (var id in directives) syncMarker(id);
   for (var t in threads) syncMarker(t);
+  syncNotices(notices);
   updateDocket();
   listen();
 })();
