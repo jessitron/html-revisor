@@ -14,6 +14,7 @@ import { markdownsOf, committedMarkdowns } from './domain/markdown-edits.mjs';
 import { announcementOf } from './domain/announcements.mjs';
 import { injectClient, tabStateOf } from './domain/served-page.mjs';
 import { readRevision, revise, answerOf, reviseThread } from './domain/revision.mjs';
+import { seenOf, noticesOf, ack, absorb } from './domain/notices.mjs';
 import { readText, readBytes, writeText, listDirectory, isDirectory, readCommitted, readClientAssets, watchFile } from './interface/files.mjs';
 import {
   HttpError, decodeRequestPath, resolveUnderRoot, readJson, sendFile, sendHtml, sendJson, sendNoContent, redirect, sendError, directoryListing,
@@ -42,7 +43,7 @@ export function parseArgs(argv) {
 // Closing the server ends every tab's event stream and stops watching files, so close() returns.
 export function createServer({ root, author, replies = false, telemetry = false }) {
   const inTurn = oneAtATime();
-  const config = { root: path.resolve(root), author, replies, telemetry, inTurn, resolved: resolvedTurns(), live: liveNotices(inTurn) };
+  const config = { root: path.resolve(root), author, replies, telemetry, inTurn, resolved: resolvedTurns(), live: liveNotices(inTurn), seen: seenPages(author) };
   const server = http.createServer((req, res) => {
     // Spans from the browser get no span of their own: one per batch would be noise.
     if (req.url === SPANS_PATH) return receiveSpans(req, res).catch((err) => sendError(res, err));
@@ -95,6 +96,35 @@ function resolvedTurns() {
   };
 }
 
+// What you have seen of each page, in memory: each scope's content as you last saw it
+// (domain/notices.mjs). The first read of a page takes it as seen, whole; your own changes
+// through the tab and your acks add to it. A restart forgets. Call these in the file's turn.
+// notices(file, document): the notices on the page now, the page taken as seen if it's the first.
+// saw(file, before, after, id): your change, from before to after, on element id.
+// acked(file, document, id): you've seen element id ("all": the page); gives the notices now.
+function seenPages(author) {
+  const pages = new Map();  // file -> seen
+  const notices = (file, document) => {
+    if (!pages.has(file)) pages.set(file, inSpan('seen', {}, () => seenOf(document, author)));
+    return inSpan('notices', {}, (span) => {
+      const found = noticesOf(document, pages.get(file), author);
+      span.setAttribute('hrv.notice.count', found.length);
+      return found;
+    });
+  };
+  return {
+    notices,
+    saw(file, before, after, id) {
+      if (pages.has(file)) inSpan('absorb', {}, () => pages.set(file, absorb(pages.get(file), before, after, id, author)));
+      return notices(file, after);
+    },
+    acked(file, document, id) {
+      pages.set(file, ack(pages.get(file) ?? seenOf(document, author), document, id, author));
+      return notices(file, document);
+    },
+  };
+}
+
 // Live notice: each open tab keeps an event stream to its page and hears of every change to
 // the file, so it catches up without saving first. A change the server makes (a save from any
 // tab, a reply, GET's format) goes out as the server writes it, with what it was and the
@@ -104,7 +134,9 @@ function resolvedTurns() {
 //   event: change
 //   data: {"version": "<fingerprint>", "cause": "directive"|"markdown"|"resolve"|"reply"|"format"|"disk"|"connect", "id"?: "<id>"}
 // "connect" is the first event on each stream: the version now, for a tab that loaded an
-// older one or reconnects after a restart.
+// older one or reconnects after a restart. An ack changes no file; it goes out as
+//   event: notices
+//   data: {"notices": [{"id", "kind": "changed"|"new"}]}
 function liveNotices(inTurn) {
   const pages = new Map();  // file -> {streams, known: the version the server last wrote or told, stop}
   const tell = (page, notice) => page.streams.forEach((stream) => stream.send('change', notice));
@@ -147,6 +179,10 @@ function liveNotices(inTurn) {
       page.known = fingerprint(text);
       tell(page, { version: page.known, cause, ...(id ? { id } : {}) });
     },
+    // You acked a notice: the file's version stays, so this is its own event.
+    noticed(file, notices) {
+      pages.get(file)?.streams.forEach((stream) => stream.send('notices', { notices }));
+    },
     close() {
       for (const page of pages.values()) {
         page.stop();
@@ -181,7 +217,7 @@ async function route(req, res, config) {
   const named = (what) => trace.getActiveSpan()?.updateName(`${req.method} ${what}`);
 
   if (req.method === 'PUT' && isHtml) return named('change'), putChange(req, res, file, urlPath, config);
-  if (req.method === 'POST' && isHtml) return named('done'), postDone(req, res, file, urlPath, config);
+  if (req.method === 'POST' && isHtml) return postPage(req, res, file, urlPath, config, named);
   if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method not allowed');
 
   if (await isDirectory(file)) {
@@ -199,10 +235,10 @@ async function route(req, res, config) {
 // out into JSON: each element's directive, its open turn, and the settled turns of each thread
 // that has a reply. Also the base of every element so the tab can send it back with a change,
 // the markdown of every scope for the box to edit, and each scope's markdown at the last
-// commit, for Revert.
-async function getPage(res, file, urlPath, { author, replies, telemetry, inTurn, live }) {
+// commit, for Revert. And the notices: what changed since you last saw it.
+async function getPage(res, file, urlPath, { author, replies, telemetry, inTurn, live, seen }) {
   const span = trace.getActiveSpan();
-  const formatted = await inTurn(file, async () => {
+  const { formatted, document, notices } = await inTurn(file, async () => {
     const onDisk = await inSpan('read file', {}, () => readText(file));
     const normalized = inSpan('normalize', {}, () => normalize(onDisk));
     span?.setAttributes({ 'hrv.page': urlPath, 'hrv.page.bytes': onDisk.length, 'hrv.normalized': normalized !== onDisk });
@@ -211,9 +247,10 @@ async function getPage(res, file, urlPath, { author, replies, telemetry, inTurn,
       live.wrote(file, normalized, 'format');
       console.log(`${urlPath} (normalized)`);
     }
-    return normalized;
+    const parsed = inSpan('parse', {}, () => parse(normalized));
+    return { formatted: normalized, document: parsed, notices: seen.notices(file, parsed) };
   });
-  const document = inSpan('parse', {}, () => parse(formatted));
+  span?.setAttribute('hrv.notice.count', notices.length);
   const { directives, threads, bases } = tabStateOf(document, author, step);
   const markdowns = inSpan('markdowns', {}, () => markdownsOf(scopeElements(document)));
   const committed = await inSpan('committed', {}, async (child) => {
@@ -223,7 +260,7 @@ async function getPage(res, file, urlPath, { author, replies, telemetry, inTurn,
   });
   const assets = await readClientAssets();
   const html = inSpan('serialize', {}, () => {
-    injectClient(document, { directives, threads, bases, markdowns, committed, replies, telemetry }, fingerprint(formatted), assets);
+    injectClient(document, { directives, threads, bases, markdowns, committed, notices, replies, telemetry }, fingerprint(formatted), assets);
     return document.toString();
   });
   span?.setAttributes({
@@ -237,15 +274,18 @@ async function getPage(res, file, urlPath, { author, replies, telemetry, inTurn,
 }
 
 // GET with Accept: application/json, from a tab that heard the file changed: the page's state
-// now, {"version", "directives", "threads", "bases"}, as GET would serve it. It writes nothing,
-// so a file an agent is still writing isn't written back: the IDs it numbers are the ones the
-// next write gives. version is the file on disk, the one the next PUT's "before" names.
-async function getState(res, file, urlPath, { author, inTurn }) {
+// now, {"version", "directives", "threads", "bases", "notices"}, as GET would serve it. It writes
+// nothing, so a file an agent is still writing isn't written back: the IDs it numbers are the
+// ones the next write gives. version is the file on disk, the one the next PUT's "before" names.
+async function getState(res, file, urlPath, { author, inTurn, seen }) {
   const span = trace.getActiveSpan();
-  const onDisk = await inTurn(file, () => inSpan('read file', {}, () => readText(file)));
-  span?.setAttributes({ 'hrv.page': urlPath, 'hrv.page.bytes': onDisk.length });
-  const document = readRevision(onDisk, step);
-  const body = JSON.stringify({ version: fingerprint(onDisk), ...tabStateOf(document, author, step) });
+  const { onDisk, document, notices } = await inTurn(file, async () => {
+    const text = await inSpan('read file', {}, () => readText(file));
+    const parsed = readRevision(text, step);
+    return { onDisk: text, document: parsed, notices: seen.notices(file, parsed) };
+  });
+  span?.setAttributes({ 'hrv.page': urlPath, 'hrv.page.bytes': onDisk.length, 'hrv.notice.count': notices.length });
+  const body = JSON.stringify({ version: fingerprint(onDisk), ...tabStateOf(document, author, step), notices });
   span?.setAttribute('hrv.answer.bytes', body.length);
   sendJson(res, 200, body);
 }
@@ -308,7 +348,9 @@ async function putReply(res, file, urlPath, change, { author, live }) {
   sendJson(res, 200, revised.answer);
 }
 
-async function applyChange(res, file, urlPath, change, kind, { author, resolved, live }) {
+// A change to content (markdown, check) is yours, so you've seen it: the answer carries the
+// notices after it.
+async function applyChange(res, file, urlPath, change, kind, { author, resolved, live, seen }) {
   const { id, directive, markdown, spill = [] } = change;
   const span = trace.getActiveSpan();
   span?.setAttributes({ 'hrv.page': urlPath, 'hrv.change.kind': kind, 'hrv.scope.id': id, 'hrv.change.bytes': (directive ?? markdown ?? '').length });
@@ -326,6 +368,10 @@ async function applyChange(res, file, urlPath, change, kind, { author, resolved,
   }
   resolved.note(file, id, revised.ended);
   const answer = answerOf(revised, author, step);
+  if (kind === 'markdown' || kind === 'check') {
+    answer.notices = seen.saw(file, readRevision(onDisk, step), readRevision(revised.written, step), answer.id ?? id);
+    span?.setAttribute('hrv.notice.count', answer.notices.length);
+  }
   const body = JSON.stringify(answer);
   span?.setAttributes({ 'hrv.directive.count': answer.count, 'hrv.answer.bytes': body.length });
   sendJson(res, 200, body);
@@ -338,13 +384,40 @@ function sendConflict(res, urlPath, { why, error, log, now }) {
   sendJson(res, 412, { ok: false, error, ...now });
 }
 
+// POST to a page: an ack, {"ack": …}, or Done.
+async function postPage(req, res, file, urlPath, config, named) {
+  const body = await readJson(req);
+  if (body && typeof body === 'object' && 'ack' in body) return named('ack'), postAck(res, body, file, urlPath, config);
+  named('done');
+  return postDone(res, body, file, urlPath, config);
+}
+
+// POST ack: you've seen what changed in a scope, and its mark comes off.
+//   {"ack": "7"}     the element with ID 7 and everything in it
+//   {"ack": "all"}   the whole page
+// It writes nothing to the file. The answer is the notices now, {"notices": [{"id", "kind"}]},
+// and every open tab on the page hears them as a notices event.
+async function postAck(res, body, file, urlPath, { inTurn, seen, live }) {
+  const { ack: id } = body;
+  if (typeof id !== 'string' || Object.keys(body).length !== 1) throw new HttpError(400, 'body must look like {"ack": "<id>"} or {"ack": "all"}');
+  const span = trace.getActiveSpan();
+  span?.setAttributes({ 'hrv.page': urlPath, 'hrv.scope.id': id });
+  const notices = await inTurn(file, async () => {
+    const document = readRevision(await inSpan('read file', {}, () => readText(file)), step);
+    const now = inSpan('ack', {}, () => seen.acked(file, document, id));
+    live.noticed(file, now);
+    return now;
+  });
+  span?.setAttribute('hrv.notice.count', notices.length);
+  sendJson(res, 200, { notices });
+}
+
 // POST: Done, the box closed. The body is what the box opened with:
 //   {"id": "7", "directive": "text", "markdown": "…"}   markdown only for a scope
 // The tab sends it after the box's last change, so the file holds what the box left. What
 // changed goes out as an Announcement, with the turns a Resolve took; nothing changed announces
 // nothing. The answer says which: {"announced": true}, for the tab's telemetry.
-async function postDone(req, res, file, urlPath, { author, inTurn, resolved }) {
-  const opened = await readJson(req);
+async function postDone(res, opened, file, urlPath, { author, inTurn, resolved }) {
   const { id, directive, markdown } = opened ?? {};
   if (typeof id !== 'string' || typeof directive !== 'string' || (markdown !== undefined && typeof markdown !== 'string')) {
     throw new HttpError(400, 'body must look like {"id": "<id>", "directive": "text", "markdown": "…"}, markdown only for a scope');
