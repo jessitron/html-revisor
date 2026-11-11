@@ -93,13 +93,104 @@ test('an open box holds the swap of its element until it closes; a change beside
     await replace(s, tab.idOf('h1'), '<h1>Agent title</h1>');
     await until(() => tab.el('h1').textContent === 'Agent title');
     assert.ok(tab.el('p') === el && tab.box(), 'the box stays open on its element');
-    // A directive on content that changed under it is refused, as it is today; step 3 lets it land.
-    tab.type('a directive saves while it waits, still');
-    await until(() => tab.hint() === 'not saved');
     tab.done();
     await until(() => tab.el('p').textContent === 'By the agent');
     assert.ok(tab.el('p') === el, 'the same element: only its content changed');
     assert.ok(s.read('page.html').includes('@AI: a directive saves while it waits -->'), 'the one before the change stays');
+    tab.close();
+  }));
+
+// The trial's case: lost in conflict. The tab holds the swap and the old base; the directive
+// lands anyway, and Done says the version she saw.
+test('the held box saves its directive, and Done announces it with the version she saw', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html');
+    const p = tab.idOf('p');
+    const saw = (await read(s, p)).version;
+    tab.open('p');
+    const { version } = await replace(s, p, '<p>By the agent</p>');
+    await until(() => tab.message() === 'this element changed; close the box to see it');
+    tab.type('is this a rule');
+    await until(() => tab.hint() === 'saved');
+    tab.type('is this a rule or a policy?');
+    await until(() => s.read('page.html').includes('<!-- @AI: is this a rule or a policy? -->'));
+    assert.match(s.read('page.html'), /<!-- @AI: is this a rule or a policy\? -->\s*By the agent/, 'the agent\'s content stays');
+    assert.equal(tab.message(), 'this element changed; close the box to see it', 'no refusal');
+    tab.done();
+    await until(() => s.announcements().length === 1);
+    const announced = s.announcements()[0];
+    assert.deepEqual([announced.directive, announced.saw, announced.version, announced.revision], [{ before: '', after: 'is this a rule or a policy?' }, saw, version, undefined]);
+    await until(() => tab.el('p').textContent === 'By the agent');
+    tab.close();
+  }));
+
+// The trial's case: echo.
+test('a box opened before the agent\'s change and closed after it, with nothing of hers, announces nothing', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html');
+    const p = tab.idOf('p');
+    tab.open('p');
+    await replace(s, p, '<p>By the agent</p>');
+    await until(() => tab.message() === 'this element changed; close the box to see it');
+    tab.done();
+    await until(() => tab.el('p').textContent === 'By the agent');
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(s.announcements().length, 0);
+    tab.close();
+  }));
+
+// The PUTs the tab sent, by kind, from its spans.
+const puts = async (tab, kind) => (await tab.spans()).filter((span) => span.name === `save ${kind}`);
+
+test('a content save refused under the held box says so once, sends no more, keeps the field, and the directive still saves', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html');
+    const p = tab.idOf('p');
+    tab.open('p');
+    await replace(s, p, '<p>By the agent</p>');
+    await until(() => tab.message() === 'this element changed; close the box to see it');
+    tab.type('First paragraph, mine', tab.content());
+    await until(() => tab.hint() === 'not saved');
+    const refusal = 'this changed while your box was open, so your content edit didn\'t save: copy it, then close the box to see the change';
+    assert.equal(tab.message(), refusal);
+    tab.type('First paragraph, mine, more', tab.content());
+    tab.type('First paragraph, mine, more still', tab.content());
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(tab.content().value, 'First paragraph, mine, more still', 'what she typed stays to copy');
+    tab.type('say why');
+    await until(() => s.read('page.html').includes('<!-- @AI: say why -->'));
+    assert.equal(tab.message(), refusal, 'the message stays while the box is open');
+    assert.match(s.read('page.html'), /By the agent/);
+    await until(async () => (await puts(tab, 'directive')).length === 1);
+    assert.equal((await puts(tab, 'markdown')).length, 1, 'one refused PUT, and no more');
+    tab.done();
+    await until(() => tab.el('p').textContent === 'By the agent');
+    assert.equal(tab.message(), '');
+    tab.close();
+  }, { telemetry: true }));
+
+test('the element under the open box is gone: her directive lands on the element around it, and the marker moves there', () =>
+  withServer(async (s) => {
+    s.write('page.html', s.read('page.html').replace('<ul>', '<section><h2>Items</h2><ul>').replace('</ul>', '</ul></section>'));
+    const tab = await openTab(s, 'page.html');
+    const [li, ul, section] = [tab.idOf('li'), tab.idOf('ul'), tab.idOf('section')];
+    tab.open('li');
+    await agent(s, { change: 'remove', id: ul, version: (await read(s, ul)).version });
+    await until(() => tab.message() === 'this element changed; close the box to see it');
+    tab.type('louder');
+    await until(() => tab.layer.querySelector(`.hrv-marker[data-for="${section}"]`));
+    assert.equal(tab.message(), 'this element is gone; your directive is on the section around it');
+    assert.match(s.read('page.html'), new RegExp(`<section data-hrv="${section}">\\s*<!-- @AI: louder -->`));
+    tab.type('louder, please');
+    await until(() => s.read('page.html').includes('<!-- @AI: louder, please -->'));
+    assert.equal(s.read('page.html').match(/@AI/g).length, 1, 'each draft replaces the last');
+    tab.done();
+    await until(() => !tab.el('ul'));
+    await until(() => !tab.layer.querySelector(`.hrv-marker[data-for="${li}"]`));
+    assert.ok(tab.layer.querySelector(`.hrv-marker[data-for="${section}"]`), 'the marker is on the section');
+    assert.equal(tab.count(), '1 directive');
+    await until(() => s.announcements().length === 1);
+    assert.deepEqual([s.announcements()[0].id, s.announcements()[0].from], [section, li]);
     tab.close();
   }));
 

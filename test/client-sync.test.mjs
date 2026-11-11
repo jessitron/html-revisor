@@ -69,10 +69,10 @@ test('a list typed into a sentence: the box, the directive, and the next save fo
   }));
 
 // Checklist: "With a box open on an element, edit that element in the file on disk: the docket
-// says to close the box to see it, and the page holds still. Type a directive: the docket says it
-// wasn't saved, the box's footer says `not saved`, the file stays untouched, and the box keeps
-// your text. Close the box: the change shows."
-test('412: the open box\'s element changed on disk: the swap waits for the box, and a directive there is not saved', () =>
+// says to close the box to see it, and the page holds still. Type a directive: it saves, and the
+// content on disk stays. Edit the Content: the docket says it wasn't saved, the box's footer says
+// `not saved`, and the box keeps your text. Close the box: the change shows."
+test('the open box\'s element changed on disk: the swap waits for the box; a directive saves, a content edit is refused', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
     tab.open('p');
@@ -80,16 +80,15 @@ test('412: the open box\'s element changed on disk: the swap waits for the box, 
     s.write('page.html', s.read('page.html').replace('First paragraph', 'First paragraph, from an editor'));
     await until(() => tab.message() === HELD);
     assert.equal(tab.el('p').textContent, 'First paragraph', 'nothing changes under the box');
-    const onDisk = s.read('page.html');
     tab.type('say more');
+    await until(() => s.read('page.html').includes('<!-- @AI: say more -->'));
+    assert.match(s.read('page.html'), /<!-- @AI: say more -->\s*First paragraph, from an editor/, 'the content on disk stays');
+    const onDisk = s.read('page.html');
+    tab.type('First paragraph, mine', tab.content());
     await until(() => tab.hint() === 'not saved');
-    assert.match(tab.message(), /^not saved: .+\. Copy what you wrote, then reload to see the page as it is now$/);
+    assert.match(tab.message(), /^this changed while your box was open/);
     assert.equal(s.read('page.html'), onDisk, 'the file is untouched');
-    assert.equal(tab.field().value, 'say more');
-    assert.ok(tab.marker('p'), 'the marker shows what you typed');
-    tab.type('say more, again');
-    await until(() => tab.hint() === 'not saved');
-    assert.equal(s.read('page.html'), onDisk, 'each try is refused');
+    assert.equal(tab.content().value, 'First paragraph, mine');
     tab.done();
     await until(() => tab.el('p').textContent === 'First paragraph, from an editor');
     assert.ok(tab.el('p') === p, 'the same element: only its content changed');

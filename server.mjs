@@ -13,7 +13,7 @@ import { fingerprint } from './domain/bases.mjs';
 import { markdownsOf, committedMarkdowns } from './domain/markdown-edits.mjs';
 import { announcementOf } from './domain/announcements.mjs';
 import { injectClient, tabStateOf } from './domain/served-page.mjs';
-import { readRevision, revise, answerOf, reviseThread } from './domain/revision.mjs';
+import { readRevision, revise, answerOf, reviseThread, landed } from './domain/revision.mjs';
 import { seenOf, noticesOf, ack, absorb } from './domain/notices.mjs';
 import { KINDS, WHERE, readScope, reviseByAgent } from './domain/agent-change.mjs';
 import { catchUp } from './domain/catch-up.mjs';
@@ -46,7 +46,7 @@ export function parseArgs(argv) {
 export function createServer({ root, author, replies = false, telemetry = false }) {
   const inTurn = oneAtATime();
   const texts = recentTexts();
-  const config = { root: path.resolve(root), author, replies, telemetry, inTurn, texts, resolved: resolvedTurns(), live: liveNotices(inTurn, texts), seen: seenPages(author) };
+  const config = { root: path.resolve(root), author, replies, telemetry, inTurn, texts, resolved: resolvedTurns(), sessions: boxSessions(), live: liveNotices(inTurn, texts), seen: seenPages(author) };
   const server = http.createServer((req, res) => {
     // Spans from the browser get no span of their own: one per batch would be noise.
     if (req.url === SPANS_PATH) return receiveSpans(req, res).catch((err) => sendError(res, err));
@@ -95,6 +95,32 @@ function resolvedTurns() {
       const resolved = turns.get(key(file, id)) ?? [];
       turns.delete(key(file, id));
       return resolved;
+    },
+  };
+}
+
+// What each box session did, until its Done announces it: one box session is one change and one
+// turn, and its saves are drafts. A session is the random ID the tab gives a box when it opens.
+// Call these in the file's turn.
+// said(file, session, text): a directive save landed text (as the file holds it).
+// wrote(file, session, id, before, after): a content save on scope id took its markdown from
+//   before to after; the session's first save keeps its before, the last its after and id.
+// get(file, session): {said?, content?: {id, before, after}}; take(file, session) gives it once.
+function boxSessions() {
+  const sessions = new Map();
+  const key = (file, session) => `${file}\n${session}`;
+  const get = (file, session) => sessions.get(key(file, session)) ?? {};
+  const set = (file, session, record) => session && sessions.set(key(file, session), { ...get(file, session), ...record });
+  return {
+    get,
+    said: (file, session, text) => set(file, session, { said: text }),
+    wrote(file, session, id, before, after) {
+      set(file, session, { content: { id, before: get(file, session).content?.before ?? before, after } });
+    },
+    take(file, session) {
+      const record = get(file, session);
+      sessions.delete(key(file, session));
+      return record;
     },
   };
 }
@@ -353,13 +379,19 @@ async function getScope(res, file, urlPath, id, { author, inTurn }) {
 // PUT: the body is one change to one element, with the base the tab started from:
 //   {"id": "7", "base": "…", "directive": "text"}   sets the element's directive; "" removes it.
 //     "replies": n, the replies the tab has seen on the element, makes it 412 if more came since
+//     "ancestors": ["5", "2"], the element's ancestors nearest first: where it lands if it's gone
 //   {"id": "7", "base": "…", "markdown": "…"}       replaces a scope with what its markdown says
 //     "spill": ["8", "9"], the other elements the box's last save made, replaces them too
 //   {"id": "7", "base": "…", "checked": true}      ticks (or unticks) an <input type="checkbox" data-hrv-check>: sets or removes its checked attribute
 //   {"id": "7", "base": "…", "resolve": true}     Resolve: removes the element's thread; Done announces its turns
+// A directive or markdown save carries "session", its box session, which Done names.
 // The directive is the element's open turn: after a reply, setting it adds a turn to the thread.
-// IDs come first, so elements an agent added since the last format have them. A base that
-// doesn't match the element now, or an ID that isn't there, is a conflict: 412, nothing written.
+// A directive is a turn, not a change to content: it lands whatever happened to the content.
+// When its element is gone, it lands on the nearest ancestor the page holds, after the directive
+// there, and the answer adds "id" (where it landed), "from", and "directive" (what it holds now).
+// IDs come first, so elements an agent added since the last format have them. For a content
+// change, a base that doesn't match the element now, or an ID that isn't there, is a conflict:
+// 412, nothing written. So is a directive with nowhere to land.
 // The answer carries the new bases of the element and the elements around it, and the file's
 // fingerprint before and after, so the tab can notice an outside change. A markdown save also
 // answers with the HTML that replaced the scope, as served and as the file reads back, the ID
@@ -390,12 +422,15 @@ async function putChange(req, res, file, urlPath, config) {
     }
     return config.inTurn(file, () => putReply(res, file, urlPath, change, config));
   }
-  const { id, base, directive, markdown, resolve, checked, replies, spill } = change ?? {};
+  const { id, base, directive, markdown, resolve, checked, replies, spill, ancestors, session } = change ?? {};
   const kinds = [typeof directive === 'string' && 'directive', typeof markdown === 'string' && 'markdown', resolve === true && 'resolve', typeof checked === 'boolean' && 'check'].filter(Boolean);
+  const ids = (list) => Array.isArray(list) && list.every((s) => typeof s === 'string' && s !== id);
   const repliesOk = replies === undefined || (kinds[0] === 'directive' && Number.isInteger(replies) && replies >= 0);
-  const spillOk = spill === undefined || (kinds[0] === 'markdown' && Array.isArray(spill) && spill.every((s) => typeof s === 'string' && s !== id));
-  if (typeof id !== 'string' || typeof base !== 'string' || kinds.length !== 1 || !repliesOk || !spillOk) {
-    throw new HttpError(400, 'body must look like {"id": "<id>", "base": "<base>", "directive": "text", "replies"?: <n>}, or with "markdown": "…", "spill"?: ["<id>"], "resolve": true, or "checked": true|false instead');
+  const spillOk = spill === undefined || (kinds[0] === 'markdown' && ids(spill));
+  const ancestorsOk = ancestors === undefined || (kinds[0] === 'directive' && ids(ancestors));
+  const sessionOk = session === undefined || ((kinds[0] === 'directive' || kinds[0] === 'markdown') && typeof session === 'string' && session !== '');
+  if (typeof id !== 'string' || typeof base !== 'string' || kinds.length !== 1 || !repliesOk || !spillOk || !ancestorsOk || !sessionOk) {
+    throw new HttpError(400, 'body must look like {"id": "<id>", "base": "<base>", "directive": "text", "replies"?: <n>, "ancestors"?: ["<id>"], "session"?: "<box session>"}, or with "markdown": "…", "spill"?: ["<id>"], "session"?: "<box session>", "resolve": true, or "checked": true|false instead');
   }
   return config.inTurn(file, () => applyChange(res, file, urlPath, change, kinds[0], config));
 }
@@ -455,26 +490,32 @@ async function putAgentChange(res, file, urlPath, change, { author, live, texts 
 
 // A change to content (markdown, check) is yours, so you've seen it: the answer carries the
 // notices after it.
-async function applyChange(res, file, urlPath, change, kind, { author, resolved, live, seen, texts }) {
-  const { id, directive, markdown, spill = [] } = change;
+// A save in a box session is a draft: the session keeps what it landed, for the next draft and
+// for Done.
+async function applyChange(res, file, urlPath, change, kind, { author, resolved, live, seen, texts, sessions }) {
+  const { id, directive, markdown, spill = [], session } = change;
   const span = trace.getActiveSpan();
   span?.setAttributes({ 'hrv.page': urlPath, 'hrv.change.kind': kind, 'hrv.scope.id': id, 'hrv.change.bytes': (directive ?? markdown ?? '').length });
+  if (session) span?.setAttribute('hrv.box.session', session);
   if (spill.length) span?.setAttribute('hrv.spill.count', spill.length);
   const onDisk = await inSpan('read file', {}, () => readText(file));
   span?.setAttribute('hrv.page.bytes', onDisk.length);
-  const revised = revise(onDisk, change, kind, author, step);
+  const revised = revise(onDisk, change, kind, author, step, sessions.get(file, session).said);
   if (revised.conflict) return sendConflict(res, urlPath, revised.conflict);
   if (revised.refused) throw new HttpError(400, revised.refused);
   if (revised.answer.spill?.length) span?.setAttribute('hrv.spill.made', revised.answer.spill.length);
+  if (revised.answer.from) span?.setAttributes({ 'hrv.moved.from': id, 'hrv.moved.to': revised.answer.id });
   span?.setAttribute('hrv.wrote', revised.wrote);
   texts.keep(file, onDisk);
   if (revised.wrote) {
     await inSpan('write file', {}, () => writeText(file, revised.written));
     texts.keep(file, revised.written);
-    live.wrote(file, revised.written, kind, id);
+    live.wrote(file, revised.written, kind, revised.answer.id ?? id);
   }
   resolved.note(file, id, revised.ended);
   const answer = answerOf(revised, author, step);
+  if (kind === 'directive') sessions.said(file, session, landed(directive));
+  if (kind === 'markdown') sessions.wrote(file, session, answer.id ?? id, revised.contentBefore, answer.markdowns?.[answer.id ?? id]);
   if (kind === 'markdown' || kind === 'check') {
     answer.notices = seen.saw(file, readRevision(onDisk, step), readRevision(revised.written, step), answer.id ?? id);
     span?.setAttribute('hrv.notice.count', answer.notices.length);
@@ -519,22 +560,28 @@ async function postAck(res, body, file, urlPath, { inTurn, seen, live }) {
   sendJson(res, 200, { notices });
 }
 
-// POST: Done, the box closed. The body is what the box opened with:
-//   {"id": "7", "directive": "text", "markdown": "…"}   markdown only for a scope
-// The tab sends it after the box's last change, so the file holds what the box left. What
-// changed goes out as an Announcement, with the turns a Resolve took; nothing changed announces
-// nothing. The answer says which: {"announced": true}, for the tab's telemetry.
-async function postDone(res, opened, file, urlPath, { author, inTurn, resolved }) {
-  const { id, directive, markdown } = opened ?? {};
-  if (typeof id !== 'string' || typeof directive !== 'string' || (markdown !== undefined && typeof markdown !== 'string')) {
-    throw new HttpError(400, 'body must look like {"id": "<id>", "directive": "text", "markdown": "…"}, markdown only for a scope');
+// POST: Done, the box closed, ending its box session:
+//   {"id": "7", "session": "…", "directive": "text", "saw": "…", "ancestors": ["5", "2"]}
+// directive is what the box opened with, saw the element's version as the tab showed it, and
+// ancestors the element's, nearest first, for a directive that landed on one. Only id and
+// directive are required. The tab sends it after the box's last change, so the server has
+// every save of the session. What the session did goes out as an Announcement, with the turns
+// a Resolve took; nothing done announces nothing. The answer says which: {"announced": true},
+// for the tab's telemetry.
+async function postDone(res, body, file, urlPath, { author, inTurn, resolved, sessions }) {
+  const { id, directive, session, saw, ancestors = [] } = body ?? {};
+  const optional = (value, ok) => value === undefined || ok(value);
+  if (typeof id !== 'string' || typeof directive !== 'string' || !optional(session, (v) => typeof v === 'string') ||
+      !optional(saw, (v) => typeof v === 'string') || !(Array.isArray(ancestors) && ancestors.every((a) => typeof a === 'string'))) {
+    throw new HttpError(400, 'body must look like {"id": "<id>", "directive": "text", "session"?: "<box session>", "saw"?: "<version>", "ancestors"?: ["<id>"]}');
   }
   const span = trace.getActiveSpan();
   span?.setAttributes({ 'hrv.page': urlPath, 'hrv.scope.id': id });
+  if (session) span?.setAttribute('hrv.box.session', session);
   // Read in turn, so the file holds every change that came in before Done.
-  const [onDisk, ended] = await inTurn(file, async () => [await inSpan('read file', {}, () => readText(file)), resolved.take(file, id)]);
+  const [onDisk, ended, kept] = await inTurn(file, async () => [await inSpan('read file', {}, () => readText(file)), resolved.take(file, id), sessions.take(file, session)]);
   const document = inSpan('parse', {}, () => parse(onDisk));
-  const announcement = inSpan('announcement', {}, () => announcementOf(document, id, { directive, markdown }, author, ended));
+  const announcement = inSpan('announcement', {}, () => announcementOf(document, id, { directive }, author, { resolved: ended, session: kept, saw, ancestors }));
   span?.setAttribute('hrv.announced', !!announcement);
   if (announcement) announce({ page: urlPath, ...announcement });
   sendJson(res, 200, { announced: !!announcement });

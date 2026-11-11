@@ -14,7 +14,7 @@
   var markers = {};         // id -> marker element
   var box = null;           // the open directive box, if any
   var boxId = null;         // id of the element the open box is for
-  var boxOpened = null;     // what the open box opened with: {session, directive, markdown}; markdown only for a scope
+  var boxOpened = null;     // what the open box opened with: {session, directive}
   var boxSent = '';         // the open turn the box opened on: sent, so it shows in the thread, and the field adds to it
   var saveTimer = null;
   var saving = false;       // a PUT is in flight
@@ -25,6 +25,9 @@
   var savedDirectives = {}; // id -> directive text as the file on disk holds it
   var boxBehind = false;    // the file changed the open box's directive; it catches up when the box closes
   var boxHeld = false;      // the file changed content the open box is on; it swaps in when the box closes
+  var heldBases = {};       // id -> true: elements whose base stays as the tab had it until the box closes
+  var boxMovedTo = null;    // the ID the open box's directive landed on, its own element being gone
+  var boxRefused = null;    // why the open box's saves of a kind stopped: {markdown?: text, directive?: text}
   var notices = [];         // [{id, kind}]: what changed since you last saw it, in document order
   var acking = {};          // id (or 'all') -> acks of it on their way to the server
 
@@ -684,7 +687,10 @@
 
   // What the docket says when the file changed under the open box: its element's content, or its
   // directive on disk. Either shows when the box closes, so nothing changes under your typing.
+  // A save of the box's that stopped says so first, and a directive that landed elsewhere next.
   function notice() {
+    if (boxRefused) return boxRefused.markdown || boxRefused.directive;
+    if (boxMovedTo && elementFor(boxMovedTo)) return 'this element is gone; your directive is on the ' + elementFor(boxMovedTo).localName + ' around it';
     if (boxHeld) return 'this element changed; close the box to see it';
     if (boxBehind) return 'this directive changed on disk; close the box to see it';
     return null;
@@ -874,16 +880,31 @@
   }
 
   // A directive save carries the replies the tab has seen on the element, so the server refuses
-  // one typed before a reply came in, instead of writing it again after the reply.
+  // one typed before a reply came in, instead of writing it again after the reply. It carries the
+  // element's ancestors too, for where it lands if the element is gone. A save from a box names
+  // its session, which Done names too.
   function bodyFor(change) {
     var body = { id: change.id, base: bases[change.id] || '' };
     if (change.kind === 'resolve') body.resolve = true;
     else if (change.kind === 'check') body.checked = !!(elementFor(change.id) || {}).checked;
     else body[change.kind] = change.kind === 'markdown' ? edits[change.id] : (directives[change.id] || '');
-    if (change.kind === 'directive') body.replies = repliesSeen(change.id);
+    if (change.kind === 'directive') {
+      body.replies = repliesSeen(change.id);
+      body.ancestors = ancestorIds(change.id);
+    }
+    if (change.session && (change.kind === 'directive' || change.kind === 'markdown')) body.session = change.session;
     var spill = spills[change.id];
     if (change.kind === 'markdown' && spill && spill.session === change.session) body.spill = spill.ids;
     return body;
+  }
+
+  // The IDs of the element's ancestors, nearest first.
+  function ancestorIds(id) {
+    var ids = [], el = elementFor(id);
+    for (var a = el && el.parentNode; a && a.nodeType === 1; a = a.parentNode) {
+      if (a.hasAttribute('data-hrv')) ids.push(a.getAttribute('data-hrv'));
+    }
+    return ids;
   }
 
   function repliesSeen(id) {
@@ -973,7 +994,7 @@
     if (change.kind === 'done') return sendDone(change);
     if (change.kind === 'refresh') return refresh(change);
     if (change.kind === 'ack') return sendAck(change);
-    var failed = false;
+    var failed = false, unreachable = false;
     var fromBox = !!box;   // a save made while a box is open reports in the box
     inFlight = change;
     change.span = startSave(change);
@@ -1001,14 +1022,15 @@
         return;
       }
       if (!data.ok) {
-        // A conflict: we weren't taking turns. Say so; the reload is up to the human.
         failed = 'conflict: ' + data.error;
-        boxStatus('not saved');
-        showProblem('not saved: ' + data.error + '. Copy what you wrote, then reload to see the page as it is now');
+        refused(change, data.error);
         return;
       }
-      for (var id in data.bases) bases[id] = data.bases[id];
+      // An element held for the open box keeps the base the box opened on, so no content save
+      // lands on content the box doesn't show.
+      for (var id in data.bases) if (!heldBases[id]) bases[id] = data.bases[id];
       if (change.kind === 'directive') savedDirectives[change.id] = body.directive;
+      if (change.kind === 'directive' && data.from) landedOn(change.id, data);
       if (change.kind === 'resolve') savedDirectives[change.id] = '';
       if (change.kind === 'markdown') applyScope(change.id, data, change.session, body.spill);
       if (data.notices) syncNotices(data.notices);
@@ -1032,22 +1054,54 @@
       if (change.reverted) markReverted(change.id);
       boxStatus('');
       showProblem(failed);
+      unreachable = true;
     }).then(function () {
       endSpan(apply);
       endSpan(change.span, failed);
       saving = false;
       inFlight = null;
-      if (!failed) saveNow();
+      // No answer: the next edit tries again. A refusal is an answer: the queue goes on.
+      if (!unreachable) saveNow();
     });
   }
 
-  // Done: tell the server what the box opened with. It goes out after the box's changes, so the
-  // server compares it with what they left in the file, and announces what changed. Its span,
+  // A save the server refused can't land on a retry while the box stays open: the content it
+  // started from is held until the box closes. So the box's saves of that kind stop, the docket
+  // says why once, and what you typed stays in the field to copy. Your directive still saves.
+  // A save from no box (a checkbox) says so and suggests a reload.
+  function refused(change, error) {
+    var inBox = box && change.session && boxOpened && change.session === boxOpened.session;
+    if (!inBox) {
+      boxStatus('not saved');
+      showProblem('not saved: ' + error + '. Reload to see the page as it is now');
+      return;
+    }
+    boxRefused = boxRefused || {};
+    boxRefused[change.kind] = change.kind === 'markdown'
+      ? 'this changed while your box was open, so your content edit didn\'t save: copy it, then close the box to see the change'
+      : 'this element is gone, and every one around it: your directive didn\'t save. Copy it, then reload';
+    unsent = unsent.filter(function (c) { return !(c.kind === change.kind && c.id === change.id); });
+    boxStatus('not saved');
+    showProblem(notice(), true);
+  }
+
+  // The open box's element is gone from the file, and its directive landed on the nearest element
+  // around it: its marker shows there, and the docket says where.
+  function landedOn(from, data) {
+    directives[data.id] = data.directive;
+    savedDirectives[data.id] = data.directive;
+    syncMarker(data.id);
+    if (box && boxId === from) boxMovedTo = data.id;
+    updateDocket();
+  }
+
+  // Done: tell the server the box session ended, with the directive the box opened with and the
+  // version of the element it showed. It goes out after the box's changes, so the server has
+  // every one of them, and announces what the session did. Its span,
   // started when the box closed, ends with whether the server announced.
   function sendDone(change) {
     var span = change.span;
-    var body = { id: change.id, directive: change.opened.directive };
-    if (typeof change.opened.markdown === 'string') body.markdown = change.opened.markdown;
+    var body = { id: change.id, session: change.opened.session, directive: change.opened.directive, saw: change.saw, ancestors: change.ancestors };
     var headers = { 'Content-Type': 'application/json' };
     if (span) headers.traceparent = '00-' + span.traceId + '-' + span.spanId + '-01';
     var failed = false;
@@ -1168,7 +1222,7 @@
         if (threadNow) {
           turnInBox(thread, directive || '');
           updated++;
-        } else if ((directive || '') !== (savedDirectives[id] || '')) boxBehind = true;
+        } else if (!boxMovedTo && (directive || '') !== (savedDirectives[id] || '')) boxBehind = true;
         continue;
       }
       var retried = retry && retry.id === id;
@@ -1225,8 +1279,9 @@
     plans.forEach(function (p) { swapOne(p.el, p.root, kept); });
     // A page that lost track keeps its bases, so no save lands on content it doesn't show.
     var stale = keepBasesOf(held);
-    if (state.bases && !lost) for (var id in state.bases) if (!stale[id]) bases[id] = state.bases[id];
-    if (state.markdowns && !lost) for (var k in state.markdowns) if (!stale[k]) markdowns[k] = state.markdowns[k];
+    for (var h in stale) heldBases[h] = true;
+    if (state.bases && !lost) for (var id in state.bases) if (!heldBases[id]) bases[id] = state.bases[id];
+    if (state.markdowns && !lost) for (var k in state.markdowns) if (!heldBases[k]) markdowns[k] = state.markdowns[k];
     if (held.length) boxHeld = true;
     else if (lost) shown = null;   // the page isn't the version it named: the next catch-up takes the whole body
     else if (state.swaps) shown = state.version;
@@ -1442,16 +1497,23 @@
     var span = startSpan('done', null, {
       'hrv.box.session': boxOpened.session, 'hrv.scope.id': id, 'hrv.close.by': by, 'hrv.queued': unsent.length
     }, 'client');
-    unsent.push({ kind: 'done', id: id, opened: boxOpened, span: span });
+    // saw: the version of the element the box showed, held or not. ancestors: where Done looks
+    // for the directive when the element is gone.
+    unsent.push({ kind: 'done', id: id, opened: boxOpened, saw: bases[id] || '', ancestors: ancestorIds(id), span: span });
     dropBox();
     if (by === 'done' || by === 'key' || by === 'resolve') returnFocus(elementFor(id));
     syncMarker(id);   // closed, a turn of yours is the agent's to work on
+    var told = boxRefused || boxMovedTo;
+    boxRefused = null;
+    boxMovedTo = null;
+    heldBases = {};
     // The file changed this element while the box was open: catch up, after the box's saves.
     if (boxBehind || boxHeld) {
       boxBehind = false;
       boxHeld = false;
       addRefresh(null);
     }
+    if (told) showProblem(notice(), true);
     saveNow();
     if (inFlight) addEvent(inFlight.span, 'close box', { 'hrv.close.by': by, 'hrv.scope.id': id, 'hrv.pending': unsent.length });
   }
@@ -1558,7 +1620,6 @@
     boxId = id;
     boxSent = replying ? directives[id] || '' : '';
     boxOpened = { session: randomHex(8), directive: directives[id] || '' };
-    if (isScope(id)) boxOpened.markdown = markdowns[id];
     box = document.createElement('div');
     box.className = 'hrv-box';
     // A screen reader announces the box as a dialog named for its element, and each field by its label.
@@ -1593,6 +1654,7 @@
         syncActions();
         if (textArea.value.replace(SPACE, '') === '') return;
         edits[boxId] = textArea.value;
+        if (boxRefused && boxRefused.markdown) return boxStatus('not saved');
         scheduleSave('markdown', boxId);
       });
       revertButton = fieldAction('Revert', 'Put back the content this had at the last commit', function () {
@@ -1617,6 +1679,7 @@
       schedulePosition();
       syncActions();
       setDirective(boxId, joinTurn(boxSent, ta.value));
+      if (boxRefused && boxRefused.directive) return boxStatus('not saved');
       scheduleSave('directive', boxId);
     });
     var clearButton = fieldAction('Clear', '', function () {

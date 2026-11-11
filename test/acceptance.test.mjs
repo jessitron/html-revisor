@@ -206,14 +206,14 @@ test('other files: assets, directory listing, 404', () =>
     assert.equal(put404.status, 404);
   }));
 
-test('conflict: a base that no longer matches, or an ID that is gone, writes nothing', () =>
+test('conflict: a content save on a base that no longer matches, or an ID that is gone, writes nothing', () =>
   withServer(async (s) => {
     const { document, bases } = await s.page('page.html');
     const li = idOf(document, 'li');
     // the agent rewords the item
     s.write('page.html', s.read('page.html').replace('>one</li>', '>uno</li>'));
     const before = s.read('page.html');
-    const stale = await s.put('page.html', { id: li, base: bases[li], directive: 'mine' });
+    const stale = await s.put('page.html', { id: li, base: bases[li], markdown: 'mine' });
     assert.equal(stale.status, 412);
     assert.deepEqual(await stale.json(), { ok: false, error: 'that element changed on disk' });
     assert.equal(s.read('page.html'), before);
@@ -222,6 +222,26 @@ test('conflict: a base that no longer matches, or an ID that is gone, writes not
     const gone = await s.put('page.html', { id: '9999', base: 'x', directive: 'mine' });
     assert.equal(gone.status, 412);
     assert.equal((await gone.json()).error, 'that element is gone from the file');
+  }));
+
+test('a directive lands on a base that no longer matches; on an element that is gone, on its nearest ancestor', () =>
+  withServer(async (s) => {
+    const { document, bases } = await s.page('page.html');
+    const [li, ul, body] = [idOf(document, 'li'), idOf(document, 'ul'), idOf(document, 'body')];
+    s.write('page.html', s.read('page.html').replace('>one</li>', '>uno</li>'));
+    const stale = await s.put('page.html', { id: li, base: bases[li], directive: 'mine' });
+    assert.equal(stale.status, 200);
+    assert.match(s.read('page.html'), /<!-- @AI: mine -->\s*uno/);
+
+    s.write('page.html', s.read('page.html').replace(/<ul[\s\S]*<\/ul>/, ''));
+    const moved = await s.put('page.html', { id: li, base: bases[li], directive: 'mine, still', ancestors: [ul, body], session: 'b1' });
+    assert.equal(moved.status, 200);
+    const answer = await moved.json();
+    assert.deepEqual([answer.id, answer.from, answer.directive], [body, li, 'mine, still']);
+    assert.match(s.read('page.html'), new RegExp(`<body data-hrv="${body}">\\s*<!-- @AI: mine, still -->`));
+    await s.put('page.html', { id: li, base: bases[li], directive: 'mine, again', ancestors: [ul, body], session: 'b1' });
+    assert.equal(s.read('page.html').match(/@AI/g).length, 1, 'the next draft replaces it');
+    assert.match(s.read('page.html'), /<!-- @AI: mine, again -->/);
   }));
 
 test('an agent edit elsewhere does not block a save; the answer says the file changed', () =>
@@ -250,7 +270,7 @@ test('bases: directives do not change them; a markdown edit returns new ones for
     const answer = await res.json();
     assert.ok([li, ul, body].every((id) => id in answer.bases));
     assert.notEqual(answer.bases[ul], bases[ul]);
-    assert.equal((await s.put('page.html', { id: ul, base: bases[ul], directive: 'x' })).status, 412);
+    assert.equal((await s.put('page.html', { id: ul, base: bases[ul], markdown: '- x' })).status, 412);
     assert.equal((await s.put('page.html', { id: ul, base: answer.bases[ul], directive: 'x' })).status, 200);
     assert.deepEqual((await s.page('page.html')).bases, { ...bases, ...answer.bases });
   }));
@@ -444,10 +464,10 @@ test('Done announces what the box changed: a revision and a directive, under its
   withServer(async (s) => {
     const { document, bases, markdowns } = await s.page('page.html');
     const p = idOf(document, 'p');
-    const opened = { id: p, directive: '', markdown: markdowns[p] };
-    const saved = await (await s.put('page.html', { id: p, base: bases[p], markdown: 'First *paragraph*' })).json();
-    await s.put('page.html', { id: p, base: saved.bases[p], directive: 'say more -- here' });
-    assert.deepEqual(await (await s.done('page.html', opened)).json(), { announced: true });
+    const session = 'b1';
+    const saved = await (await s.put('page.html', { id: p, base: bases[p], markdown: 'First *paragraph*', session })).json();
+    await s.put('page.html', { id: p, base: saved.bases[p], directive: 'say more -- here', session });
+    assert.deepEqual(await (await s.done('page.html', { id: p, session, directive: '', saw: saved.bases[p] })).json(), { announced: true });
     await s.waitForLog('\n\{', 1);
     const thread = announcements(s.stdout)[0]?.thread;
     assert.match(thread, /^[0-9a-f]{12}$/, 'the base a reply sends back');
@@ -459,6 +479,7 @@ test('Done announces what the box changed: a revision and a directive, under its
       directive: { before: '', after: 'say more - - here' },
       revision: { before: 'First paragraph', after: 'First *paragraph*' },
       thread,
+      saw: saved.bases[p],
       version: saved.bases[p],
     }]);
     assert.notEqual(saved.bases[p], bases[p], 'the version after the box session: the agent hands it to change.mjs');
@@ -619,9 +640,9 @@ test('reply CLI: usage, and a server that is not there', async () => {
   assert.match(away.stderr, /no server answers at http:\/\/localhost:1: is it running\?/);
 });
 
-test('a Done body must be an id, the directive, and for a scope the markdown', () =>
+test('a Done body must be an id and the directive, with a session, saw, and ancestors of the right types', () =>
   withServer(async (s) => {
-    for (const body of [{}, { id: '1' }, { id: 1, directive: '' }, { id: '1', directive: '', markdown: 3 }]) {
+    for (const body of [{}, { id: '1' }, { id: 1, directive: '' }, { id: '1', directive: '', session: 3 }, { id: '1', directive: '', saw: 3 }, { id: '1', directive: '', ancestors: '2' }, { id: '1', directive: '', ancestors: [2] }]) {
       assert.equal((await s.done('page.html', body)).status, 400, JSON.stringify(body));
     }
   }));
