@@ -118,6 +118,7 @@
           <p>Has a directive</p>
           <p data-mark="hover">Hovered</p>
           <p data-mark="selected">Box open</p>
+          <p data-mark="notice">Changed</p>
           <div class="hrv-layer">
             <div class="hrv-marker" style="left: 14px; top: 12px;"></div>
           </div>
@@ -129,6 +130,7 @@
           <p>Has a directive</p>
           <p data-mark="hover">Hovered</p>
           <p data-mark="selected">Box open</p>
+          <p data-mark="notice">Changed</p>
           <div class="hrv-layer">
             <div class="hrv-marker" style="left: 14px; top: 12px;"></div>
           </div>
@@ -140,6 +142,7 @@
           <p>Has a directive</p>
           <p data-mark="hover">Hovered</p>
           <p data-mark="selected">Box open</p>
+          <p data-mark="notice">Changed</p>
           <div class="hrv-layer">
             <div class="hrv-marker" style="left: 14px; top: 12px;"></div>
           </div>
@@ -151,6 +154,7 @@
           <p>Has a directive</p>
           <p data-mark="hover">Hovered</p>
           <p data-mark="selected">Box open</p>
+          <p data-mark="notice">Changed</p>
           <div class="hrv-layer">
             <div class="hrv-marker" style="left: 14px; top: 12px;"></div>
           </div>
@@ -162,6 +166,7 @@
           <p>Has a directive</p>
           <p data-mark="hover">Hovered</p>
           <p data-mark="selected">Box open</p>
+          <p data-mark="notice">Changed</p>
           <div class="hrv-layer">
             <div class="hrv-marker" style="left: 14px; top: 12px;"></div>
           </div>
@@ -173,6 +178,7 @@
           <p>Has a directive</p>
           <p data-mark="hover">Hovered</p>
           <p data-mark="selected">Box open</p>
+          <p data-mark="notice">Changed</p>
           <div class="hrv-layer">
             <div class="hrv-marker" style="left: 14px; top: 12px;"></div>
           </div>
@@ -184,6 +190,7 @@
           <p>Has a directive</p>
           <p data-mark="hover">Hovered</p>
           <p data-mark="selected">Box open</p>
+          <p data-mark="notice">Changed</p>
           <div class="hrv-layer">
             <div class="hrv-marker" style="left: 14px; top: 12px;"></div>
           </div>
@@ -204,6 +211,7 @@
           <p>Has a directive</p>
           <p data-mark="hover">Hovered</p>
           <p data-mark="selected">Box open</p>
+          <p data-mark="notice">Changed</p>
           <div class="hrv-layer">
             <div class="hrv-marker" style="left: 14px; top: 12px;"></div>
           </div>
@@ -230,7 +238,7 @@
       </div>
     </div>
     <p class="note">
-      <strong>What it shows.</strong> The halo keeps the crop marks visible on every ground, and the marker carries its own light ring and dark tile. On our pink, the white edge carries the corners; on the cat, the dark edge keeps them off the pale fur. The page element is never restyled, so the tile looks the same with or without the marks. The marker says "this element has a directive". It sits flush left of the first line.
+      <strong>What it shows.</strong> The halo keeps the crop marks visible on every ground, and the marker carries its own light ring and dark tile. On our pink, the white edge carries the corners; on the cat, the dark edge keeps them off the pale fur. The page element is never restyled, so the tile looks the same with or without the marks. The marker says "this element has a directive". It sits flush left of the first line. A notice's green crop marks take the same halo, and its check tile the marker's material.
     </p>
     <h2>Palette</h2>
     <p class="note">
@@ -243,7 +251,9 @@
       </div>
       <div class="swatch" data-var="--hrv-reply">
         <div class="chip"></div>
-        <div>reply: the agent's voice, its turns and the new-reply bubble</div>
+        <div>
+          reply: the agent's voice, its turns, the new-reply bubble, and a notice's crop marks and check
+        </div>
       </div>
       <div class="swatch" data-var="--hrv-error">
         <div class="chip"></div>
@@ -347,6 +357,22 @@
         </div>
         <p class="note">
           <code>.hrv-working</code>: your turn is the last in the thread and its box is closed, so the agent has it. Three green squares, still, between the pencil and the bubble; the agent's reply ends it. While the box is open it's the pencil: you're still writing. Its tip is your last turn.
+        </p>
+      </div>
+      <div>
+        <div class="stage" style="height: 150px;">
+          <div style="margin: 40px 0 0 48px;">
+            <p data-mark="notice" data-tile="placed">
+              The agent changed this since you last saw it, and it has a directive.
+            </p>
+          </div>
+          <div class="hrv-layer">
+            <div class="hrv-seen" title="Seen: take this mark off" style="left: 30px; top: 64px;"></div>
+            <div class="hrv-marker" style="left: 52px; top: 64px;"></div>
+          </div>
+        </div>
+        <p class="note">
+          <code>.hrv-notice</code>: a notice, content that changed since you last saw it. Green crop marks, in the agent's one green, <code>--hrv-reply</code>, with 14px arms; they stay until you ack. <code>.hrv-seen</code>, the check tile, places as a marker does: left of the first line, over the crop mark at that corner, the marker nearest and the check beside it, stepping outward; with no directive, alone in the marker's spot. So the ack sits where the marker and the box are. Its title is "Seen: take this mark off", and clicking it acks the notice. A new element wears one mark, on the outermost new one. Review mode off hides them.
         </p>
       </div>
     </div>
@@ -724,7 +750,7 @@ Three mountains: fidelity, ergonomics, performance.</textarea>
       <div>
         <div class="stage" style="height: 100px;">
           <div class="hrv-layer">
-            <div class="hrv-docket hrv-stacked" style="position: absolute; right: auto; left: 24px; bottom: auto; top: 24px;">
+            <div class="hrv-docket hrv-stacked hrv-replying" style="position: absolute; right: auto; left: 24px; bottom: auto; top: 24px;">
               <div class="hrv-docket-msg"></div>
               <div class="hrv-docket-main" title="Review mode: click to hide the marks and read the page">
                 <span class="hrv-icon"></span><span>5 directives</span>
@@ -744,7 +770,7 @@ Three mountains: fidelity, ergonomics, performance.</textarea>
       <div>
         <div class="stage" style="height: 100px;">
           <div class="hrv-layer">
-            <div class="hrv-docket hrv-stacked hrv-arrived" style="position: absolute; right: auto; left: 24px; bottom: auto; top: 24px;">
+            <div class="hrv-docket hrv-stacked hrv-replying hrv-arrived" style="position: absolute; right: auto; left: 24px; bottom: auto; top: 24px;">
               <div class="hrv-docket-msg"></div>
               <div class="hrv-docket-main">
                 <span class="hrv-icon"></span><span>5 directives</span>
@@ -762,6 +788,58 @@ Three mountains: fidelity, ergonomics, performance.</textarea>
         <p class="note">A reply just came: the green ring, for 2 s.</p>
       </div>
     </div>
+    <p class="note">
+      A third row, <code>.hrv-row3</code>, counts changes: the notices whose elements the tab holds, with green crop marks for an icon (<code>.hrv-icon-changes</code>). Its ↑ and ↓ step through them in document order, with the crop-mark flash and no tip. Its check, <code>.hrv-seen-all</code>, titled "Seen all: take every mark off", acks them all. It shows when there is a change (<code>.hrv-changing</code>), with no directives too; new replies show their row with <code>.hrv-replying</code>.
+    </p>
+    <div class="row">
+      <div>
+        <div class="stage" style="height: 100px;">
+          <div class="hrv-layer">
+            <div class="hrv-docket hrv-none hrv-stacked hrv-changing" style="position: absolute; right: auto; left: 24px; bottom: auto; top: 24px;">
+              <div class="hrv-docket-msg"></div>
+              <div class="hrv-docket-main">
+                <span class="hrv-icon"></span><span>0 directives</span>
+              </div>
+              <div class="hrv-step">↑</div>
+              <div class="hrv-step">↓</div>
+              <div class="hrv-docket-main hrv-row3">
+                <span class="hrv-icon-changes"></span><span>1 change</span>
+                <div class="hrv-seen-all" title="Seen all: take every mark off"></div>
+              </div>
+              <div class="hrv-step hrv-row3" title="Previous change">↑</div>
+              <div class="hrv-step hrv-row3" title="Next change">↓</div>
+            </div>
+          </div>
+        </div>
+        <p class="note">One change, and no directives.</p>
+      </div>
+      <div>
+        <div class="stage" style="height: 130px;">
+          <div class="hrv-layer">
+            <div class="hrv-docket hrv-stacked hrv-replying hrv-changing" style="position: absolute; right: auto; left: 24px; bottom: auto; top: 24px;">
+              <div class="hrv-docket-msg"></div>
+              <div class="hrv-docket-main">
+                <span class="hrv-icon"></span><span>5 directives</span>
+              </div>
+              <div class="hrv-step">↑</div>
+              <div class="hrv-step">↓</div>
+              <div class="hrv-docket-main hrv-row2">
+                <span class="hrv-icon-reply"></span><span>2 new replies</span>
+              </div>
+              <div class="hrv-step hrv-row2">↑</div>
+              <div class="hrv-step hrv-row2">↓</div>
+              <div class="hrv-docket-main hrv-row3">
+                <span class="hrv-icon-changes"></span><span>4 changes</span>
+                <div class="hrv-seen-all" title="Seen all: take every mark off"></div>
+              </div>
+              <div class="hrv-step hrv-row3">↑</div>
+              <div class="hrv-step hrv-row3">↓</div>
+            </div>
+          </div>
+        </div>
+        <p class="note">All three rows.</p>
+      </div>
+    </div>
     <h2>Type</h2>
     <p class="note">
       One size, 13px at line height 1.4, everywhere in the layer. <code>--hrv-font</code> is system-ui. The directive field is <code>--hrv-mono</code>, monospace, since a directive is an instruction headed into an HTML comment. Labels and the hint differ by color alone: muted; the save status that replaces the hint takes the text color. The Content field: the element's own font.
@@ -777,13 +855,17 @@ Three mountains: fidelity, ergonomics, performance.</textarea>
   }
 
   // Crop marks, with the client's geometry: the element's box plus --hrv-crop-gap, in the nearest .hrv-layer.
+  // A notice's check tile goes in the marker's spot, left of the element, top-aligned, unless
+  // the stage places it by hand (data-tile="placed").
   const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hrv-crop-gap'));
+  const CROPS = { selected: 'hrv-crop hrv-selected', notice: 'hrv-crop hrv-notice' };
   function drawCrops() {
-    for (const old of document.querySelectorAll('.hrv-layer .hrv-crop')) old.remove();
+    for (const old of document.querySelectorAll('.hrv-layer :is(.hrv-crop, .hrv-seen.drawn)')) old.remove();
     for (const el of document.querySelectorAll('[data-mark]')) {
       const crop = document.createElement('div');
-      crop.className = el.dataset.mark === 'selected' ? 'hrv-crop hrv-selected' : 'hrv-crop';
-      el.closest('.tile, .stage').querySelector('.hrv-layer').appendChild(crop);
+      crop.className = CROPS[el.dataset.mark] ?? 'hrv-crop';
+      const layer = el.closest('.tile, .stage').querySelector('.hrv-layer');
+      layer.appendChild(crop);
       const r = el.getBoundingClientRect();
       const p = crop.offsetParent;
       const o = p.getBoundingClientRect();
@@ -791,6 +873,13 @@ Three mountains: fidelity, ergonomics, performance.</textarea>
       crop.style.top = r.top - gap - o.top - p.clientTop + 'px';
       crop.style.width = r.width + 2 * gap + 'px';
       crop.style.height = r.height + 2 * gap + 'px';
+      if (el.dataset.mark !== 'notice' || el.dataset.tile) continue;
+      const tile = document.createElement('div');
+      tile.className = 'hrv-seen drawn';
+      tile.title = 'Seen: take this mark off';
+      layer.appendChild(tile);
+      tile.style.left = r.left - 20 - o.left - p.clientLeft + 'px';
+      tile.style.top = r.top - o.top - p.clientTop + 'px';
     }
   }
   addEventListener('load', drawCrops);
