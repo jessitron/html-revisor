@@ -754,8 +754,8 @@
             <td data-hrv="473">
               A command, the tab swapping in content it didn't save, and the skill telling the agent to stop editing the file.
             </td>
-            <td data-hrv="503" class="state-now">
-              Building. <a data-hrv="504" href="#interface">The interface</a>
+            <td data-hrv="503" class="state-done">
+              On main, served here. Not yet in your daily copy. <a data-hrv="504" href="#interface">The interface</a>
             </td>
           </tr>
           <tr>
@@ -764,7 +764,7 @@
               A directive saves whatever happened to the content. An Announcement reports your box session and nothing of the agent's. Ends the directive lost in conflict, and the echo.
             </td>
             <td data-hrv="476">The box session as one change, in the server.</td>
-            <td data-hrv="505">Waiting</td>
+            <td data-hrv="505" class="state-now">Building</td>
           </tr>
           <tr>
             <td data-hrv="477">4. The server owns the page</td>
@@ -932,7 +932,7 @@
     <section data-hrv="557" id="interface">
       <h2 data-hrv="558">Step 2: the server–agent interface</h2>
       <p data-hrv="559" class="note">
-        A proposal, drawn from your decisions: the agent hands the server a change to one scope, the server assigns the IDs inside, and it refuses when you changed that scope meanwhile. It follows the shape of the reply command from the replies prototype, <code>reply.mjs</code>.
+        Built in step 2, on main: <code>change.mjs</code>. The agent hands the server a change to one scope, the server assigns the IDs inside, and it refuses when you changed that scope meanwhile. I made the edits to this page since step 2 landed with it, so the green crop marks you see here came through the server. The README holds the exact request and answer shapes.
       </p>
       <h3 data-hrv="615">What the agent says to the server</h3>
       <pre data-hrv="560">node change.mjs &lt;page URL&gt; read &lt;id&gt;                         # the scope now: its HTML and its version
