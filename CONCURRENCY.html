@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="691" lang="en">
+<html data-hrv-next="700" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
@@ -764,7 +764,9 @@
               A directive saves whatever happened to the content. An Announcement reports your box session and nothing of the agent's. Ends the directive lost in conflict, and the echo.
             </td>
             <td data-hrv="476">The box session as one change, in the server.</td>
-            <td data-hrv="505" class="state-now">Building</td>
+            <td data-hrv="505" class="state-done">
+              On main, served here. Not yet in your daily copy.
+            </td>
           </tr>
           <tr>
             <td data-hrv="477">4. The server owns the page</td>
@@ -774,7 +776,7 @@
             <td data-hrv="479">
               The big one: the domain's new centre. Replies can come out from behind their flag after it.
             </td>
-            <td data-hrv="506">Waiting</td>
+            <td data-hrv="506">Waiting on the release of steps 1 to 3</td>
           </tr>
           <tr>
             <td data-hrv="480">5. Marked, not shown</td>
@@ -1058,6 +1060,13 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;         
             <td data-hrv="641">Step 3</td>
           </tr>
           <tr>
+            <td data-hrv="691"><code>from</code></td>
+            <td data-hrv="692">
+              There when the element you typed on is gone, taken out by the agent while your directive box was open. Your directive landed on the nearest element around it: <code>id</code> names that one, and <code>from</code> the ID you typed on.
+            </td>
+            <td data-hrv="693">Step 3</td>
+          </tr>
+          <tr>
             <td data-hrv="642"><code>announcement</code></td>
             <td data-hrv="643">
               The Announcement's own ID, which the agent names as the cause of its changes.
@@ -1082,6 +1091,22 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;         
       <p data-hrv="103" class="note">
         Answer on the question, or change my guess where it's wrong.
       </p>
+      <div data-hrv="694" class="question">
+        <p data-hrv="695">
+          Steps 1, 2, and 3 are on main. Shall I stop here until they're released? Step 4 is the one that breaks turn-taking: once it's on main, main can't go out as a minor release.
+        </p>
+        <p data-hrv="696" class="guess">
+          I've stopped. The order I'd take: you try steps 1 to 3 on this page; I deploy and release them as one minor version; then step 4 starts. Before step 4 I'd also bring its design to this page for you, since it moves the page into server memory and adds the log, numbered versions, and commits by a setting.
+        </p>
+      </div>
+      <div data-hrv="697" class="question">
+        <p data-hrv="698">
+          A content edit of yours on a scope the agent changed while your directive box was open is refused, for now. You decided your edit wins and the agent's is passed over; that is step 5.
+        </p>
+        <p data-hrv="699" class="guess">
+          Until step 5 the box says once that the edit didn't save, keeps your text in the field to copy, and your directive in that box still saves. If that bites in real use, I can pull “your edit wins” forward ahead of step 4.
+        </p>
+      </div>
       <div data-hrv="649" class="question">
         <p data-hrv="650">
           May I release the small ones without asking each time? You wrote that only a release that breaks turn-taking needs a major version, “which I will want to test before pushing.” <a data-hrv="651" href="#releases">Release points</a> has one of those, at step 4. CLAUDE.md here says to ask you before any release.
