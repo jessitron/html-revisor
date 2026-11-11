@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="700" lang="en">
+<html data-hrv-next="703" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
@@ -59,6 +59,9 @@
     </p>
     <section data-hrv="4" id="purpose">
       <h2 data-hrv="5">What the project is for</h2>
+      <p data-hrv="700">
+        I want a better way to communicate with agents. The chat window is anemic and I lose track of things. Iterating together on an HTML document like this one works way better for me: I can see everything in context, I can comment and we can reach agreement.
+      </p>
       <p data-hrv="6">
         Your agents generate HTML documents. html-revisor makes the rendered page the place where you correct them: click an element, leave a directive or edit its content as markdown.
       </p>
@@ -68,8 +71,11 @@
     </section>
     <section data-hrv="8" id="change">
       <h2 data-hrv="9">What this change is for</h2>
+      <p data-hrv="702">
+        There's friction on both sides of this. On my side, turn-taking gets tedious. I'm going for continual attention, and when the agent takes its turn, I have to move on to something else.<br><br>On the agent's side, writing HTML and looking at HTML diffs is painful. It takes up a lot of context and work. It's always gonna be harder than text chat, but let's make it as smooth as we can.
+      </p>
       <p data-hrv="10">
-        Turn-taking makes you wait. Replies showed the better shape: many small threads at once, the page as the conversation.
+        Turn-taking makes you wait. When the agent can reply to directives in-thread, many facets of the conversation can proceed.
       </p>
       <p data-hrv="120" class="note">
         The evidence is one trial, on 2026-10-28: 20 minutes of domain modeling on a page in mtg-deck-shuffler, you clicking in the browser while an agent replied in the page and edited the file, both at once. You left 16 directives on the page and sent one chat message. The yak “Get your concurrency together omfg” holds the report of what broke; the agent's retro is in the ddd repo, <code>experiments/01-card-returns-to-library.md</code>. This page calls it the trial.
@@ -104,19 +110,24 @@
         <text data-hrv="33" x="279" y="97" text-anchor="middle" class="muted">live notice</text>
         <path data-hrv="34" class="arrow" d="M550 65 L698 118" marker-end="url(#head)"></path>
         <path data-hrv="35" class="arrow dashed" d="M200 195 L400 102" marker-end="url(#head)"></path>
-        <text data-hrv="36" x="225" y="150" class="muted">replies only</text>
+        <text data-hrv="36" x="225" y="150" class="muted"><!-- @AI: what is this arrow? -->replies only</text>
         <path data-hrv="37" class="arrow danger" d="M200 225 L698 158" marker-end="url(#danger-head)"></path>
         <text data-hrv="38" x="450" y="215" text-anchor="middle" class="danger-text">content edits go around the server</text>
       </svg>
       <p data-hrv="39" class="note">
+        <!-- @AI: These scenarios aren't clear from here - but maybe that's not important. at least bullet them -->
         Three facts make the trouble: a save that meets a changed element is refused and asks for a reload; the tab can't show content it didn't save; the agent has no way to change content through the server.
       </p>
       <p data-hrv="121" class="note">
+        <!-- @AI: put all the definitions in the words section -->
         Words from the code. A <strong>base</strong> is a hash of an element's content as the tab last saw it; each save carries one, and the server refuses a save whose base doesn't match the file. A <strong>live notice</strong> is the server telling the open tab that the file changed. A <strong>scope</strong> is what you pick to edit: a block, a link, an image, a span. An <strong>Announcement</strong> is the line of JSON the server prints when you close a box, which is how the agent hears what you did.
       </p>
     </section>
     <section data-hrv="40" id="symptoms">
-      <h2 data-hrv="41">What broke in the trial</h2>
+      <h2 data-hrv="41">
+        <!-- @AI: this is "a save tha tmeets a changed element is refused?" -->
+        What broke in the trial
+      </h2>
       <svg data-hrv="42" viewBox="0 0 900 230" role="img" aria-label="Timeline: the agent reads the file, you save a directive, the agent writes its old copy back, and the directive is gone.">
         <text data-hrv="43" x="20" y="64">You</text>
         <text data-hrv="44" x="20" y="124">File</text>
@@ -151,6 +162,7 @@
           <tr>
             <td data-hrv="63">Echo</td>
             <td data-hrv="64">
+              <!-- @AI: this part doesn't make sense -->
               A box opened before an agent edit announced the agent's text as your revision. Six times.
             </td>
           </tr>
@@ -172,7 +184,10 @@
         <thead>
           <tr>
             <th data-hrv="71"></th>
-            <th data-hrv="72">Google Docs, CRDTs</th>
+            <th data-hrv="72">
+              <!-- @AI: In the design for this, are we gonna use CRDTs? it seems like the thing -->
+              Google Docs, CRDTs
+            </th>
             <th data-hrv="73">Here</th>
           </tr>
         </thead>
@@ -1034,6 +1049,8 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;         
           <tr>
             <td data-hrv="630"><code>revision</code></td>
             <td data-hrv="631">
+              <!-- @AI: so we give it the full content if I make a change? 
+On a directive, does it supply the content I was commenting on, or does the agent need to read/remember the file to see? -->
               The scope's content as markdown, before and after. Today it compares with the file at Done, so it can report the agent's own change as yours (the echo in the trial). Step 3: only what your box session changed.
             </td>
             <td data-hrv="632">Today; fixed in step 3</td>
@@ -1048,6 +1065,7 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;         
           <tr>
             <td data-hrv="636"><code>version</code></td>
             <td data-hrv="637">
+              <!-- @AI: are we handing hashes or version numbers back and forth? I don't mind either, but we need to be consistent -->
               The scope's version after your box session, to hand back with <code>replace</code> or <code>remove</code>.
             </td>
             <td data-hrv="638">Step 2</td>
@@ -1096,6 +1114,12 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;         
           Steps 1, 2, and 3 are on main. Shall I stop here until they're released? Step 4 is the one that breaks turn-taking: once it's on main, main can't go out as a minor release.
         </p>
         <p data-hrv="696" class="guess">
+          <!-- @AI: let's think about: what can we improve rn in the overall process?
+
+- the agent can work from announcements instead of 'git diff'
+- can the agent make changes through the server instead of writing the file?
+
+these are both improvements even in turns -->
           I've stopped. The order I'd take: you try steps 1 to 3 on this page; I deploy and release them as one minor version; then step 4 starts. Before step 4 I'd also bring its design to this page for you, since it moves the page into server memory and adds the log, numbered versions, and commits by a setting.
         </p>
       </div>
@@ -1112,6 +1136,7 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;         
           May I release the small ones without asking each time? You wrote that only a release that breaks turn-taking needs a major version, “which I will want to test before pushing.” <a data-hrv="651" href="#releases">Release points</a> has one of those, at step 4. CLAUDE.md here says to ask you before any release.
         </p>
         <p data-hrv="652" class="guess">
+          <!-- @AI: Yes, this can work. Keep in mind that releasing is not just the server. It's the corresponding instructions in iterate-on-docs. That's what really makes a difference. -->
           I'll read your words as leave for the minor releases: when a step's tests pass and I've tried it in a browser, I deploy to your daily copy, release, and tell you. The major one waits for you to test it.
         </p>
       </div>
