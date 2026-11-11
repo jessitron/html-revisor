@@ -1,13 +1,16 @@
 <!DOCTYPE html>
-<html data-hrv-next="668" lang="en">
+<html data-hrv-next="691" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
+    <link rel="stylesheet" href="client.css">
     <style>
   :root { --ink: #222; --muted: #666; --line: #ddd; --page: #fafafa; --you: #c2255c; --agent: #2b8a3e; --server: #0969da; --danger: #d9480f; }
   @media (prefers-color-scheme: dark) { :root { --ink: #eee; --muted: #aaa; --line: #444; --page: #1d1e21; --you: #f06595; --agent: #51cf66; --server: #4493f8; --danger: #ff922b; } body { background: #141517; } }
   body { margin: 0 auto; max-width: 900px; padding: 24px; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
   h1 { font-size: 24px; margin: 0 0 4px; }
+  .stage { position: relative; background: var(--page); border: 1px solid var(--line); border-radius: 8px; margin: 12px 0; }
+  .stage .hrv-layer { position: absolute; inset: 0; pointer-events: none; }
   h3 { font-size: 15px; margin: 16px 0 6px; }
   h2 { font-size: 18px; margin: 0 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
   section { padding: 18px 0; }
@@ -739,8 +742,8 @@
             <td data-hrv="470">
               The server remembers what you acked. No change to how the agent works: it fits today's turn-taking.
             </td>
-            <td data-hrv="501" class="state-now">
-              Building. <a data-hrv="502" href="#ack">How it looks</a>
+            <td data-hrv="501" class="state-done">
+              On main, served here. Not yet in your daily copy. <a data-hrv="502" href="#ack">How it looks</a>
             </td>
           </tr>
           <tr>
@@ -847,36 +850,41 @@
     </section>
     <section data-hrv="509" id="ack">
       <h2 data-hrv="510">Step 1: what a notice and its ack look like</h2>
-      <p data-hrv="511" class="note">
-        You asked “what does ACK look like?” on step 1. This sketch is my guess, and it is what's being built. The styles it needs aren't on main until step 1 lands; when it does, I'll swap this sketch for the real thing, drawn from <code>client.css</code> as DESIGN.html draws it.
+      <p data-hrv="668" class="note">
+        You asked “what does ACK look like?” on step 1, and then for the real design. Step 1 is on main, so this is drawn with the tool's own stylesheet, <code>client.css</code>. It is a still picture: these tiles don't click. The live ones are on this page whenever the agent has changed it.
       </p>
-      <svg data-hrv="512" viewBox="0 0 900 250" role="img" aria-label="A paragraph wearing green crop marks, with a check tile beside its directive marker and a docket row counting changes">
-        <rect data-hrv="513" class="box" x="120" y="60" width="500" height="70" rx="2"></rect>
-        <text data-hrv="514" x="136" y="88">A paragraph the agent reworded while you were elsewhere.</text>
-        <text data-hrv="515" class="muted" x="136" y="110">It shows its new content. The green marks stay until you ack.</text>
-        <path data-hrv="516" class="crop" d="M116 68 L116 56 L128 56"></path>
-        <path data-hrv="517" class="crop" d="M612 56 L624 56 L624 68"></path>
-        <path data-hrv="518" class="crop" d="M116 122 L116 134 L128 134"></path>
-        <path data-hrv="519" class="crop" d="M612 134 L624 134 L624 122"></path>
-        <rect data-hrv="520" class="tile-agent" x="74" y="60" width="20" height="20" rx="3"></rect>
-        <text data-hrv="521" class="tile-text" x="84" y="75" text-anchor="middle">✓</text>
-        <rect data-hrv="525" class="tile-you" x="96" y="60" width="20" height="20" rx="3"></rect>
-        <text data-hrv="526" class="tile-text" x="106" y="75" text-anchor="middle">✎</text>
-        <text data-hrv="523" class="agent-text" x="20" y="22">Ack: click the check. The marks come off this scope.</text>
-        <text data-hrv="527" class="muted" x="20" y="40">It sits beside your directive's marker.</text>
-        <path data-hrv="529" class="arrow" d="M60 44 L80 56" marker-end="url(#head)"></path>
-        <rect data-hrv="530" class="docket" x="620" y="160" width="260" height="68" rx="8"></rect>
-        <text data-hrv="531" x="636" y="186">3 directives</text>
-        <text data-hrv="532" x="820" y="186">↑ ↓</text>
-        <text data-hrv="533" class="agent-text" x="636" y="212">2 changes</text>
-        <text data-hrv="534" x="790" y="212">↑ ↓</text>
-        <rect data-hrv="535" class="tile-agent" x="846" y="198" width="20" height="20" rx="3"></rect>
-        <text data-hrv="536" class="tile-text" x="856" y="213" text-anchor="middle">✓</text>
-        <text data-hrv="537" class="muted" x="330" y="186">The docket's new row counts the notices.</text>
-        <text data-hrv="538" class="muted" x="330" y="204">Its arrows step to the next one.</text>
-        <text data-hrv="539" class="muted" x="330" y="222">Its check acks every one.</text>
-        <path data-hrv="540" class="arrow" d="M580 200 L616 200" marker-end="url(#head)"></path>
-      </svg>
+      <div data-hrv="669" class="stage" data-no-revise style="height: 200px;">
+        <p data-hrv="670" style="position: absolute; left: 76px; top: 40px; width: 560px; height: 46px; margin: 0;">
+          A paragraph the agent reworded while you were elsewhere. It shows its new content, and the green crop marks stay until you ack.
+        </p>
+        <div data-hrv="671" class="hrv-layer">
+          <div data-hrv="672" class="hrv-crop hrv-notice" style="left: 72px; top: 36px; width: 568px; height: 54px;"></div>
+          <div data-hrv="673" class="hrv-seen" title="Seen: take this mark off" style="left: 32px; top: 40px;"></div>
+          <div data-hrv="674" class="hrv-marker" style="left: 54px; top: 40px;"></div>
+          <div data-hrv="675" class="hrv-docket hrv-stacked hrv-changing" style="position: absolute; right: 24px; left: auto; bottom: 20px; top: auto;">
+            <div data-hrv="676" class="hrv-docket-msg"></div>
+            <div data-hrv="677" class="hrv-docket-main">
+              <span data-hrv="678" class="hrv-icon"></span><span data-hrv="679">3 directives</span>
+            </div>
+            <div data-hrv="680" class="hrv-step">↑</div>
+            <div data-hrv="681" class="hrv-step">↓</div>
+            <div data-hrv="682" class="hrv-docket-main hrv-row3">
+              <span data-hrv="683" class="hrv-icon-changes"></span><span data-hrv="684">2 changes</span>
+              <div data-hrv="685" class="hrv-seen-all" title="Seen all: take every mark off"></div>
+            </div>
+            <div data-hrv="686" class="hrv-step hrv-row3">↑</div>
+            <div data-hrv="687" class="hrv-step hrv-row3">↓</div>
+          </div>
+        </div>
+      </div>
+      <ul data-hrv="688">
+        <li data-hrv="689">
+          The green check tile is the ack: click it and the marks come off that scope. It sits beside your directive's marker, the pencil tile.
+        </li>
+        <li data-hrv="690">
+          The docket's new row counts the notices. Its arrows step to the next one, and its check acks every one.
+        </li>
+      </ul>
       <table data-hrv="541">
         <thead>
           <tr>
