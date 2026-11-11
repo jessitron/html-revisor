@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="737" lang="en">
+<html data-hrv-next="787" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
@@ -456,7 +456,7 @@
           <tr>
             <td data-hrv="665">When is a release major?</td>
             <td data-hrv="666">
-              Only when it breaks turn-taking, and you test that one before it's pushed. <a data-hrv="667" href="#releases">Release points</a>.
+              Only when it breaks turn-taking, and you test that one before it's pushed. The minor ones go out without asking you first: when a step's tests pass and I've tried it in a browser, I deploy, release, and tell you. A release is the server and the skill's instructions in iterate-on-docs together. <a data-hrv="667" href="#releases">Release points</a>.
             </td>
           </tr>
           <tr>
@@ -842,6 +842,16 @@
             </td>
           </tr>
           <tr>
+            <td data-hrv="739">3b. Turn-taking uses it</td>
+            <td data-hrv="740">
+              In a turn-taking loop, the agent finds your directives through the server, changes the page through the command, and takes each directive off through the command. You see its changes arrive with no reload. The agent reads markdown where it read HTML diffs.
+            </td>
+            <td data-hrv="741">
+              Two verbs on the command: list the open directives with their content, and take one off. Content on a directive's Announcement. The skill's instructions in iterate-on-docs, changed to use all of it. <a data-hrv="742" href="#now">What this turn showed</a>
+            </td>
+            <td data-hrv="743">Proposed. Waiting on your say</td>
+          </tr>
+          <tr>
             <td data-hrv="477">4. The server owns the page</td>
             <td data-hrv="478">
               The page in memory, the log, IDs and numbered versions on changes and turns, cause kept. A file changed underneath is an error. The server commits by a setting.
@@ -873,7 +883,7 @@
     <section data-hrv="592" id="releases">
       <h2 data-hrv="593">Release points</h2>
       <p data-hrv="594" class="note">
-        You asked for the steps designed along with their release points, with a major version only where turn-taking breaks. A release here means: deploy main to the copy in iterate-on-docs that your loops run, then release that plugin.
+        You asked for the steps designed along with their release points, with a major version only where turn-taking breaks. A release is two things together: main deployed to the copy in iterate-on-docs that your loops run, and the skill's instructions there changed to use what the step added. Then that plugin is released. The instructions are what make the difference: a server feature no skill names goes unused.
       </p>
       <table data-hrv="595">
         <thead>
@@ -881,35 +891,28 @@
             <th data-hrv="596">After</th>
             <th data-hrv="597">Release</th>
             <th data-hrv="598">What it does to a turn-taking loop</th>
+            <th data-hrv="744">What the skill's instructions change</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td data-hrv="599">Step 1</td>
-            <td data-hrv="600">Minor</td>
-            <td data-hrv="601">
-              Nothing breaks. After the agent's turn, a reload shows green crop marks on what it changed.
-            </td>
-          </tr>
-          <tr>
-            <td data-hrv="602">Step 2</td>
-            <td data-hrv="603">Minor</td>
-            <td data-hrv="604">
-              Nothing breaks. The command is there for an agent that uses it, and an agent that edits the file works as before. The skill keeps telling agents to edit the file.
-            </td>
-          </tr>
-          <tr>
-            <td data-hrv="605">Step 3</td>
-            <td data-hrv="606">Minor</td>
+            <td data-hrv="605">Steps 1 to 3, and 3b if you say yes</td>
+            <td data-hrv="606">Minor, as one release</td>
             <td data-hrv="607">
-              Nothing breaks. Announcements gain fields and stop echoing the agent's changes.
+              Nothing breaks: an agent that edits the file works as before. After the agent's turn you see green crop marks on what it changed. Announcements gain fields and stop echoing the agent's changes.
+            </td>
+            <td data-hrv="745">
+              Without 3b: the hand-off tells you about green crop marks and the ack, and nothing changes for the agent. With 3b: the agent finds directives and changes the page through the command, and edits the file only when no server is running.
             </td>
           </tr>
           <tr>
             <td data-hrv="608">Step 4</td>
             <td data-hrv="609">Major. You test before it's pushed.</td>
             <td data-hrv="610">
-              Breaks it: an agent's edit to the file becomes an error and is written over. The skill changes in the same release to tell agents to use the command, and its git setups start moving into the server.
+              Breaks it: an agent's edit to the file becomes an error and is written over.
+            </td>
+            <td data-hrv="746">
+              The command is the only way to change the page. “You can edit the file by hand” goes. The git setups start moving into the server.
             </td>
           </tr>
           <tr>
@@ -918,6 +921,7 @@
             <td data-hrv="613">
               Changes what you see when an agent's change arrives. Nothing changes for the agent.
             </td>
+            <td data-hrv="747">The hand-off tells you about show.</td>
           </tr>
         </tbody>
       </table>
@@ -1107,9 +1111,7 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;         
           <tr>
             <td data-hrv="630"><code>revision</code></td>
             <td data-hrv="631">
-              <!-- @AI: so we give it the full content if I make a change? 
-On a directive, does it supply the content I was commenting on, or does the agent need to read/remember the file to see? -->
-              The scope's content as markdown, before and after. Today it compares with the file at Done, so it can report the agent's own change as yours (the echo in the trial). Step 3: only what your box session changed.
+              There when you edited the content: the whole scope as markdown, before and after, and only what your box session changed. A directive alone carries no content. The agent gets the ID, the element, and the heading, and runs <code>read</code> to see what you were commenting on, or remembers the file. <a data-hrv="737" href="#now">Step 3b</a> would put the scope's content on a directive's Announcement too.
             </td>
             <td data-hrv="632">Today; fixed in step 3</td>
           </tr>
@@ -1123,8 +1125,7 @@ On a directive, does it supply the content I was commenting on, or does the agen
           <tr>
             <td data-hrv="636"><code>version</code></td>
             <td data-hrv="637">
-              <!-- @AI: are we handing hashes or version numbers back and forth? I don't mind either, but we need to be consistent -->
-              The scope's version after your box session, to hand back with <code>replace</code> or <code>remove</code>.
+              The scope's version after your box session, to hand back with <code>replace</code> or <code>remove</code>. Today it is a hash, like <code>426e86881806</code>, in every place a version is handed over: Announcements, <code>read</code>, the answers to the command, and <code>saw</code>. No number is handed anywhere yet. The agent hands it back without reading into it. <a data-hrv="738" href="#questions">A question</a> asks whether step 4 should change that.
             </td>
             <td data-hrv="638">Step 2</td>
           </tr>
@@ -1162,6 +1163,81 @@ On a directive, does it supply the content I was commenting on, or does the agen
         The server feeds the agent each of your changes in order through these lines, as you decided. The agent's own changes come back to it as the answers to its commands, not as Announcements.
       </p>
     </section>
+    <section data-hrv="748" id="now">
+      <h2 data-hrv="749">What a turn-taking loop can use now</h2>
+      <p data-hrv="750" class="note">
+        You asked what we can improve right now, even in turns: the agent working from Announcements in place of the diff, and changing the page through the server in place of writing the file. I ran this turn that way to find out. The page you are reading was changed through <code>change.mjs</code>, with your tab open.
+      </p>
+      <table data-hrv="751">
+        <thead>
+          <tr>
+            <th data-hrv="752">In a turn</th>
+            <th data-hrv="753">The skill today</th>
+            <th data-hrv="754">Tried this turn</th>
+            <th data-hrv="755">What's missing</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td data-hrv="756">Hearing what you did</td>
+            <td data-hrv="757">
+              Commit your turn, then read it as an HTML diff. This turn's diff was about 110 lines.
+            </td>
+            <td data-hrv="758">
+              The server printed 13 Announcements. They said what the diff said, as markdown, each with its element's ID and heading.
+            </td>
+            <td data-hrv="759">
+              A directive's Announcement holds no content, so each one costs a <code>read</code>. An edit to the file by hand prints nothing. The lines sit in the server's output, and one missed line is one missed directive.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="760">Finding the open directives</td>
+            <td data-hrv="761">Search the file for directive comments.</td>
+            <td data-hrv="762">The same search. The command has no verb for it.</td>
+            <td data-hrv="763">
+              A verb that lists every open directive with its scope's content and version. The server holds all of that. One answer would stand in for the diff and the search, and a missed Announcement would cost nothing.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="764">Changing content</td>
+            <td data-hrv="765">Wait until you stop typing, edit the file, run the formatter.</td>
+            <td data-hrv="766">
+              Every content change went through the command, and each landed. The server gave the new elements their IDs. No formatter run, and no waiting on you: the server takes my change in turn with your saves.
+            </td>
+            <td data-hrv="767">
+              A table row has no ID, so adding one row means sending the whole table. I did that three times this turn.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="768">Taking a directive off when it's done</td>
+            <td data-hrv="769">Delete the comment from the file.</td>
+            <td data-hrv="770">
+              The command can't: your words never drop. I sent the request your tab sends when you clear a directive, and it worked.
+            </td>
+            <td data-hrv="771">A verb for it, so the agent writes no file at all.</td>
+          </tr>
+          <tr>
+            <td data-hrv="772">You seeing the result</td>
+            <td data-hrv="773">Reload.</td>
+            <td data-hrv="774">
+              Each change showed in your tab as it landed, with green crop marks. Tell me how that felt.
+            </td>
+            <td data-hrv="775"></td>
+          </tr>
+          <tr>
+            <td data-hrv="776">Commits</td>
+            <td data-hrv="777">Your turn, then each batch of mine.</td>
+            <td data-hrv="778">
+              The same. The server writes the file on every change, so the commits work as before.
+            </td>
+            <td data-hrv="779">Nothing until step 4.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p data-hrv="780" class="note">
+        So I propose step 3b in <a data-hrv="781" href="#steps">Steps</a>: two verbs, content on a directive's Announcement, and the skill's instructions changed to use them. All of it works in turns, and an agent that edits the file still works. The first question below asks for your say.
+      </p>
+    </section>
     <section data-hrv="101" id="questions">
       <h2 data-hrv="102">Questions for you</h2>
       <p data-hrv="103" class="note">
@@ -1169,16 +1245,18 @@ On a directive, does it supply the content I was commenting on, or does the agen
       </p>
       <div data-hrv="694" class="question">
         <p data-hrv="695">
-          Steps 1, 2, and 3 are on main. Shall I stop here until they're released? Step 4 is the one that breaks turn-taking: once it's on main, main can't go out as a minor release.
+          Shall I build step 3b before the release? You asked what turn-taking can use right now. <a data-hrv="782" href="#now">This turn</a> showed that the command and the Announcements work in turns, and that the agent still needs two verbs and a change to the skill's instructions.
         </p>
         <p data-hrv="696" class="guess">
-          <!-- @AI: let's think about: what can we improve rn in the overall process?
-
-- the agent can work from announcements instead of 'git diff'
-- can the agent make changes through the server instead of writing the file?
-
-these are both improvements even in turns -->
-          I've stopped. The order I'd take: you try steps 1 to 3 on this page; I deploy and release them as one minor version; then step 4 starts. Before step 4 I'd also bring its design to this page for you, since it moves the page into server memory and adds the log, numbered versions, and commits by a setting.
+          My guess is yes. The order I'd take: build 3b here; change the skill's instructions; we run a loop like this one on it; I release steps 1 to 3b as one minor version. Then step 4's design comes to this page before I build it, since it moves the page into server memory and adds the log and commits by a setting.
+        </p>
+      </div>
+      <div data-hrv="783" class="question">
+        <p data-hrv="784">
+          Should the version stay a hash for good? You asked whether we hand hashes or numbers back and forth, and said either is fine if it's consistent. Today it is hashes in every place. <a data-hrv="785" href="#tension">Decided</a> says step 4 turns the version into a number, with the hash kept inside the server.
+        </p>
+        <p data-hrv="786" class="guess">
+          My guess: keep the hash as the one thing handed around, and call it the version. A number counts along the log, and the log lives in the server's memory, so a restart starts the count again and a version 3 the agent still holds would name different content. A hash names the content itself, so it holds through a restart. The log can number its changes for order and for cause, and those numbers are change IDs, not versions. One cost: with a hash, <code>saw</code> can say “differs from <code>version</code>” and can't say “older than”. If you agree, I'll change the Decided row and the words table.
         </p>
       </div>
       <div data-hrv="697" class="question">
@@ -1187,15 +1265,6 @@ these are both improvements even in turns -->
         </p>
         <p data-hrv="699" class="guess">
           Until step 5 the box says once that the edit didn't save, keeps your text in the field to copy, and your directive in that box still saves. If that bites in real use, I can pull “your edit wins” forward ahead of step 4.
-        </p>
-      </div>
-      <div data-hrv="649" class="question">
-        <p data-hrv="650">
-          May I release the small ones without asking each time? You wrote that only a release that breaks turn-taking needs a major version, “which I will want to test before pushing.” <a data-hrv="651" href="#releases">Release points</a> has one of those, at step 4. CLAUDE.md here says to ask you before any release.
-        </p>
-        <p data-hrv="652" class="guess">
-          <!-- @AI: Yes, this can work. Keep in mind that releasing is not just the server. It's the corresponding instructions in iterate-on-docs. That's what really makes a difference. -->
-          I'll read your words as leave for the minor releases: when a step's tests pass and I've tried it in a browser, I deploy to your daily copy, release, and tell you. The major one waits for you to test it.
         </p>
       </div>
       <div data-hrv="653" class="question">
