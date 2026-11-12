@@ -1068,7 +1068,13 @@
       </p>
       <h3 data-hrv="834">The rule today</h3>
       <p data-hrv="835">
-        <!-- @AI: ok but do elements that aren't scopes get an ID? This is a domain proble -->
+        <!-- @AI: ok but do elements that aren't scopes get an ID? This is a domain question -
+Element is an HTML tag, that's an industry term
+Scope is ours, and my understanding was that it gets an ID and other elements don't. Scopes can get directives and be edited in the directive box.
+
+but what elements are fair game for the 'add' and 'replace' and 'move' commands for modifying the document?
+
+ok now I want a whole research subagent for HTML editing by command. This has to be a studied domain -->
         A mark goes on an element with an ID: a scope, an <code>hr</code>, an element of an svg, a checkbox. Call it a unit. Each unit's own content is its tag, its attributes, its text, and the order of the units in it. When that differs from what you saw, the unit wears a mark. An element without an ID, such as a <code>strong</code> or a <code>tr</code>, belongs to the unit around it.
       </p>
       <p data-hrv="836">
@@ -1088,7 +1094,9 @@
         <rect data-hrv="848" x="500" y="50" width="360" height="170" class="box"></rect>
         <text data-hrv="849" x="512" y="72" class="name">Steps</text>
         <rect data-hrv="850" x="512" y="82" width="336" height="22" class="box"></rect>
-        <path data-hrv="851" d="M512 113 L848 113" class="think"></path>
+        <path data-hrv="851" d="M512 113 L848 113" class="think">
+          <!-- @AI: that is beautiful -->
+        </path>
         <rect data-hrv="852" x="490" y="106" width="14" height="14" class="tile-agent"></rect>
         <rect data-hrv="853" x="512" y="122" width="336" height="88" class="box"></rect>
         <path data-hrv="854" d="M512 144 L848 144 M512 166 L848 166 M512 188 L848 188" class="lane"></path>
@@ -1108,7 +1116,11 @@
         <text data-hrv="868" x="512" y="340">A</text>
         <rect data-hrv="869" x="500" y="360" width="360" height="30" class="box"></rect>
         <text data-hrv="870" x="512" y="380">C</text>
-        <rect data-hrv="871" x="500" y="400" width="360" height="30" class="box"></rect>
+        <rect data-hrv="871" x="500" y="400" width="360" height="30" class="box">
+          <!-- @AI: that looks hard. Also it seems like there should be a 'deleted' spot that it can point to.
+
+displaying changes to an HTML document... surely this is also a studied problem? research subagent -->
+        </rect>
         <text data-hrv="872" x="512" y="420" class="agent-text">B</text>
         <path data-hrv="873" d="M494 406 L494 394 L506 394 M854 394 L866 394 L866 406 M866 424 L866 436 L854 436 M506 436 L494 436 L494 424" class="crop"></path>
         <rect data-hrv="874" x="474" y="394" width="14" height="14" class="tile-agent"></rect>
@@ -1174,15 +1186,19 @@
       <h3 data-hrv="904">My recommendations</h3>
       <ol data-hrv="905">
         <li data-hrv="906">
+          <!-- @AI: the is definite. just do it (subagent) -->
           <strong>Give <code>tr</code> an ID</strong>, as <code>hr</code> and svg elements have: a unit, not a scope you click. A new row wears one mark; a removed row leaves a gap mark in its table. One thing to check first: editing a table as markdown rebuilds its rows, and the rows have to keep their IDs through that, as cells do.
         </li>
         <li data-hrv="907">
+          <!-- @AI: good idea -->
           <strong>A parent's own content leaves out which children it holds and their order.</strong> It keeps its tag, attributes, and the text and inline elements right in it. Removals and moves get marks of their own (3 and 4), so the parent wears a mark only for a change to itself.
         </li>
         <li data-hrv="908">
+          <!-- @AI: not everything is a table, I'm concerned about generalizing. We could display the original but grayed out or something -->
           <strong>A gap mark for a removal.</strong> A new kind of notice, “removed”, placed by the parent and the sibling before it that is still there. The client draws a green line in the gap with a check tile. The server keeps the first words of each unit you saw, so the tip can say what went.
         </li>
         <li data-hrv="909">
+          <!-- @AI: this looks really compl -->
           <strong>A move marks what moved.</strong> From the order you saw and the order now, the fewest children that moved: the rest kept their order. A new kind, “moved”, on each; its tip says where it was.
         </li>
         <li data-hrv="910">
