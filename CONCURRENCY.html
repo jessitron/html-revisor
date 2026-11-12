@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="819" lang="en">
+<html data-hrv-next="831" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
@@ -287,13 +287,7 @@
       </div>
     </section>
     <section data-hrv="98" id="tension">
-      <h2 data-hrv="99">
-        <!-- @AI: ok here's a bug: when you change a big section ... actually you changed such a big section that I don't know what changed. A couple things:
-
-- reduce the size of a scope. Drop it to 2k
-- when I click the docket to scroll, scroll to the top of the changed section. Currently it's the middle and I couldn't see any hash marks! -->
-        Decided
-      </h2>
+      <h2 data-hrv="99">Decided</h2>
       <p data-hrv="122" class="note">Your answers so far, in my words. Correct any I bent.</p>
       <table data-hrv="123">
         <tbody>
@@ -904,6 +898,16 @@
             <td data-hrv="507">Waiting</td>
           </tr>
           <tr>
+            <td data-hrv="819">Alongside: flip by key</td>
+            <td data-hrv="820">
+              Once you click the docket’s changes row, ↑ and ↓, and n and p, move through the changes, inner ones first, then the one around them. Space marks one seen. With no box open, c starts at the first change and d flips through directives.
+            </td>
+            <td data-hrv="821">
+              Client work alone. It touches none of the conflict handling, so it can go at the end or beside any step. The yak “Flip through changes and directives by key” holds it.
+            </td>
+            <td data-hrv="822">Waiting</td>
+          </tr>
+          <tr>
             <td data-hrv="483">Later</td>
             <td data-hrv="484">
               Reject. The “why?” on a mark. A marker for a move. Two humans. Taking in disk edits.
@@ -913,10 +917,6 @@
           </tr>
         </tbody>
       </table>
-      <p data-hrv="814" class="note">
-        <!-- @AI: this is a weird place for this. Put this in the list not below it. -->
-        Beside the trail, to build at the end or alongside, since it touches none of the conflict handling: flipping through changes by key. Your words: once you click the docket's changes row, ↑ and ↓, and n and p, move through the changes, and a key such as space marks one seen. With no box open, c starts at the first change and d flips through directives. Changes come inner ones first, then the one around them. The yak “Flip through changes and directives by key” holds it.
-      </p>
     </section>
     <section data-hrv="592" id="releases">
       <h2 data-hrv="593">Release points</h2>
@@ -968,12 +968,7 @@
       </p>
     </section>
     <section data-hrv="509" id="ack">
-      <h2 data-hrv="510">
-        <!-- @AI: add to this: an example of how it looks with hover text up for the change.
-
-Also, remove from that box the "seen: ..." instructions that were the old hover text. I don't need that. -->
-        Step 1: what a notice and its ack look like
-      </h2>
+      <h2 data-hrv="510">Step 1: what a notice and its ack look like</h2>
       <p data-hrv="668" class="note">
         You asked “what does ACK look like?” on step 1, and then for the real design. Step 1 is on main, so this is drawn with the tool's own stylesheet, <code>client.css</code>. It is a still picture: these tiles don't click. The live ones are on this page whenever the agent has changed it.
       </p>
@@ -998,6 +993,21 @@ Also, remove from that box the "seen: ..." instructions that were the old hover 
             </div>
             <div data-hrv="686" class="hrv-step hrv-row3">↑</div>
             <div data-hrv="687" class="hrv-step hrv-row3">↓</div>
+          </div>
+        </div>
+      </div>
+      <p data-hrv="824" class="note">
+        With the pointer on the check tile of a change the agent sent with <code>--because</code>, the tip above it holds the agent's words, with its green rule. Nothing more: the tile is the ack.
+      </p>
+      <div data-hrv="825" class="stage" data-no-revise style="height: 140px;">
+        <p data-hrv="826" style="position: absolute; left: 76px; top: 70px; width: 560px; height: 46px; margin: 0;">
+          A paragraph the agent reworded through the server, saying why. The pointer is on its check tile.
+        </p>
+        <div data-hrv="827" class="hrv-layer">
+          <div data-hrv="828" class="hrv-crop hrv-notice" style="left: 72px; top: 66px; width: 568px; height: 54px;"></div>
+          <div data-hrv="829" class="hrv-seen" style="left: 52px; top: 70px; box-shadow: 0 0 0 1px var(--hrv-reply);"></div>
+          <div data-hrv="830" class="hrv-tip hrv-tip-reply" style="display: block; left: 52px; top: 30px; white-space: normal;">
+            shorter, as you asked
           </div>
         </div>
       </div>
@@ -1063,7 +1073,7 @@ node change.mjs &lt;page URL&gt; add after &lt;id&gt; &lt; new.html           # 
 node change.mjs &lt;page URL&gt; remove &lt;id&gt; &lt;version&gt;
 node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;          # also: before, into</pre>
       <p data-hrv="790" class="note">
-        Any change takes <code>--because "a few words"</code>: what the change is for. You suggested it, and it is on main. Hover a check tile to read it, in the same tip a directive's marker shows, or step through the changes with the docket's arrows. With words, the tip takes the place of the browser's plain “Seen: take this mark off” tooltip and says that line under the words, so nothing is lost. A change sent without words, or made by editing the file, keeps the plain tooltip. Hover is its first home. <code>--cause</code>, below, will name the directive a change answers; this is the agent's own words.
+        Any change takes <code>--because "a few words"</code>: what the change is for. You suggested it, and it is on main. Hover a check tile to read it, in the same tip a directive's marker shows, or step through the changes with the docket's arrows. With words, the tip holds the words alone, and takes the place of the browser's plain “Seen: take this mark off” tooltip. A change sent without words, or made by editing the file, keeps the plain tooltip. <a data-hrv="823" href="#ack">How the tip looks</a>. Hover is its first home. <code>--cause</code>, below, will name the directive a change answers; this is the agent's own words.
       </p>
       <table data-hrv="561">
         <thead>
@@ -1303,15 +1313,6 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;         
         </p>
         <p data-hrv="786" class="guess">
           My guess: keep the hash as the one thing handed around, and call it the version. A number counts along the log, and the log lives in the server's memory, so a restart starts the count again and a version 3 the agent still holds would name different content. A hash names the content itself, so it holds through a restart. The log can number its changes for order and for cause, and those numbers are change IDs, not versions. One cost: with a hash, <code>saw</code> can say “differs from <code>version</code>” and can't say “older than”. If you agree, I'll change the Decided row and the words table.
-        </p>
-      </div>
-      <div data-hrv="815" class="question">
-        <!-- @AI: I updated this. you can remove this question -->
-        <p data-hrv="816">
-          Will you change the release rule in this repo's <code>CLAUDE.md</code>, or tell me to? That file is what an agent in a later session reads, and it still says “Ask Jess before releasing.” <a data-hrv="817" href="#tension">Decided</a> here says the minor releases go out without asking, and that a release is the server and the skill's instructions together. Until the file says so too, the next agent will ask you each time and may release the server without touching the skill.
-        </p>
-        <p data-hrv="818" class="guess">
-          I made the edit and the commit was refused: the permission check in this session (auto mode) blocks an agent from loosening a rule about its own behavior. So I put the line back. The sentence I'd put in its place: “A release is the deploy and the matching change to the skill's instructions in iterate-on-docs together. A minor or patch release needs no ask: when the tests pass and you've tried it in a browser, release and tell Jess. A release that breaks the skill's instructions as they stand is major, and waits for Jess to test it.” You can paste that in, or say in chat “yes, edit CLAUDE.md” and approve the prompt when it comes.
         </p>
       </div>
       <div data-hrv="697" class="question">
