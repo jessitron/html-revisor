@@ -298,13 +298,6 @@
     var said = tipId && (tipOfNotice ? because && { text: because, reply: true } : lastSaid(tipId));
     if (!marker || marker.style.display === 'none' || !said) { hideTip(); return; }
     tip.textContent = said.text;
-    if (tipOfNotice) {
-      // The agent's words, then what a click on the tile does.
-      var hint = document.createElement('div');
-      hint.className = 'hrv-tip-hint';
-      hint.textContent = SEEN;
-      tip.appendChild(hint);
-    }
     tip.className = 'hrv-tip' + (said.reply ? ' hrv-tip-reply' : '');
     tip.style.display = 'block';
     var o = layerOrigin();

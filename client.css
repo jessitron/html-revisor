@@ -104,7 +104,6 @@ html:not([data-hrv-review="off"]) [data-hrv]:not(html, body):not([data-no-revise
 }
 :is(#hrv-layer, .hrv-layer) .hrv-tip.hrv-tip-reply { border-left: 2px solid var(--hrv-reply); }
 /* On a check tile's tip, under what the agent said its change is for: what a click does. */
-:is(#hrv-layer, .hrv-layer) .hrv-tip-hint { margin-top: 4px; color: var(--hrv-muted); font-size: 11px; }
 
 /* Crop marks: four square corners just outside an element. The client sizes .hrv-crop to the
    element's box plus --hrv-crop-gap on each side, so the marks never touch what they mark.

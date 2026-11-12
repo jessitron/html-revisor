@@ -57,8 +57,7 @@ test('the agent\'s because shows in the tip beside the check tile, on hover and 
     assert.equal(tile(h1).title, 'Seen: take this mark off', 'a change with no because keeps the plain tooltip');
     hover(tile(p), 'mouseenter');
     assert.equal(tip.style.display, 'block');
-    assert.equal(tip.firstChild.textContent, 'shorter, as you asked');
-    assert.equal(tip.querySelector('.hrv-tip-hint').textContent, 'Seen: take this mark off');
+    assert.equal(tip.textContent, 'shorter, as you asked', 'the agent\'s words alone');
     assert.ok(tip.classList.contains('hrv-tip-reply'), 'the agent\'s words wear its green rule');
     hover(tile(p), 'mouseleave');
     assert.equal(tip.style.display, 'none');
