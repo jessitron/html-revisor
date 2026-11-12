@@ -218,6 +218,7 @@ Open `SCOPES-DESIGN.html` in a browser (see [Try it](#try-it)).
 - [ ] Add `<!-- @AI: … -->` to an element on disk: its marker shows without a reload. Delete it: the marker goes.
 - [ ] With two tabs on one page, a directive typed in one shows its marker in the other.
 - [ ] Edit an element's text on disk: it takes green crop marks and a check tile left of its first line (beside its marker, if it has a directive), without a reload, and the docket shows "1 change". Reload: the mark stays. Click the check: the mark goes, in the other tab too. Add a section on disk: one mark, on the section. ↑ and ↓ on the changes row step through them; its check takes every mark off. Review off hides them.
+- [ ] Change a list item and its list on disk, and a heading above. The changes row's ↓ steps the heading, the item, then the list: inner changes first. After a click on the row's ↑ or ↓, or `c` (which starts at the first change), ↓ and `n` step to the next change and ↑ and `p` to the previous; space takes the mark off and stays; Enter takes it off and steps to the next. Enter on the list takes the item's mark too. Escape, a click elsewhere, or no changes left gives the keys back to the page. `d` steps to the next directive. None of these keys work with a box open, in a text field, with ⌘, Ctrl, ⌥ or Shift held, or with review off.
 - [ ] In dark mode the box, markers and docket look the same as in light mode: one material.
 
 ## The agent's command
