@@ -325,7 +325,7 @@
   var heardNotices = notices;   // the server's last word
   function syncNotices(list) {
     heardNotices = list;
-    notices = acking.all ? [] : list.filter(function (n) { return !acking[n.id]; });
+    notices = acking.all ? [] : list.filter(function (n) { return !beingAcked(n.id); });
     var wanted = {};
     notices.forEach(function (n) { if (elementFor(n.id)) wanted[n.id] = true; });
     for (var id in noticeMarks) {
@@ -366,10 +366,28 @@
     for (var id in noticeMarks) positionCrop(noticeMarks[id].crop, elementFor(id));
   }
 
-  // The marked elements the tab has, in document order: what the docket counts and steps through.
+  // The marked elements the tab has, inner first: what the docket counts and steps through.
   function noticeElements() {
     return Object.keys(noticeMarks).map(elementFor).filter(Boolean)
-      .sort(function (a, b) { return follows(a, b) ? -1 : 1; });
+      .sort(function (a, b) { return innerFirst(a, b) ? -1 : 1; });
+  }
+
+  // Whether a comes before b among the changes: in document order, except an element comes after
+  // every element inside it. You read the changed parts, then the change around them.
+  function innerFirst(a, b) {
+    if (a.contains(b)) return false;
+    if (b.contains(a)) return true;
+    return follows(a, b);
+  }
+
+  // An ack takes its element's mark and every mark inside it.
+  function beingAcked(id) {
+    if (acking[id]) return true;
+    var el = elementFor(id);
+    return !!el && Object.keys(acking).some(function (a) {
+      var around = elementFor(a);
+      return !!around && around !== el && around.contains(el);
+    });
   }
 
   // Ack: you've seen it. id 'all' acks every notice. It takes its turn with the saves.
@@ -660,7 +678,10 @@
     b.className = 'hrv-step';
     b.textContent = arrow;
     b.title = title;
-    b.addEventListener('click', function () { step(dir, only, source); });
+    b.addEventListener('click', function () {
+      flipping = source === noticeElements;
+      step(dir, only, source);
+    });
     return b;
   }
 
@@ -755,13 +776,14 @@
   function step(dir, only, source) {
     var els = source ? source() : directiveElements(only);
     if (!els.length) return;
+    var before = source === noticeElements ? innerFirst : follows;
     var from = current !== null && elementFor(current);
     var target = null;
     if (dir > 0) {
-      for (var i = 0; i < els.length && !target; i++) if (!from || follows(from, els[i])) target = els[i];
+      for (var i = 0; i < els.length && !target; i++) if (!from || before(from, els[i])) target = els[i];
       target = target || els[0];
     } else {
-      for (var j = els.length - 1; j >= 0 && !target; j--) if (!from || follows(els[j], from)) target = els[j];
+      for (var j = els.length - 1; j >= 0 && !target; j--) if (!from || before(els[j], from)) target = els[j];
       target = target || els[els.length - 1];
     }
     closeBox('step');
@@ -799,6 +821,54 @@
     e.preventDefault();
     step(e.key === 'ArrowDown' ? 1 : -1);
   });
+
+  // Flipping through changes: a click on the changes row's arrows, or c, starts it. Then ↓ and n
+  // go to the next change, ↑ and p to the previous, space takes the mark off, and Enter takes it
+  // off and goes to the next. Escape, a click anywhere else, or no changes left ends it, and the
+  // page has its keys back. With no box open, c starts at the first change and d steps to the
+  // next directive. None of these with a modifier held, or while you type in the page.
+  var flipping = false;
+  document.addEventListener('click', function (e) {
+    if (!(e.target instanceof Element && e.target.closest('.hrv-step.hrv-row3'))) flipping = false;
+  }, true);
+
+  document.addEventListener('keydown', function (e) {
+    if (!reviewing || box || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    var t = e.target;
+    if (t instanceof Element && (t.isContentEditable || t.closest('input, textarea, select'))) return;
+    var changes = noticeElements().length > 0;
+    if (!changes) flipping = false;
+    var key = e.key;
+    if (key === 'c' && changes) {
+      flipping = true;
+      current = null;
+      step(1, null, noticeElements);
+    } else if (key === 'd' && directiveCount() > 0) {
+      flipping = false;
+      step(1);
+    } else if (!flipping) {
+      return;
+    } else if (key === 'Escape') {
+      flipping = false;
+      return;
+    } else if (key === 'ArrowDown' || key === 'n') {
+      step(1, null, noticeElements);
+    } else if (key === 'ArrowUp' || key === 'p') {
+      step(-1, null, noticeElements);
+    } else if (key === ' ') {
+      ackCurrent();
+    } else if (key === 'Enter') {
+      ackCurrent();
+      step(1, null, noticeElements);
+    } else {
+      return;
+    }
+    e.preventDefault();
+  });
+
+  function ackCurrent() {
+    if (current !== null && noticeMarks[current]) ackNotice(current);
+  }
 
   // ---- telemetry ----
 
