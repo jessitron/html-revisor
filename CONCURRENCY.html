@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="930" lang="en">
+<html data-hrv-next="946" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
@@ -471,6 +471,12 @@
               Its element's mark and every mark inside it. Flipping through the changes shows the inner ones first, then the one around them.
             </td>
           </tr>
+          <tr>
+            <td data-hrv="942">What does leaving a directive do to a mark?</td>
+            <td data-hrv="943">
+              It takes off the mark on that element and on each element around it, and not the marks inside it. You wrote on it, so you saw it. Being built.
+            </td>
+          </tr>
         </tbody>
       </table>
       <p data-hrv="134" class="note">
@@ -906,7 +912,7 @@
               Client work alone. It touches none of the conflict handling, so it can go at the end or beside any step. The yak “Flip through changes and directives by key” holds it.
             </td>
             <td data-hrv="822" class="state-done">
-              On main, served here. Reload to try it; questions in <a data-hrv="929" href="#questions">Questions</a>.
+              First cut on main. The design moved to <a data-hrv="929" href="NAVIGATION-DESIGN.html">NAVIGATION-DESIGN.html</a>, which you work with a separate agent.
             </td>
           </tr>
           <tr>
@@ -1046,7 +1052,13 @@
             </td>
           </tr>
           <tr>
-            <td data-hrv="550">You leave a directive, or open the directive box and close it</td>
+            <td data-hrv="944">You leave a directive</td>
+            <td data-hrv="945">
+              The element you wrote on and each element around it, and not the marks inside it. Being built; until then, nothing new.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="550">You open the directive box and close it</td>
             <td data-hrv="551">Nothing new. The mark stays.</td>
           </tr>
           <tr>
@@ -1070,14 +1082,10 @@
       </p>
       <h3 data-hrv="834">The rule today</h3>
       <p data-hrv="835">
-        <!-- @AI: ok but do elements that aren't scopes get an ID? This is a domain question -
-Element is an HTML tag, that's an industry term
-Scope is ours, and my understanding was that it gets an ID and other elements don't. Scopes can get directives and be edited in the directive box.
-
-but what elements are fair game for the 'add' and 'replace' and 'move' commands for modifying the document?
-
-ok now I want a whole research subagent for HTML editing by command. This has to be a studied domain -->
-        A mark goes on an element with an ID: a scope, an <code>hr</code>, an element of an svg, a checkbox. Call it a unit. Each unit's own content is its tag, its attributes, its text, and the order of the units in it. When that differs from what you saw, the unit wears a mark. An element without an ID, such as a <code>strong</code> or a <code>tr</code>, belongs to the unit around it.
+        A mark goes on an element with an ID. Every <a data-hrv="930" href="SCOPES-DESIGN.html#decided">scope</a> has one: what you can pick, leave a directive on, and edit as markdown. A few elements that are not scopes have one too: an <code>hr</code>, each element of an svg, and a checkbox. Those took directives before scopes existed, so you can pick them and leave a directive, but they don't edit as markdown. Call any element with an ID a unit. Each unit's own content is its tag, its attributes, its text, and the order of the units in it. When that differs from what you saw, the unit wears a mark. An element without an ID, such as a <code>strong</code> or a <code>tr</code>, belongs to the unit around it.
+      </p>
+      <p data-hrv="931">
+        You asked which elements are fair game for <a data-hrv="932" href="#interface">the agent's command</a>: <code>replace</code>, <code>add</code>, <code>move</code>. Today, any unit: anything with an ID. Whether that's the right line is a studied domain, and a research agent is on it: HTML editing by command. Its report gets linked <a data-hrv="933" href="#research">below</a>.
       </p>
       <p data-hrv="836">
         You asked whether new content is always an element. From the agent's command it is one element or a run of them: <code>add</code> takes HTML, and <code>replace</code> can bring new elements in. New text or a new <code>strong</code> inside a paragraph is a change to that paragraph, and the paragraph is the right size for its mark. So new content is fine. The trouble is content that <em>went away</em> or <em>moved</em>: there is nothing left to put a mark on, so the mark goes on the parent, whole.
@@ -1096,9 +1104,7 @@ ok now I want a whole research subagent for HTML editing by command. This has to
         <rect data-hrv="848" x="500" y="50" width="360" height="170" class="box"></rect>
         <text data-hrv="849" x="512" y="72" class="name">Steps</text>
         <rect data-hrv="850" x="512" y="82" width="336" height="22" class="box"></rect>
-        <path data-hrv="851" d="M512 113 L848 113" class="think">
-          <!-- @AI: that is beautiful -->
-        </path>
+        <path data-hrv="851" d="M512 113 L848 113" class="think"></path>
         <rect data-hrv="852" x="490" y="106" width="14" height="14" class="tile-agent"></rect>
         <rect data-hrv="853" x="512" y="122" width="336" height="88" class="box"></rect>
         <path data-hrv="854" d="M512 144 L848 144 M512 166 L848 166 M512 188 L848 188" class="lane"></path>
@@ -1118,11 +1124,7 @@ ok now I want a whole research subagent for HTML editing by command. This has to
         <text data-hrv="868" x="512" y="340">A</text>
         <rect data-hrv="869" x="500" y="360" width="360" height="30" class="box"></rect>
         <text data-hrv="870" x="512" y="380">C</text>
-        <rect data-hrv="871" x="500" y="400" width="360" height="30" class="box">
-          <!-- @AI: that looks hard. Also it seems like there should be a 'deleted' spot that it can point to.
-
-displaying changes to an HTML document... surely this is also a studied problem? research subagent -->
-        </rect>
+        <rect data-hrv="871" x="500" y="400" width="360" height="30" class="box"></rect>
         <text data-hrv="872" x="512" y="420" class="agent-text">B</text>
         <path data-hrv="873" d="M494 406 L494 394 L506 394 M854 394 L866 394 L866 406 M866 424 L866 436 L854 436 M506 436 L494 436 L494 424" class="crop"></path>
         <rect data-hrv="874" x="474" y="394" width="14" height="14" class="tile-agent"></rect>
@@ -1188,32 +1190,39 @@ displaying changes to an HTML document... surely this is also a studied problem?
       <h3 data-hrv="904">My recommendations</h3>
       <ol data-hrv="905">
         <li data-hrv="906">
-          <!-- @AI: the is definite. just do it (subagent) -->
-          <strong>Give <code>tr</code> an ID</strong>, as <code>hr</code> and svg elements have: a unit, not a scope you click. A new row wears one mark; a removed row leaves a gap mark in its table. One thing to check first: editing a table as markdown rebuilds its rows, and the rows have to keep their IDs through that, as cells do.
+          <strong>Give <code>tr</code> an ID</strong>, as <code>hr</code> and svg elements have: a unit, not a scope you pick. A new row wears one mark; a removed row leaves a gap mark in its table. Editing a table as markdown rebuilds its rows, and the rows have to keep their IDs through that, as cells do. <span data-hrv="934" class="state-now">Decided. A subagent is building it.</span>
         </li>
         <li data-hrv="907">
-          <!-- @AI: good idea -->
-          <strong>A parent's own content leaves out which children it holds and their order.</strong> It keeps its tag, attributes, and the text and inline elements right in it. Removals and moves get marks of their own (3 and 4), so the parent wears a mark only for a change to itself.
+          <strong>A parent's own content leaves out which children it holds and their order.</strong> It keeps its tag, attributes, and the text and inline elements right in it. Removals and moves get marks of their own (3 and 4), so the parent wears a mark only for a change to itself. You liked it. It goes in with 3, since alone it would leave a removal with no mark anywhere.
         </li>
         <li data-hrv="908">
-          <!-- @AI: not everything is a table, I'm concerned about generalizing. We could display the original but grayed out or something -->
-          <strong>A gap mark for a removal.</strong> A new kind of notice, “removed”, placed by the parent and the sibling before it that is still there. The client draws a green line in the gap with a check tile. The server keeps the first words of each unit you saw, so the tip can say what went.
+          <strong>Show a removal where it was.</strong> Drawn above as a green line in the gap, with its own check, placed by the parent and the sibling before it that is still there. Your concern: not everything is a table, and a line between siblings may not read right in an svg, a sentence, or a nested section. Your other way: show the original in place, grayed out. Waiting on <a data-hrv="935" href="#research">the research on showing changes</a>.
         </li>
         <li data-hrv="909">
-          <!-- @AI: this looks really complicated and it isn't strictly necessary... let's wait to see what the research agents have. -->
-          <strong>A move marks what moved.</strong> From the order you saw and the order now, the fewest children that moved: the rest kept their order. A new kind, “moved”, on each; its tip says where it was.
+          <strong>A move marks what moved.</strong> The fewest children that moved, from the order you saw and the order now; its tip says where it was. You'd rather not build it unless it's cheap: it isn't needed. One shape you suggested: a deleted spot where it was, which the move points to. Waiting on <a data-hrv="936" href="#research">the research</a>.
         </li>
         <li data-hrv="910">
           <strong>A new element covers what's inside it, and nothing else does.</strong> Everything inside something new is new, so one mark is right there. Inside a changed element, a new one wears its own mark, and flipping goes inner first, as you asked.
         </li>
       </ol>
+      <div data-hrv="937" id="research">
+        <h3 data-hrv="938">Research under way</h3>
+        <ul data-hrv="939">
+          <li data-hrv="940">
+            <strong>HTML editing by command:</strong> how other systems address and change structured documents by operation, and which elements an operation may touch. Report: not yet in.
+          </li>
+          <li data-hrv="941">
+            <strong>Showing changes to an HTML document:</strong> how other tools show removals and moves in a rendered page, and what generalizes past tables. Report: not yet in.
+          </li>
+        </ul>
+      </div>
       <p data-hrv="911">
-        Order: 1 and 5 are small, and change only the ID rule and the domain. I'd build them before steps 1 to 3 go out, since that release is when you see marks every day. 2, 3, and 4 go together: 2 alone would leave a removal with no mark anywhere. They add two kinds of notice and their drawing in the client, a step's worth of work, and can follow beside step 3b.
+        Order: 1 is being built now. 5 is small and changes only the domain; I'd build it before steps 1 to 3 go out, since that release is when you see marks every day. 2 and 3 go together, after the research. 4 waits.
       </p>
       <div data-hrv="912" class="question">
-        <p data-hrv="913">Build 1 and 5 now, before the release of steps 1 to 3?</p>
+        <p data-hrv="913">Build 5 now, beside 1, before the release of steps 1 to 3?</p>
         <p data-hrv="914" class="guess">
-          My guess is yes. 2, 3, and 4 wait for your look at the drawing: the gap line and the moved mark are new things on the page.
+          My guess is yes. Without it, a removal in a section hides the marks on anything new in that section, as it hid the new row in Steps.
         </p>
       </div>
     </section>
@@ -1489,45 +1498,6 @@ any change takes --because "a few words"                            # what it is
         </p>
         <p data-hrv="656" class="guess">
           <code>saw</code> is the one I made up a name for: the version you were looking at when you wrote a directive. I'll build with these names.
-        </p>
-      </div>
-      <div data-hrv="915" class="question">
-        <!-- @AI: new feature request: when I leave a directive anywhere in a changed element, clear the change marker. -->
-        <p data-hrv="916">
-          Do you still want the markdown edit limit dropped from 4 KB to 2 KB? You asked for it to make a change's mark smaller. It wouldn't do that: the limit only decides which scopes edit as markdown in the box, and marks don't look at it. <a data-hrv="917" href="#where-marks">Where a change shows</a> has what does.
-        </p>
-        <p data-hrv="918" class="guess">
-          <!-- @AI: yeah let's leave it for now. I do think we should shrink it but that's a separate problem -->
-          My guess is no: leave it at 4 KB unless the box feels too big to edit in.
-        </p>
-      </div>
-      <div data-hrv="922" class="question">
-        <!-- @AI: ok this is getting way more complex than I thought. It's also more and more important to me. Put this in a different design doc, as clearly as you can. I'll work on this with a separate agent. -->
-        <p data-hrv="923">
-          <!-- @AI: somehow I think this is going to require a server restart.
-
-Let's remove up and down because they move the page and I don't want to mess with that. 
-'c' to start the flipping (underline c in the docket); enter ACKS and moves on; escape exits this mode; n and p move back and forth.
-
-separately: please add a 'review on' row to the docket. Underline 'r' and have that key toggle to review off. This removes the conflict from clicking on changes / directives which is about navigating through them -->
-          Flipping by key is on main; reload to try it. ↓ or n, ↑ or p, space takes a mark off, Enter takes it off and goes to the next, c starts at the first change, d steps to the next directive, Escape stops. Three things the agent that built it asked:
-        </p>
-        <ol data-hrv="924">
-          <li data-hrv="925">
-            You said “once I click on the docket”. A click on the changes row's count still switches review mode, so flipping starts from that row's arrows or c. Should a click on the count start flipping instead?
-          </li>
-          <li data-hrv="926">
-            <!-- @AI: yeah, good point. Got suggestions for different keys? what about right/left (in addition to n/p)? ... a page MIGHT have horizontal scroll but that's an exception, taking them is better than up/down.
-But that still leaves 'ack' - - I don't want to steal enter or space from any other field, but I want some sort of easy 'ack and move on' signal. -->
-            While flipping, Enter and space are taken even when focus is on a link or button in the page. Should a focused link or button keep them?
-          </li>
-          <li data-hrv="927">
-            <!-- @AI: Contract is for agents, this is human-interface problem, so it's a UI design. -->
-            The arrows' titles say “Previous change” and “Next change”, words from the Contract. Name the keys there too? That would be a Contract change.
-          </li>
-        </ol>
-        <p data-hrv="928" class="guess">
-          My guesses: 1, yes, the count starts flipping and the icon switches review mode. 2, yes, a focused link or button keeps its keys. 3, no: leave the titles, and the keys go in the README.
         </p>
       </div>
     </section>
