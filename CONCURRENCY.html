@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="787" lang="en">
+<html data-hrv-next="791" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
@@ -456,10 +456,7 @@
           <tr>
             <td data-hrv="665">When is a release major?</td>
             <td data-hrv="666">
-              <!-- @AI: A release is major when it breaks the instructions in iterate-docs that exist right now.
-
-Which currently say to do turn taking. -->
-              Only when it breaks turn-taking, and you test that one before it's pushed. The minor ones go out without asking you first: when a step's tests pass and I've tried it in a browser, I deploy, release, and tell you. A release is the server and the skill's instructions in iterate-on-docs together. <a data-hrv="667" href="#releases">Release points</a>.
+              When it breaks the instructions in iterate-on-docs as they stand. Today those say to take turns and edit the file, so a release is minor while an agent following them still works, and major when it doesn't. You test a major one before it's pushed. The minor ones go out without asking you first: when a step's tests pass and I've tried it in a browser, I deploy, release, and tell you. A release is the server and the skill's instructions in iterate-on-docs together. <a data-hrv="667" href="#releases">Release points</a>.
             </td>
           </tr>
           <tr>
@@ -675,7 +672,6 @@ Which currently say to do turn taking. -->
           <tr>
             <td data-hrv="307">page, file</td>
             <td data-hrv="308">
-              <!-- @AI: directive test, ignore -->
               The page is the live document in the server. The file is where the server saves it.
             </td>
             <td data-hrv="309">Today they are one thing.</td>
@@ -848,8 +844,7 @@ Which currently say to do turn taking. -->
           <tr>
             <td data-hrv="739">3b. Turn-taking uses it</td>
             <td data-hrv="740">
-              <!-- @AI: what is "the agent reads markdown where it reads HTML diffs?" -->
-              In a turn-taking loop, the agent finds your directives through the server, changes the page through the command, and takes each directive off through the command. You see its changes arrive with no reload. The agent reads markdown where it read HTML diffs.
+              In a turn-taking loop, the agent finds your directives through the server, changes the page through the command, and takes each directive off through the command. You see its changes arrive with no reload. The agent learns what you did from the server, which gives each scope's content as markdown: a few lines of prose. Today it learns that from <code>git diff</code> on the HTML file, which is long and full of tags and element IDs.
             </td>
             <td data-hrv="741">
               Two verbs on the command: list the open directives with their content, and take one off. Content on a directive's Announcement. The skill's instructions in iterate-on-docs, changed to use all of it. <a data-hrv="742" href="#now">What this turn showed</a>
@@ -893,13 +888,7 @@ Which currently say to do turn taking. -->
       <table data-hrv="595">
         <thead>
           <tr>
-            <th data-hrv="596">
-              <!-- @AI: oh shit, there was a check box... a change notice... on this whole table, and then there were change notices on fields inside it.
-When I clicked the notice on the whole table, all the ones inside it disappeared.
-
-I don't know that it's a problem but it is not what I expected -->
-              After
-            </th>
+            <th data-hrv="596">After</th>
             <th data-hrv="597">Release</th>
             <th data-hrv="598">What it does to a turn-taking loop</th>
             <th data-hrv="744">What the skill's instructions change</th>
@@ -1030,6 +1019,9 @@ node change.mjs &lt;page URL&gt; replace &lt;id&gt; &lt;version&gt; &lt; new.htm
 node change.mjs &lt;page URL&gt; add after &lt;id&gt; &lt; new.html           # also: before, into
 node change.mjs &lt;page URL&gt; remove &lt;id&gt; &lt;version&gt;
 node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;          # also: before, into</pre>
+      <p data-hrv="790" class="note">
+        Any change takes <code>--because "a few words"</code>: what the change is for. You suggested it this turn, and it is on main. Hover a check tile to read it, in the same tip a directive's marker shows, or step through the changes with the docket's arrows. Hover is its first home. <code>--cause</code>, below, will name the directive a change answers; this is the agent's own words.
+      </p>
       <table data-hrv="561">
         <thead>
           <tr>
@@ -1268,6 +1260,14 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;         
         </p>
         <p data-hrv="786" class="guess">
           My guess: keep the hash as the one thing handed around, and call it the version. A number counts along the log, and the log lives in the server's memory, so a restart starts the count again and a version 3 the agent still holds would name different content. A hash names the content itself, so it holds through a restart. The log can number its changes for order and for cause, and those numbers are change IDs, not versions. One cost: with a hash, <code>saw</code> can say “differs from <code>version</code>” and can't say “older than”. If you agree, I'll change the Decided row and the words table.
+        </p>
+      </div>
+      <div data-hrv="787" class="question">
+        <p data-hrv="788">
+          Should a check on a marked element take off the marks inside it? You clicked the check on the Release points table, and the marks on its cells went too. You wrote that it's not what you expected.
+        </p>
+        <p data-hrv="789" class="guess">
+          What happened: I added a column and merged rows, so the table itself changed, and each cell whose words changed wore its own mark. Step 1 made an ack mean “this element and everything in it”, so that one click on a section clears the section. My guess is to keep that and say it before you click: the tip on a check that holds other marks reads “Seen: take this mark off, and the 5 inside it”, and hovering it shows crop marks on those too. The other choice is a check that takes off its own mark alone, which makes a rewritten section many clicks.
         </p>
       </div>
       <div data-hrv="697" class="question">
