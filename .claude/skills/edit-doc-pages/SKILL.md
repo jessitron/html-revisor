@@ -1,6 +1,6 @@
 ---
 name: edit-doc-pages
-description: Edit or iterate on html-revisor's own doc pages (OVERVIEW, DESIGN, SCOPES-DESIGN, REPLY-DESIGN, CONCURRENCY, OBSERVABILITY, TESTING, ASSESSMENT, index), by hand or with iterate-on-docs, or try client.css changes in DESIGN.html. Also when a doc page in the checkout shows up with data-hrv IDs in it, or deploy refuses over one.
+description: Edit or iterate on html-revisor's own doc pages (OVERVIEW, DESIGN, SCOPES-DESIGN, REPLY-DESIGN, CONCURRENCY, NAVIGATION-DESIGN, OBSERVABILITY, TESTING, ASSESSMENT, index), by hand or with iterate-on-docs, or try client.css changes in DESIGN.html. Also when a doc page in the checkout shows up with data-hrv IDs in it, or deploy refuses over one.
 ---
 
 # Editing html-revisor's doc pages
