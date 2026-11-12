@@ -133,6 +133,21 @@ export function ack(seen, document, id, author) {
   return el ? record(new Map(seen), unitsFrom(el), author) : seen;
 }
 
+// Your directive on the unit with this ID: you've seen the mark on it and on each unit around
+// it. A mark inside them stays. A new unit a mark covered goes with that mark, so no mark
+// appears where none was. An ID not in the page changes nothing.
+export function directed(seen, document, id, author) {
+  const el = elementById(document, id);
+  if (!el) return seen;
+  const marked = new Set(noticesOf(document, seen, author).map((n) => n.id));
+  const next = new Map(seen);
+  const covered = (unit) => [unit, ...unitsIn(unit).filter((u) => !seen.has(u.getAttribute(ID)) && !marked.has(u.getAttribute(ID))).flatMap(covered)];
+  for (let unit = el; unit; unit = unit.parentElement?.closest(`[${ID}]`)) {
+    if (marked.has(unit.getAttribute(ID))) record(next, covered(unit), author);
+  }
+  return next;
+}
+
 // Your own change, through the tab: the page before it and after. Whatever it made new or
 // different, you've seen, and so the unit you edited and everything in it, even over a change
 // you hadn't seen: your edit is what it holds now.

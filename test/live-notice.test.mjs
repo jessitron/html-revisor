@@ -212,6 +212,22 @@ test('notices: ack all sees the page; a body that is neither ack nor Done is ref
     assert.equal((await postAck(s, 'page.html', { ack: '1', id: '1' })).status, 400);
   }));
 
+test('notices: your directive takes the mark off its element and those around it; clearing one, or one written on disk, does not', () =>
+  withServer(async (s) => {
+    await s.page('page.html');
+    s.write('page.html', s.read('page.html').replace('First paragraph', 'Uno').replace('>Title<', '>Heading<').replace('>one<', '>uno<'));
+    const page = await s.page('page.html');
+    const [h1, p, li] = ['h1', 'p', 'li'].map((sel) => idOf(page.document, sel));
+    assert.deepEqual(page.notices.map((n) => n.id), [h1, p, li]);
+    const cleared = await (await s.put('page.html', { id: p, base: page.bases[p], directive: '' })).json();
+    assert.equal(cleared.notices, undefined, 'clearing a directive is no ack');
+    s.write('page.html', s.read('page.html').replace(`<li data-hrv="${li}">`, `<li data-hrv="${li}"><!-- @AI: on disk -->`));
+    assert.deepEqual((await stateOf(s, 'page.html')).notices.map((n) => n.id), [h1, p, li], 'a directive written on disk is no ack');
+    const answer = await (await s.put('page.html', { id: p, base: page.bases[p], directive: 'shorter' })).json();
+    assert.deepEqual(answer.notices.map((n) => n.id), [h1, li]);
+    assert.deepEqual((await stateOf(s, 'page.html')).notices.map((n) => n.id), [h1, li]);
+  }));
+
 test('notices: your markdown save is no notice, and takes the mark off the scope you edited', () =>
   withServer(async (s) => {
     await s.page('page.html');

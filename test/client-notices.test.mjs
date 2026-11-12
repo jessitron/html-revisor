@@ -104,19 +104,23 @@ test('notices: the docket steps through the changes in page order, and its check
     tab.close();
   }));
 
-test('notices: a directive leaves the mark; your markdown save takes it off', () =>
+test('notices: a directive takes the mark off its element, without a reload; your markdown save takes it off too', () =>
   withServer(async (s) => {
     (await openTab(s, 'page.html')).close();
     agentEdit(s, 'First paragraph', 'First paragraph, edited');
+    s.write('page.html', s.read('page.html').replace('>Title<', '>Heading<').replace('>one<', '>uno<'));
     const tab = await openTab(s, 'page.html');
-    const p = tab.idOf('p');
+    const [h1, p, li] = ['h1', 'p', 'li'].map((sel) => tab.idOf(sel));
+    assert.deepEqual(marks(tab).tiles, [h1, p, li]);
     tab.open('p');
     tab.type('shorter');
-    await until(() => s.read('page.html').includes('@AI: shorter'));
-    assert.deepEqual(marks(tab).tiles, [p], 'a directive is no ack');
-    tab.type('Mine now.', tab.content());
-    await until(() => marks(tab).tiles.length === 0);
+    await until(() => s.read('page.html').includes('@AI: shorter') && marks(tab).tiles.length === 2);
+    assert.deepEqual(marks(tab).tiles, [h1, li], 'the directive is an ack of its element');
     tab.done();
-    assert.deepEqual((await stateOf(s)).notices, []);
+    tab.open('li');
+    tab.type('one again', tab.content());
+    await until(() => marks(tab).tiles.length === 1);
+    tab.done();
+    assert.deepEqual((await stateOf(s)).notices.map((n) => n.id), [h1]);
     tab.close();
   }));

@@ -7,7 +7,7 @@ import { normalize } from '../domain/format.mjs';
 import { ID } from '../domain/identity.mjs';
 import { baseOf } from '../domain/bases.mjs';
 import { readRevision, revise } from '../domain/revision.mjs';
-import { seenOf, noticesOf, explained, ack, absorb } from '../domain/notices.mjs';
+import { seenOf, noticesOf, explained, ack, absorb, directed } from '../domain/notices.mjs';
 import { reviseByAgent } from '../domain/agent-change.mjs';
 
 const AI = '@AI';
@@ -176,6 +176,45 @@ test('a notice takes the agent\'s words from the nearest scope at or around it, 
   const nearest = explained(notices, document, new Map([[section, 'tidied the section'], [li, 'capital A']]));
   assert.equal(nearest.notices[0].because, 'capital A');
   assert.deepEqual(explained(notices, document, new Map()).notices, notices);
+});
+
+// The notices left after a directive on the element selector finds in text, as [tag, kind].
+function afterDirective(seenText, text, selector) {
+  const document = readRevision(text);
+  const seen = directed(seenOf(readRevision(seenText), AI), document, document.querySelector(selector).getAttribute(ID), AI);
+  return kinds(noticesOf(document, seen, AI).map(({ id, kind }) => [document.querySelector(`[${ID}="${id}"]`).localName, kind]));
+}
+
+test('a directive sees the mark on its element and on each element around it', () => {
+  const doc = readRevision(PAGE);
+  const ul = doc.querySelector('ul');
+  ul.append(ul.firstElementChild);   // the list changes: a, b, c is b, c, a
+  ul.querySelector('li:nth-child(2)').textContent = 'C';
+  const edited = doc.toString().replace('>Title<', '>Heading<');
+  assert.deepEqual(kinds(noticed(PAGE, edited)), [['h1', 'changed'], ['ul', 'changed'], ['li', 'changed']]);
+  assert.deepEqual(afterDirective(PAGE, edited, 'li:nth-child(2)'), [['h1', 'changed']]);
+});
+
+test('a directive leaves the marks on changed elements inside its own', () => {
+  const doc = readRevision(PAGE);
+  const ul = doc.querySelector('ul');
+  ul.append(ul.firstElementChild);
+  ul.querySelector('li').textContent = 'bee';
+  assert.deepEqual(afterDirective(PAGE, doc.toString(), 'ul'), [['li', 'changed']]);
+});
+
+test('a directive on a new element, or in one, makes no mark appear inside it', () => {
+  const added = PAGE.replace('</body>', '<section><h2>More</h2><p>New <a href="y">words</a>.</p></section></body>');
+  assert.deepEqual(afterDirective(PAGE, added, 'section:last-of-type'), []);
+  assert.deepEqual(afterDirective(PAGE, added, 'section:last-of-type p'), []);
+  const linked = PAGE.replace('Last <a', 'Last <a href="z">new</a> and <a');
+  assert.deepEqual(kinds(noticed(PAGE, linked)), [['p', 'changed']]);
+  assert.deepEqual(afterDirective(PAGE, linked, 'body > p'), [], 'the new link the paragraph\'s mark covered stays unmarked');
+});
+
+test('a directive on an element not in the page changes nothing', () => {
+  const seen = seenOf(readRevision(PAGE), AI);
+  assert.equal(directed(seen, readRevision(PAGE), '999', AI), seen);
 });
 
 test('ack of a new child leaves its parent unmarked', () => {

@@ -14,7 +14,7 @@ import { markdownsOf, committedMarkdowns } from './domain/markdown-edits.mjs';
 import { announcementOf } from './domain/announcements.mjs';
 import { injectClient, tabStateOf } from './domain/served-page.mjs';
 import { readRevision, revise, answerOf, reviseThread, landed } from './domain/revision.mjs';
-import { seenOf, noticesOf, explained, ack, absorb } from './domain/notices.mjs';
+import { seenOf, noticesOf, explained, ack, absorb, directed } from './domain/notices.mjs';
 import { KINDS, WHERE, readScope, reviseByAgent } from './domain/agent-change.mjs';
 import { catchUp } from './domain/catch-up.mjs';
 import { readText, readBytes, writeText, listDirectory, isDirectory, readCommitted, readClientAssets, watchFile } from './interface/files.mjs';
@@ -131,6 +131,8 @@ function boxSessions() {
 // notices(file, document): the notices on the page now, the page taken as seen if it's the first.
 // saw(file, before, after, id): your change, from before to after, on element id.
 // acked(file, document, id): you've seen element id ("all": the page); gives the notices now.
+// directed(file, document, id): your directive on element id; its mark and those around it are
+// seen, not those inside; gives the notices now.
 // said(file, id, because): the agent's words for its change to scope id; none takes them away.
 function seenPages(author) {
   const pages = new Map();  // file -> seen
@@ -158,6 +160,10 @@ function seenPages(author) {
     },
     acked(file, document, id) {
       pages.set(file, ack(pages.get(file) ?? seenOf(document, author), document, id, author));
+      return notices(file, document);
+    },
+    directed(file, document, id) {
+      if (pages.has(file)) inSpan('directed', {}, () => pages.set(file, directed(pages.get(file), document, id, author)));
       return notices(file, document);
     },
   };
@@ -503,7 +509,8 @@ async function putAgentChange(res, file, urlPath, { because, ...change }, { auth
 }
 
 // A change to content (markdown, check) is yours, so you've seen it: the answer carries the
-// notices after it.
+// notices after it. So does a directive you add or change: you've seen the mark on its element
+// and on those around it.
 // A save in a box session is a draft: the session keeps what it landed, for the next draft and
 // for Done.
 async function applyChange(res, file, urlPath, change, kind, { author, resolved, live, seen, texts, sessions }) {
@@ -532,6 +539,10 @@ async function applyChange(res, file, urlPath, change, kind, { author, resolved,
   if (kind === 'markdown') sessions.wrote(file, session, answer.id ?? id, revised.contentBefore, answer.markdowns?.[answer.id ?? id]);
   if (kind === 'markdown' || kind === 'check') {
     answer.notices = seen.saw(file, readRevision(onDisk, step), readRevision(revised.written, step), answer.id ?? id);
+    span?.setAttribute('hrv.notice.count', answer.notices.length);
+  }
+  if (kind === 'directive' && directive.trim()) {
+    answer.notices = seen.directed(file, readRevision(revised.written, step), answer.id ?? id);
     span?.setAttribute('hrv.notice.count', answer.notices.length);
   }
   const body = JSON.stringify(answer);
