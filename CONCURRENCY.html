@@ -793,7 +793,10 @@
       </ul>
     </section>
     <section data-hrv="461" id="steps">
-      <h2 data-hrv="462">Steps</h2>
+      <h2 data-hrv="462">
+        <!-- @AI: can you give me a nice "you are here" sign for where we're at rn? -->
+        Steps
+      </h2>
       <p data-hrv="463" class="note">
         A proposal. Each step is of use alone, and each leaves the tool working.
       </p>
@@ -1020,6 +1023,7 @@ node change.mjs &lt;page URL&gt; add after &lt;id&gt; &lt; new.html           # 
 node change.mjs &lt;page URL&gt; remove &lt;id&gt; &lt;version&gt;
 node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;          # also: before, into</pre>
       <p data-hrv="790" class="note">
+        <!-- @AI: is this supposed to be working now? ... oh you probably didn't supply reasons for these... I see the ordinary 'seen' hover text rn. This is going to replace that, right? (no loss) -->
         Any change takes <code>--because "a few words"</code>: what the change is for. You suggested it this turn, and it is on main. Hover a check tile to read it, in the same tip a directive's marker shows, or step through the changes with the docket's arrows. Hover is its first home. <code>--cause</code>, below, will name the directive a change answers; this is the agent's own words.
       </p>
       <table data-hrv="561">
@@ -1267,6 +1271,15 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;         
           Should a check on a marked element take off the marks inside it? You clicked the check on the Release points table, and the marks on its cells went too. You wrote that it's not what you expected.
         </p>
         <p data-hrv="789" class="guess">
+          <!-- @AI: that hover text is going away, as I understand.
+
+It's OK, but here's what I want: when I flip through changes, I get the inner ones first and then the outer one.
+
+And I need a way to flip through changes quickly. Once I click on the docket to start flipping through changes: up and down (and n and p while we're at it) should move through the changes. Then a key to mark them seen... space bar? 
+
+While we're at it, when a directive box is not open: how about 'c' to start with the first change and 'd' to flip through directives? 
+
+Clearly this feature is one we can do at the end, or in parallel; it should be orthogonal to the interesting part of handling conflicts -->
           What happened: I added a column and merged rows, so the table itself changed, and each cell whose words changed wore its own mark. Step 1 made an ack mean “this element and everything in it”, so that one click on a section clears the section. My guess is to keep that and say it before you click: the tip on a check that holds other marks reads “Seen: take this mark off, and the 5 inside it”, and hovering it shows crop marks on those too. The other choice is a check that takes off its own mark alone, which makes a rewritten section many clicks.
         </p>
       </div>
