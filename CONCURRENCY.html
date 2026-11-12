@@ -1200,7 +1200,7 @@ displaying changes to an HTML document... surely this is also a studied problem?
           <strong>A gap mark for a removal.</strong> A new kind of notice, “removed”, placed by the parent and the sibling before it that is still there. The client draws a green line in the gap with a check tile. The server keeps the first words of each unit you saw, so the tip can say what went.
         </li>
         <li data-hrv="909">
-          <!-- @AI: this looks really compl -->
+          <!-- @AI: this looks really complicated and it isn't strictly necessary... let's wait to see what the research agents have. -->
           <strong>A move marks what moved.</strong> From the order you saw and the order now, the fewest children that moved: the rest kept their order. A new kind, “moved”, on each; its tip says where it was.
         </li>
         <li data-hrv="910">
@@ -1492,15 +1492,24 @@ any change takes --because "a few words"                            # what it is
         </p>
       </div>
       <div data-hrv="915" class="question">
+        <!-- @AI: new feature request: when I leave a directive anywhere in a changed element, clear the change marker. -->
         <p data-hrv="916">
           Do you still want the markdown edit limit dropped from 4 KB to 2 KB? You asked for it to make a change's mark smaller. It wouldn't do that: the limit only decides which scopes edit as markdown in the box, and marks don't look at it. <a data-hrv="917" href="#where-marks">Where a change shows</a> has what does.
         </p>
         <p data-hrv="918" class="guess">
+          <!-- @AI: yeah let's leave it for now. I do think we should shrink it but that's a separate problem -->
           My guess is no: leave it at 4 KB unless the box feels too big to edit in.
         </p>
       </div>
       <div data-hrv="922" class="question">
+        <!-- @AI: ok this is getting way more complex than I thought. It's also more and more important to me. Put this in a different design doc, as clearly as you can. I'll work on this with a separate agent. -->
         <p data-hrv="923">
+          <!-- @AI: somehow I think this is going to require a server restart.
+
+Let's remove up and down because they move the page and I don't want to mess with that. 
+'c' to start the flipping (underline c in the docket); enter ACKS and moves on; escape exits this mode; n and p move back and forth.
+
+separately: please add a 'review on' row to the docket. Underline 'r' and have that key toggle to review off. This removes the conflict from clicking on changes / directives which is about navigating through them -->
           Flipping by key is on main; reload to try it. ↓ or n, ↑ or p, space takes a mark off, Enter takes it off and goes to the next, c starts at the first change, d steps to the next directive, Escape stops. Three things the agent that built it asked:
         </p>
         <ol data-hrv="924">
@@ -1508,9 +1517,12 @@ any change takes --because "a few words"                            # what it is
             You said “once I click on the docket”. A click on the changes row's count still switches review mode, so flipping starts from that row's arrows or c. Should a click on the count start flipping instead?
           </li>
           <li data-hrv="926">
+            <!-- @AI: yeah, good point. Got suggestions for different keys? what about right/left (in addition to n/p)? ... a page MIGHT have horizontal scroll but that's an exception, taking them is better than up/down.
+But that still leaves 'ack' - - I don't want to steal enter or space from any other field, but I want some sort of easy 'ack and move on' signal. -->
             While flipping, Enter and space are taken even when focus is on a link or button in the page. Should a focused link or button keep them?
           </li>
           <li data-hrv="927">
+            <!-- @AI: Contract is for agents, this is human-interface problem, so it's a UI design. -->
             The arrows' titles say “Previous change” and “Next change”, words from the Contract. Name the keys there too? That would be a Contract change.
           </li>
         </ol>
