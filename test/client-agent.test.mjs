@@ -36,6 +36,47 @@ test('an agent replace shows in the tab with no reload, wears a notice, and leav
     tab.close();
   }));
 
+test('the agent\'s because shows in the tip beside the check tile, on hover and on stepping to the change', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html');
+    // No layout in the tab: give every element a place, so the marks show.
+    tab.window.HTMLElement.prototype.getBoundingClientRect = function () {
+      return this === tab.layer
+        ? { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }
+        : { left: 100, top: 50, right: 300, bottom: 70, width: 200, height: 20 };
+    };
+    const [h1, p] = [tab.idOf('h1'), tab.idOf('p')];
+    const tile = (id) => tab.layer.querySelector(`.hrv-seen[data-for="${id}"]`);
+    const tip = tab.layer.querySelector('.hrv-tip');
+    const hover = (node, type) => node.dispatchEvent(new tab.window.Event(type));
+    await agent(s, { change: 'replace', id: p, version: (await read(s, p)).version, html: '<p>Shorter</p>', because: 'shorter, as you asked' });
+    await replace(s, h1, '<h1>Agent title</h1>');
+    await until(() => tile(p) && tile(h1) && tile(p).getAttribute('aria-label') !== 'Seen: take this mark off');
+    assert.equal(tile(p).title, '', 'our tip says it; the browser\'s tooltip stays out of the way');
+    assert.equal(tile(p).getAttribute('aria-label'), 'shorter, as you asked Seen: take this mark off');
+    assert.equal(tile(h1).title, 'Seen: take this mark off', 'a change with no because keeps the plain tooltip');
+    hover(tile(p), 'mouseenter');
+    assert.equal(tip.style.display, 'block');
+    assert.equal(tip.firstChild.textContent, 'shorter, as you asked');
+    assert.equal(tip.querySelector('.hrv-tip-hint').textContent, 'Seen: take this mark off');
+    assert.ok(tip.classList.contains('hrv-tip-reply'), 'the agent\'s words wear its green rule');
+    hover(tile(p), 'mouseleave');
+    assert.equal(tip.style.display, 'none');
+    hover(tile(h1), 'mouseenter');
+    assert.equal(tip.style.display, 'none', 'nothing said: no tip');
+    const down = [...tab.layer.querySelectorAll('.hrv-step.hrv-row3')][1];
+    tab.click(down);
+    assert.equal(tab.steppedTo(), 'h1');
+    assert.equal(tip.style.display, 'none');
+    tab.click(down);
+    assert.equal(tab.steppedTo(), 'p');
+    assert.equal(tip.firstChild.textContent, 'shorter, as you asked', 'stepping to the change shows it');
+    tab.click(tile(p));
+    await until(() => !tile(p));
+    assert.equal(tip.style.display, 'none', 'acked: the tip goes with the mark');
+    tab.close();
+  }));
+
 test('add, remove, and move show; a moved element is the same node', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');

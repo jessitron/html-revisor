@@ -267,9 +267,11 @@
   tip.style.display = 'none';
   layer.appendChild(tip);
   var tipId = null;
+  var tipOfNotice = false;   // the tip is beside a check tile, and says what the change is for
 
-  function showTip(id) {
+  function showTip(id, ofNotice) {
     tipId = id;
+    tipOfNotice = !!ofNotice;
     positionTip();
   }
 
@@ -278,15 +280,31 @@
     tip.style.display = 'none';
   }
 
+  var SEEN = 'Seen: take this mark off';
+
+  // What the agent said its change to the element is for, if it said.
+  function becauseOf(id) {
+    for (var i = 0; i < notices.length; i++) if (notices[i].id === id) return notices[i].because || '';
+    return '';
+  }
+
   // A tip from stepping stays until the next click.
   document.addEventListener('mousedown', hideTip, true);
 
   // Above the marker, left edges aligned; below it with no room above. Kept inside the window.
   function positionTip() {
-    var marker = tipId && markers[tipId];
-    var said = tipId && lastSaid(tipId);
+    var marker = tipId && (tipOfNotice ? noticeMarks[tipId] && noticeMarks[tipId].tile : markers[tipId]);
+    var because = tipId && tipOfNotice && becauseOf(tipId);
+    var said = tipId && (tipOfNotice ? because && { text: because, reply: true } : lastSaid(tipId));
     if (!marker || marker.style.display === 'none' || !said) { hideTip(); return; }
     tip.textContent = said.text;
+    if (tipOfNotice) {
+      // The agent's words, then what a click on the tile does.
+      var hint = document.createElement('div');
+      hint.className = 'hrv-tip-hint';
+      hint.textContent = SEEN;
+      tip.appendChild(hint);
+    }
     tip.className = 'hrv-tip' + (said.reply ? ' hrv-tip-reply' : '');
     tip.style.display = 'block';
     var o = layerOrigin();
@@ -323,7 +341,13 @@
       noticeMarks[id].tile.remove();
       delete noticeMarks[id];
     }
-    for (var w in wanted) if (!noticeMarks[w]) noticeMarks[w] = noticeMark(w);
+    for (var w in wanted) {
+      if (!noticeMarks[w]) noticeMarks[w] = noticeMark(w);
+      // With the agent's words, our tip says both; the browser's own tooltip would cover it.
+      var because = becauseOf(w), tile = noticeMarks[w].tile;
+      tile.title = because ? '' : SEEN;
+      tile.setAttribute('aria-label', because ? because + ' ' + SEEN : SEEN);
+    }
     positionNotices();
     positionMarkers();
     updateDocket();
@@ -333,7 +357,8 @@
     var tile = document.createElement('div');
     tile.className = 'hrv-seen';
     tile.setAttribute('data-for', id);
-    tile.title = 'Seen: take this mark off';
+    tile.addEventListener('mouseenter', function () { showTip(id, true); });
+    tile.addEventListener('mouseleave', hideTip);
     tile.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
@@ -720,7 +745,8 @@
   // and show its crop marks for a moment. Its marker's tip shows what it says, until the next click,
   // so you can read through the directives without opening each one. Wraps around at the ends.
   // only narrows the steps, to new replies for the docket's second row. source() gives other
-  // elements to step through, the notices' for the third row, which shows no tip.
+  // elements to step through, the notices' for the third row, whose tip is beside the check
+  // tile and says what the agent said the change is for, when it said.
   function step(dir, only, source) {
     var els = source ? source() : directiveElements(only);
     if (!els.length) return;
@@ -738,8 +764,7 @@
     target.scrollIntoView({ block: 'center', behavior: 'smooth' });
     flashed = target;
     positionHover();
-    if (source) hideTip();
-    else showTip(current);
+    showTip(current, !!source);
     clearTimeout(flashTimer);
     flashTimer = setTimeout(function () {
       flashed = null;

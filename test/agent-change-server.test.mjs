@@ -179,9 +179,26 @@ test('an agent change is no ack: it wears a notice', () =>
     assert.deepEqual((await s.page('page.html')).notices, [{ id: p, kind: 'changed' }]);
   }));
 
+test('change CLI: --because rides on the notice until the change is acked, and a change without one takes it away', () =>
+  withServer(async (s) => {
+    const { document } = await s.page('page.html');
+    const p = idOf(document, 'p');
+    const page = s.base + 'page.html';
+    const first = await runChange([page, 'replace', p, (await read(s, p)).json.version, '--because', 'shorter, as you asked'], '<p>New</p>');
+    assert.equal(first.status, 0, first.stderr);
+    assert.deepEqual((await s.page('page.html')).notices, [{ id: p, kind: 'changed', because: 'shorter, as you asked' }]);
+    await runChange([page, '--because', 'a list of one', 'add', 'after', p], '<ul><li>x</li></ul>');
+    const added = (await s.page('page.html')).notices.find((n) => n.kind === 'new');
+    assert.equal(added.because, 'a list of one');
+    await runChange([page, 'replace', p, first.json.version], '<p>Newer</p>');
+    assert.deepEqual((await s.page('page.html')).notices.find((n) => n.id === p), { id: p, kind: 'changed' });
+    assert.equal((await runChange([page, 'read', p, '--because', 'x'])).status, 2, 'read takes none');
+    assert.equal((await runChange([page, 'remove', p, 'v', '--because'])).status, 2, 'the flag needs its words');
+  }));
+
 test('a PUT agent change must be one of the four shapes', () =>
   withServer(async (s) => {
-    for (const body of [{ change: 'erase', id: '1' }, { change: 'replace', id: '1', html: 'x' }, { change: 'add', where: 'beside', id: '1', html: 'x' }, { change: 'move', id: '1', where: 'after' }, { change: 'remove', id: 1, version: 'x' }]) {
+    for (const body of [{ change: 'remove', id: '1', version: 'x', because: 7 },{ change: 'erase', id: '1' }, { change: 'replace', id: '1', html: 'x' }, { change: 'add', where: 'beside', id: '1', html: 'x' }, { change: 'move', id: '1', where: 'after' }, { change: 'remove', id: 1, version: 'x' }]) {
       assert.equal((await s.put('page.html', body)).status, 400, JSON.stringify(body));
     }
   }));

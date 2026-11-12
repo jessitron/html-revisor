@@ -14,7 +14,7 @@ import { markdownsOf, committedMarkdowns } from './domain/markdown-edits.mjs';
 import { announcementOf } from './domain/announcements.mjs';
 import { injectClient, tabStateOf } from './domain/served-page.mjs';
 import { readRevision, revise, answerOf, reviseThread, landed } from './domain/revision.mjs';
-import { seenOf, noticesOf, ack, absorb } from './domain/notices.mjs';
+import { seenOf, noticesOf, explained, ack, absorb } from './domain/notices.mjs';
 import { KINDS, WHERE, readScope, reviseByAgent } from './domain/agent-change.mjs';
 import { catchUp } from './domain/catch-up.mjs';
 import { readText, readBytes, writeText, listDirectory, isDirectory, readCommitted, readClientAssets, watchFile } from './interface/files.mjs';
@@ -131,18 +131,27 @@ function boxSessions() {
 // notices(file, document): the notices on the page now, the page taken as seen if it's the first.
 // saw(file, before, after, id): your change, from before to after, on element id.
 // acked(file, document, id): you've seen element id ("all": the page); gives the notices now.
+// said(file, id, because): the agent's words for its change to scope id; none takes them away.
 function seenPages(author) {
   const pages = new Map();  // file -> seen
+  const becauses = new Map();  // file -> Map of scope ID -> the agent's words for its change
   const notices = (file, document) => {
     if (!pages.has(file)) pages.set(file, inSpan('seen', {}, () => seenOf(document, author)));
     return inSpan('notices', {}, (span) => {
-      const found = noticesOf(document, pages.get(file), author);
-      span.setAttribute('hrv.notice.count', found.length);
-      return found;
+      const found = explained(noticesOf(document, pages.get(file), author), document, becauses.get(file) ?? new Map());
+      becauses.set(file, found.becauses);
+      span.setAttribute('hrv.notice.count', found.notices.length);
+      return found.notices;
     });
   };
   return {
     notices,
+    said(file, id, because) {
+      const words = becauses.get(file) ?? new Map();
+      if (because?.trim()) words.set(id, because.trim());
+      else words.delete(id);
+      becauses.set(file, words);
+    },
     saw(file, before, after, id) {
       if (pages.has(file)) inSpan('absorb', {}, () => pages.set(file, absorb(pages.get(file), before, after, id, author)));
       return notices(file, after);
@@ -405,12 +414,13 @@ async function getScope(res, file, urlPath, id, { author, inTurn }) {
 //   {"change": "add", "where": "after"|"before"|"into", "id": "7", "html": "…"}
 //   {"change": "remove", "id": "7", "version": "…"}
 //   {"change": "move", "id": "7", "where": "after"|"before"|"into", "to": "9"}
+// Any of the four may add "because": "…", what the change is for, which its notice shows you.
 // Every change to a file takes its turn, so a reply and a save never overwrite each other.
 async function putChange(req, res, file, urlPath, config) {
   const change = await readJson(req);
   if (change && 'change' in change) {
     if (!agentChangeShaped(change)) {
-      throw new HttpError(400, 'an agent change must look like {"change": "replace", "id", "version", "html"}, {"change": "add", "where", "id", "html"}, {"change": "remove", "id", "version"}, or {"change": "move", "id", "where", "to"}, where is after, before, or into');
+      throw new HttpError(400, 'an agent change must look like {"change": "replace", "id", "version", "html"}, {"change": "add", "where", "id", "html"}, {"change": "remove", "id", "version"}, or {"change": "move", "id", "where", "to"}, where is after, before, or into; any may add "because", a string');
     }
     return config.inTurn(file, () => putAgentChange(res, file, urlPath, change, config));
   }
@@ -457,9 +467,11 @@ async function putReply(res, file, urlPath, change, { author, live, texts }) {
 
 const AGENT_FIELDS = { replace: ['id', 'version', 'html'], add: ['where', 'id', 'html'], remove: ['id', 'version'], move: ['id', 'where', 'to'] };
 
-function agentChangeShaped(change) {
+// Any of them may carry "because": the agent's words for what the change is for.
+function agentChangeShaped({ because, ...change }) {
   const fields = AGENT_FIELDS[change.change];
   if (!KINDS.includes(change.change) || !fields) return false;
+  if (because !== undefined && typeof because !== 'string') return false;
   if (Object.keys(change).length !== fields.length + 1) return false;
   return fields.every((f) => typeof change[f] === 'string') && (!('where' in change) || WHERE.includes(change.where));
 }
@@ -468,8 +480,9 @@ function agentChangeShaped(change) {
 // version the agent named, or one that's gone, is 412, with what the scope holds now, so the
 // agent can redo its change on top; HTML that can't go where it was sent is 400. Both are
 // {"ok": false, "error", …} and write nothing. Landed: {"ok": true, "id", "version", "ids"}.
-// The change isn't yours, so it stays a notice until you see it.
-async function putAgentChange(res, file, urlPath, change, { author, live, texts }) {
+// The change isn't yours, so it stays a notice until you see it, and the notice carries the
+// agent's "because".
+async function putAgentChange(res, file, urlPath, { because, ...change }, { author, live, texts, seen }) {
   const span = trace.getActiveSpan();
   span?.updateName('PUT agent change');
   span?.setAttributes({ 'hrv.page': urlPath, 'hrv.change.kind': change.change, 'hrv.scope.id': change.id, 'hrv.change.bytes': (change.html ?? '').length });
@@ -483,6 +496,7 @@ async function putAgentChange(res, file, urlPath, change, { author, live, texts 
   }
   await inSpan('write file', {}, () => writeText(file, revised.written));
   texts.keep(file, revised.written);
+  seen.said(file, revised.answer.id, because);
   live.wrote(file, revised.written, 'agent', change.id);
   span?.setAttributes({ 'hrv.wrote': true, 'hrv.new.count': revised.answer.ids.length });
   sendJson(res, 200, revised.answer);

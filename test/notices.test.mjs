@@ -7,7 +7,7 @@ import { normalize } from '../domain/format.mjs';
 import { ID } from '../domain/identity.mjs';
 import { baseOf } from '../domain/bases.mjs';
 import { readRevision, revise } from '../domain/revision.mjs';
-import { seenOf, noticesOf, ack, absorb } from '../domain/notices.mjs';
+import { seenOf, noticesOf, explained, ack, absorb } from '../domain/notices.mjs';
 
 const AI = '@AI';
 const page = (body) => normalize(`<html><head></head><body>${body}</body></html>`);
@@ -117,6 +117,19 @@ test('ack sees a scope and everything in it', () => {
   assert.deepEqual(noticesOf(document, after, AI).map((n) => n.id), [idOf(edited, 'body > p')]);
   assert.deepEqual(noticesOf(document, ack(after, document, 'all', AI), AI), []);
   assert.equal(ack(after, document, '999', AI), after, 'an ID not in the page changes nothing');
+});
+
+test('a notice takes the agent\'s words from the nearest scope at or around it, and unused words go', () => {
+  const edited = PAGE.replace('>a</li>', '>A</li>').replace('Last', 'Final');
+  const document = readRevision(edited);
+  const notices = noticesOf(document, seenOf(readRevision(PAGE), AI), AI);
+  const [li, last, section] = [idOf(edited, 'li'), idOf(edited, 'body > p'), idOf(edited, 'section')];
+  const around = explained(notices, document, new Map([[section, 'tidied the section'], ['999', 'gone']]));
+  assert.deepEqual(around.notices, [{ id: li, kind: 'changed', because: 'tidied the section' }, { id: last, kind: 'changed' }]);
+  assert.deepEqual([...around.becauses], [[section, 'tidied the section']], 'words no notice takes are dropped');
+  const nearest = explained(notices, document, new Map([[section, 'tidied the section'], [li, 'capital A']]));
+  assert.equal(nearest.notices[0].because, 'capital A');
+  assert.deepEqual(explained(notices, document, new Map()).notices, notices);
 });
 
 test('ack of a new child leaves its parent unmarked', () => {

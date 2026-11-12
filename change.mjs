@@ -8,6 +8,9 @@
 //   node change.mjs <page URL> remove <id> <version>
 //   node change.mjs <page URL> move <id> after|before|into <other id>
 //
+// Any change takes --because "<a few words>": what the change is for. The user reads it on the
+// change's mark.
+//
 // <page URL> is the page as the server's startup line names it; <id> is an element's data-hrv.
 // <version> is the scope's version, from read, from the answer to the last change, or from an
 // Announcement: hand it back unread. HTML comes on stdin. For replace it is one root element; keep
@@ -26,12 +29,22 @@ const USAGE = `usage: node change.mjs <page URL> read <id>
        node change.mjs <page URL> add after|before|into <id> < new.html
        node change.mjs <page URL> remove <id> <version>
        node change.mjs <page URL> move <id> after|before|into <other id>
+       a change takes --because "<what it is for>"
 `;
 const WHERE = ['after', 'before', 'into'];
 
 // The request the arguments name: {read: id} or {body} for a PUT, with stdin wanted for html.
 // Null for a usage error.
-function requestOf([verb, ...args]) {
+function requestOf(words) {
+  const at = words.indexOf('--because');
+  if (at < 0) return requestWithout(words);
+  const because = words[at + 1];
+  const request = requestWithout([...words.slice(0, at), ...words.slice(at + 2)]);
+  if (typeof because !== 'string' || !request?.body) return null;
+  return { ...request, body: { ...request.body, because } };
+}
+
+function requestWithout([verb, ...args]) {
   const [a, b, c] = args;
   const id = (s) => typeof s === 'string' && /^\d+$/.test(s);
   if (verb === 'read' && args.length === 1 && id(a)) return { read: a };

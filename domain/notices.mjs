@@ -93,6 +93,24 @@ export function noticesOf(document, seen, author) {
   return found;
 }
 
+// The notices, each with what the agent said its change was for. becauses: a Map from a scope's
+// ID to the agent's words for its last change there. A notice takes the words of the nearest
+// scope at or around it, as `because`. Gives the notices and the words still in use: words no
+// notice takes are for a change you've seen.
+export function explained(notices, document, becauses) {
+  const kept = new Map();
+  const told = notices.map((notice) => {
+    for (let el = elementById(document, notice.id); el; el = el.parentElement) {
+      const id = el.getAttribute(ID);
+      if (!becauses.has(id)) continue;
+      kept.set(id, becauses.get(id));
+      return { ...notice, because: becauses.get(id) };
+    }
+    return notice;
+  });
+  return { notices: told, becauses: kept };
+}
+
 // Ack: you've seen the unit with this ID and everything in it. An ID not in the page changes
 // nothing. "all" sees the whole page.
 export function ack(seen, document, id, author) {
