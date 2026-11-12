@@ -33,6 +33,7 @@ The formatter puts each element of an `<svg>` on its own line, so a directive in
 - The browser saves a directive while Jess types it, so a directive can be half-written when you find it ("I like it. It"). Before editing the file, wait until its mtime has been still for about 20 seconds; an edit mid-typing makes her next save fail as stale.
 - In a background session, edits in the shared checkout get refused, so the loop runs in a worktree. Enter the worktree before the first turn and start the server on the worktree directory, so Jess's browser saves land where you edit. If you start in the main checkout and move later, commit her turn on main first (the worktree branches from it), then restart the server on the worktree and give her the new URL. When the loop ends, merge to main so the document edits land in a lump, nicely grouped.
 - Only html-revisor takes directives, so show a page with `./run`, not a static server.
+- Every question for Jess goes in the page, in its Questions section or beside what it's about, never in chat alone. Chat scrolls away; the page is where she answers.
 
 ## Driving Chrome
 
