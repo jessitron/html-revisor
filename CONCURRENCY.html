@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="922" lang="en">
+<html data-hrv-next="930" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
@@ -905,7 +905,9 @@
             <td data-hrv="821">
               Client work alone. It touches none of the conflict handling, so it can go at the end or beside any step. The yak “Flip through changes and directives by key” holds it.
             </td>
-            <td data-hrv="822">Waiting</td>
+            <td data-hrv="822" class="state-done">
+              On main, served here. Reload to try it; questions in <a data-hrv="929" href="#questions">Questions</a>.
+            </td>
           </tr>
           <tr>
             <td data-hrv="483">Later</td>
@@ -1495,6 +1497,25 @@ any change takes --because "a few words"                            # what it is
         </p>
         <p data-hrv="918" class="guess">
           My guess is no: leave it at 4 KB unless the box feels too big to edit in.
+        </p>
+      </div>
+      <div data-hrv="922" class="question">
+        <p data-hrv="923">
+          Flipping by key is on main; reload to try it. ↓ or n, ↑ or p, space takes a mark off, Enter takes it off and goes to the next, c starts at the first change, d steps to the next directive, Escape stops. Three things the agent that built it asked:
+        </p>
+        <ol data-hrv="924">
+          <li data-hrv="925">
+            You said “once I click on the docket”. A click on the changes row's count still switches review mode, so flipping starts from that row's arrows or c. Should a click on the count start flipping instead?
+          </li>
+          <li data-hrv="926">
+            While flipping, Enter and space are taken even when focus is on a link or button in the page. Should a focused link or button keep them?
+          </li>
+          <li data-hrv="927">
+            The arrows' titles say “Previous change” and “Next change”, words from the Contract. Name the keys there too? That would be a Contract change.
+          </li>
+        </ol>
+        <p data-hrv="928" class="guess">
+          My guesses: 1, yes, the count starts flipping and the icon switches review mode. 2, yes, a focused link or button keeps its keys. 3, no: leave the titles, and the keys go in the README.
         </p>
       </div>
     </section>
