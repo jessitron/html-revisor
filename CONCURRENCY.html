@@ -456,6 +456,9 @@
           <tr>
             <td data-hrv="665">When is a release major?</td>
             <td data-hrv="666">
+              <!-- @AI: A release is major when it breaks the instructions in iterate-docs that exist right now.
+
+Which currently say to do turn taking. -->
               Only when it breaks turn-taking, and you test that one before it's pushed. The minor ones go out without asking you first: when a step's tests pass and I've tried it in a browser, I deploy, release, and tell you. A release is the server and the skill's instructions in iterate-on-docs together. <a data-hrv="667" href="#releases">Release points</a>.
             </td>
           </tr>
@@ -672,6 +675,7 @@
           <tr>
             <td data-hrv="307">page, file</td>
             <td data-hrv="308">
+              <!-- @AI: directive test, ignore -->
               The page is the live document in the server. The file is where the server saves it.
             </td>
             <td data-hrv="309">Today they are one thing.</td>
@@ -844,6 +848,7 @@
           <tr>
             <td data-hrv="739">3b. Turn-taking uses it</td>
             <td data-hrv="740">
+              <!-- @AI: what is "the agent reads markdown where it reads HTML diffs?" -->
               In a turn-taking loop, the agent finds your directives through the server, changes the page through the command, and takes each directive off through the command. You see its changes arrive with no reload. The agent reads markdown where it read HTML diffs.
             </td>
             <td data-hrv="741">
@@ -888,7 +893,13 @@
       <table data-hrv="595">
         <thead>
           <tr>
-            <th data-hrv="596">After</th>
+            <th data-hrv="596">
+              <!-- @AI: oh shit, there was a check box... a change notice... on this whole table, and then there were change notices on fields inside it.
+When I clicked the notice on the whole table, all the ones inside it disappeared.
+
+I don't know that it's a problem but it is not what I expected -->
+              After
+            </th>
             <th data-hrv="597">Release</th>
             <th data-hrv="598">What it does to a turn-taking loop</th>
             <th data-hrv="744">What the skill's instructions change</th>
