@@ -287,7 +287,13 @@
       </div>
     </section>
     <section data-hrv="98" id="tension">
-      <h2 data-hrv="99">Decided</h2>
+      <h2 data-hrv="99">
+        <!-- @AI: ok here's a bug: when you change a big section ... actually you changed such a big section that I don't know what changed. A couple things:
+
+- reduce the size of a scope. Drop it to 2k
+- when I click the docket to scroll, scroll to the top of the changed section. Currently it's the middle and I couldn't see any hash marks! -->
+        Decided
+      </h2>
       <p data-hrv="122" class="note">Your answers so far, in my words. Correct any I bent.</p>
       <table data-hrv="123">
         <tbody>
@@ -908,6 +914,7 @@
         </tbody>
       </table>
       <p data-hrv="814" class="note">
+        <!-- @AI: this is a weird place for this. Put this in the list not below it. -->
         Beside the trail, to build at the end or alongside, since it touches none of the conflict handling: flipping through changes by key. Your words: once you click the docket's changes row, ↑ and ↓, and n and p, move through the changes, and a key such as space marks one seen. With no box open, c starts at the first change and d flips through directives. Changes come inner ones first, then the one around them. The yak “Flip through changes and directives by key” holds it.
       </p>
     </section>
@@ -961,7 +968,12 @@
       </p>
     </section>
     <section data-hrv="509" id="ack">
-      <h2 data-hrv="510">Step 1: what a notice and its ack look like</h2>
+      <h2 data-hrv="510">
+        <!-- @AI: add to this: an example of how it looks with hover text up for the change.
+
+Also, remove from that box the "seen: ..." instructions that were the old hover text. I don't need that. -->
+        Step 1: what a notice and its ack look like
+      </h2>
       <p data-hrv="668" class="note">
         You asked “what does ACK look like?” on step 1, and then for the real design. Step 1 is on main, so this is drawn with the tool's own stylesheet, <code>client.css</code>. It is a still picture: these tiles don't click. The live ones are on this page whenever the agent has changed it.
       </p>
@@ -1294,6 +1306,7 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;         
         </p>
       </div>
       <div data-hrv="815" class="question">
+        <!-- @AI: I updated this. you can remove this question -->
         <p data-hrv="816">
           Will you change the release rule in this repo's <code>CLAUDE.md</code>, or tell me to? That file is what an agent in a later session reads, and it still says “Ask Jess before releasing.” <a data-hrv="817" href="#tension">Decided</a> here says the minor releases go out without asking, and that a release is the server and the skill's instructions together. Until the file says so too, the next agent will ask you each time and may release the server without touching the skill.
         </p>
