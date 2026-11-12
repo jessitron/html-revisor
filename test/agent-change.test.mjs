@@ -135,6 +135,13 @@ test('remove: the scope goes, and its threads and those in it move to the elemen
   assert.ok(reviseByAgent(text, { change: 'remove', id: idAt(text, 'body'), version: versionOf(text, idAt(text, 'body')) }, AI).refused);
 });
 
+test('remove a cell: its thread passes the row, which is no scope, and lands on the table', () => {
+  const text = page('<table><tbody><tr><td><!-- @AI: drop this -->a</td><td>b</td></tr></tbody></table>');
+  const td = idAt(text, 'td');
+  const out = reviseByAgent(text, { change: 'remove', id: td, version: versionOf(text, td) }, AI);
+  assert.deepEqual(directives(out.written), { [idAt(text, 'table')]: 'drop this' });
+});
+
 test('add: after, before, and into a scope; all of it new, IDs and all', () => {
   const text = page(SECTION);
   const [h2, ul, img] = ['h2', 'ul', 'img'].map((s) => idAt(text, s));

@@ -108,9 +108,10 @@
   }
 
   // The nearest element with an ID, never html or body, and none in a data-no-revise element.
+  // A table row has an ID, for its notice, and is no scope: a click on it picks the table.
   function targetElement(node) {
     if (!(node instanceof Element) || noRevise(node) || isCheck(node)) return null;
-    var el = node.closest('[data-hrv]');
+    var el = node.closest('[data-hrv]:not(tr)');
     if (!el || el === document.documentElement || el === document.body) return null;
     return el;
   }
@@ -998,11 +999,11 @@
     return body;
   }
 
-  // The IDs of the element's ancestors, nearest first.
+  // The IDs of the element's ancestors, nearest first; not a table row, which is no scope.
   function ancestorIds(id) {
     var ids = [], el = elementFor(id);
     for (var a = el && el.parentNode; a && a.nodeType === 1; a = a.parentNode) {
-      if (a.hasAttribute('data-hrv')) ids.push(a.getAttribute('data-hrv'));
+      if (a.hasAttribute('data-hrv') && a.localName !== 'tr') ids.push(a.getAttribute('data-hrv'));
     }
     return ids;
   }

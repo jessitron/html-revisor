@@ -16,10 +16,12 @@ export function elementById(document, id) {
 // ---- Assigning IDs ------------------------------------------------------
 
 // Every scope gets an ID. So do hr and every element of an svg, which took directives before
-// scopes did; commenting inside an SVG stays as it is (Jess, 2026-10-12).
+// scopes did; commenting inside an SVG stays as it is (Jess, 2026-10-12). A table row gets one
+// to be a unit of its own for notices (notices.mjs): a new row wears one mark. It is no scope;
+// you pick a cell or the table.
 function identifiable(document) {
   const wanted = new Set(scopeElements(document));
-  for (const el of document.querySelectorAll('body hr, body svg, body svg *, body input[data-hrv-check]')) wanted.add(el);
+  for (const el of document.querySelectorAll('body hr, body svg, body svg *, body input[data-hrv-check], body tr')) wanted.add(el);
   return wanted;
 }
 

@@ -1,7 +1,7 @@
 // Notices: what changed in a page since you last saw it. Tier II, pure functions over a DOM.
 //
 // What you have seen is a snapshot, per element ID, of each unit's own content. A unit is an
-// element with an ID: a scope, an hr, an element of an svg, a checkbox. Its own content is the
+// element with an ID: a scope, a table row, an hr, an element of an svg, a checkbox. Its own content is the
 // element, its attributes, and what sits in it, with each unit inside it standing as a
 // placeholder that names the unit's ID; an element that is no unit (a strong, a code) folds into
 // the unit around it. So a change in a paragraph changes the paragraph's own content and not
@@ -12,7 +12,7 @@
 // never saw ("new"). Only the outermost new unit carries one, and a new unit inside a changed
 // one carries none: the mark around it covers it. A unit added beside the ones you saw doesn't
 // change its parent: the placeholders of children you never saw are left out of the comparison,
-// and so is an element that wraps only those, like a table row around new cells.
+// and so is an element that wraps only those, like a thead around a new header row.
 // body carries no notice, since no mark can show on it: a change to its own content (a section
 // removed or moved at the top level) shows nowhere.
 import { formatElement } from './canonical.mjs';
@@ -49,9 +49,9 @@ export function ownOf(el, author, keep = () => true) {
   return { own: fingerprint(formatElement(copy)), children };
 }
 
-// An element that is no unit and holds nothing but units keep(id) leaves out, like a new table
-// row around new cells. It goes with them, so a row added to a table marks its cells and not
-// the table.
+// An element that is no unit and holds nothing but units keep(id) leaves out, like a new thead
+// around a new header row. It goes with them, so a header row added to a table marks the row
+// and not the table.
 function wrapsOnlyLeftOut(el, keep) {
   const units = unitsIn(el);
   if (!units.length || units.some((u) => keep(u.getAttribute(ID)))) return false;

@@ -22,6 +22,19 @@ test('the tab: typing in the box saves the directive into the file', () =>
     tab.close();
   }));
 
+test('the tab: a click on a table row, between its cells, picks the table; a row has an ID and is no scope', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'demo.html');
+    assert.ok(tab.idOf('tbody tr'), 'the row has an ID');
+    tab.open('tbody tr');
+    tab.type('on the table');
+    await until(() => s.read('demo.html').includes('<!-- @AI: on the table -->'));
+    tab.done();
+    assert.ok(tab.marker('table'), 'the table has the marker');
+    assert.equal(tab.marker('tbody tr'), null, 'the row has none');
+    tab.close();
+  }));
+
 test('the tab: a reply to a closed box turns its marker to the bubble, without a reload', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');

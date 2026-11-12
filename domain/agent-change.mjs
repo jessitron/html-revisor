@@ -178,9 +178,10 @@ function place(anchor, where, nodes) {
   else anchor.append(...nodes);
 }
 
-// The nearest element at or around el with an ID: the one a thread can sit on.
+// The nearest element at or around el with an ID: the one a thread can sit on. A table row has
+// an ID and is no scope, so a thread passes it by for the table.
 function holderOf(el) {
-  return el.closest(`[${ID}]`);
+  return el.closest(`[${ID}]:not(tr)`);
 }
 
 // ---- The agent's HTML ---------------------------------------------------

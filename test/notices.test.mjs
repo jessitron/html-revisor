@@ -8,6 +8,7 @@ import { ID } from '../domain/identity.mjs';
 import { baseOf } from '../domain/bases.mjs';
 import { readRevision, revise } from '../domain/revision.mjs';
 import { seenOf, noticesOf, explained, ack, absorb } from '../domain/notices.mjs';
+import { reviseByAgent } from '../domain/agent-change.mjs';
 
 const AI = '@AI';
 const page = (body) => normalize(`<html><head></head><body>${body}</body></html>`);
@@ -61,13 +62,42 @@ test('a new section with children: only the section wears the mark', () => {
   assert.deepEqual(kinds(noticed(PAGE, edited)), [['section', 'new']]);
 });
 
-test('a new table row marks its cells, and not the table', () => {
+test('a new table row wears one mark, and the table none', () => {
   const table = page('<table><tbody><tr><td>a</td><td>1</td></tr></tbody></table>');
   const doc = readRevision(table);
   const row = doc.createElement('tr');
   row.innerHTML = '<td>b</td><td>2</td>';
   doc.querySelector('tbody').append(row);
-  assert.deepEqual(kinds(noticed(table, doc.toString())), [['td', 'new'], ['td', 'new']]);
+  assert.deepEqual(kinds(noticed(table, doc.toString())), [['tr', 'new']]);
+});
+
+test('a new header row wears one mark, and the thead around it changes nothing', () => {
+  const table = page('<table><tbody><tr><td>a</td></tr></tbody></table>');
+  const doc = readRevision(table);
+  const thead = doc.createElement('thead');
+  thead.innerHTML = '<tr><th>k</th></tr>';
+  doc.querySelector('table').prepend(thead);
+  assert.deepEqual(kinds(noticed(table, doc.toString())), [['tr', 'new']]);
+});
+
+const TABLE = page('<table><thead><tr><th>k</th><th>v</th></tr></thead><tbody><tr><td>a</td><td>1</td></tr><tr><td>b</td><td>2</td></tr></tbody></table>');
+const rowIds = (text) => [...readRevision(text).querySelectorAll('tr')].map((tr) => tr.getAttribute(ID));
+
+test('a table edited as markdown keeps its rows\' IDs, and only the cell you changed differs', () => {
+  const el = readRevision(TABLE).querySelector('table');
+  const markdown = '| k | v |\n| --- | --- |\n| a | 1 |\n| bee | 2 |';
+  const { written } = revise(TABLE, { id: el.getAttribute(ID), base: baseOf(el, AI), markdown }, 'markdown', AI);
+  assert.deepEqual(rowIds(written), rowIds(TABLE));
+  assert.deepEqual(kinds(noticed(TABLE, written)), [['td', 'changed']]);
+});
+
+test('a table the agent rewrites without IDs keeps its rows\' IDs, and an unchanged row wears no mark', () => {
+  const doc = readRevision(TABLE);
+  const table = doc.querySelector('table');
+  const html = '<table><thead><tr><th>k</th><th>v</th></tr></thead><tbody><tr><td>a</td><td>1</td></tr><tr><td>b</td><td>two</td></tr><tr><td>c</td><td>3</td></tr></tbody></table>';
+  const out = reviseByAgent(TABLE, { change: 'replace', id: table.getAttribute(ID), version: baseOf(table, AI), html }, AI);
+  assert.deepEqual(rowIds(out.written).slice(0, 3), rowIds(TABLE));
+  assert.deepEqual(kinds(noticed(TABLE, out.written)), [['td', 'changed'], ['tr', 'new']]);
 });
 
 test('a removed table row changes the table', () => {
