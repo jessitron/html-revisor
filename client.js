@@ -747,6 +747,18 @@
   // only narrows the steps, to new replies for the docket's second row. source() gives other
   // elements to step through, the notices' for the third row, whose tip is beside the check
   // tile and says what the agent said the change is for, when it said.
+  // An element that fits the window scrolls to its middle. A taller one scrolls to its top, with
+  // room above for its crop marks, so you see where it starts and not its middle.
+  var SCROLL_ROOM = 48;
+  function scrollToShow(el) {
+    var rect = el.getBoundingClientRect();
+    if (rect.height <= window.innerHeight - 2 * SCROLL_ROOM) {
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
+    window.scrollTo({ top: rect.top + window.scrollY - SCROLL_ROOM, behavior: 'smooth' });
+  }
+
   function step(dir, only, source) {
     var els = source ? source() : directiveElements(only);
     if (!els.length) return;
@@ -761,7 +773,7 @@
     }
     closeBox('step');
     current = target.getAttribute('data-hrv');
-    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    scrollToShow(target);
     flashed = target;
     positionHover();
     showTip(current, !!source);
