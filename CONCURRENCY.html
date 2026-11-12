@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="919" lang="en">
+<html data-hrv-next="922" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
@@ -1068,6 +1068,7 @@
       </p>
       <h3 data-hrv="834">The rule today</h3>
       <p data-hrv="835">
+        <!-- @AI: ok but do elements that aren't scopes get an ID? This is a domain proble -->
         A mark goes on an element with an ID: a scope, an <code>hr</code>, an element of an svg, a checkbox. Call it a unit. Each unit's own content is its tag, its attributes, its text, and the order of the units in it. When that differs from what you saw, the unit wears a mark. An element without an ID, such as a <code>strong</code> or a <code>tr</code>, belongs to the unit around it.
       </p>
       <p data-hrv="836">
@@ -1208,11 +1209,8 @@
 node change.mjs &lt;page URL&gt; replace &lt;id&gt; &lt;version&gt; &lt; new.html   # new content for the scope
 node change.mjs &lt;page URL&gt; add after &lt;id&gt; &lt; new.html           # also: before, into
 node change.mjs &lt;page URL&gt; remove &lt;id&gt; &lt;version&gt;
-node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;          # also: before, into</pre>
-      <p data-hrv="790" class="note">
-        <!-- @AI: why is this a weird comment instead of incorporated into the spec -->
-        Any change takes <code>--because "a few words"</code>: what the change is for. You suggested it, and it is on main. Hover a check tile to read it, in the same tip a directive's marker shows, or step through the changes with the docket's arrows. With words, the tip holds the words alone, and takes the place of the browser's plain “Seen: take this mark off” tooltip. A change sent without words, or made by editing the file, keeps the plain tooltip. <a data-hrv="823" href="#ack">How the tip looks</a>. Hover is its first home. <code>--cause</code>, below, will name the directive a change answers; this is the agent's own words.
-      </p>
+node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;          # also: before, into
+any change takes --because "a few words"                            # what it is for; the tip on its mark</pre>
       <table data-hrv="561">
         <thead>
           <tr>
@@ -1255,6 +1253,12 @@ node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;         
             <td data-hrv="574">Add and move</td>
             <td data-hrv="575">
               Take no version: they change no scope's content, so they always land unless the scope they name is gone. A move carries the scope's content and directives along and makes no content notice.
+            </td>
+          </tr>
+          <tr>
+            <td data-hrv="919">Because</td>
+            <td data-hrv="920">
+              <code>--because "a few words"</code>: what the change is for. Hover the change's check tile, or flip through the changes from the docket, and the tip shows the words alone. A change without words, or made by editing the file, shows the browser's plain “Seen: take this mark off” tooltip. <a data-hrv="921" href="#ack">How it looks</a>
             </td>
           </tr>
           <tr>
