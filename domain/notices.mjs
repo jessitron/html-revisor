@@ -11,7 +11,8 @@
 // A notice is a unit whose own content differs from what you saw ("changed"), or whose ID you
 // never saw ("new"). Only the outermost new unit carries one, and a new unit inside a changed
 // one carries none: the mark around it covers it. A unit added beside the ones you saw doesn't
-// change its parent: the placeholders of children you never saw are left out of the comparison.
+// change its parent: the placeholders of children you never saw are left out of the comparison,
+// and so is an element that wraps only those, like a table row around new cells.
 // body carries no notice, since no mark can show on it: a change to its own content (a section
 // removed or moved at the top level) shows nowhere.
 import { formatElement } from './canonical.mjs';
@@ -38,7 +39,7 @@ export function ownOf(el, author, keep = () => true) {
       } else {
         const inner = n.cloneNode(false);
         fill(inner, n);
-        copy.appendChild(inner);
+        if (!wrapsOnlyLeftOut(n, keep)) copy.appendChild(inner);
       }
     }
   };
@@ -46,6 +47,19 @@ export function ownOf(el, author, keep = () => true) {
   copy.removeAttribute(ID);
   fill(copy, el);
   return { own: fingerprint(formatElement(copy)), children };
+}
+
+// An element that is no unit and holds nothing but units keep(id) leaves out, like a new table
+// row around new cells. It goes with them, so a row added to a table marks its cells and not
+// the table.
+function wrapsOnlyLeftOut(el, keep) {
+  const units = unitsIn(el);
+  if (!units.length || units.some((u) => keep(u.getAttribute(ID)))) return false;
+  const bare = (n) =>
+    n.nodeType === 8 ||
+    (n.nodeType === 3 && n.data.trim() === '') ||
+    (n.nodeType === 1 && (n.hasAttribute(ID) || [...n.childNodes].every(bare)));
+  return [...el.childNodes].every(bare);
 }
 
 // The units directly in el: elements with an ID whose nearest unit around them is el.

@@ -61,6 +61,22 @@ test('a new section with children: only the section wears the mark', () => {
   assert.deepEqual(kinds(noticed(PAGE, edited)), [['section', 'new']]);
 });
 
+test('a new table row marks its cells, and not the table', () => {
+  const table = page('<table><tbody><tr><td>a</td><td>1</td></tr></tbody></table>');
+  const doc = readRevision(table);
+  const row = doc.createElement('tr');
+  row.innerHTML = '<td>b</td><td>2</td>';
+  doc.querySelector('tbody').append(row);
+  assert.deepEqual(kinds(noticed(table, doc.toString())), [['td', 'new'], ['td', 'new']]);
+});
+
+test('a removed table row changes the table', () => {
+  const table = page('<table><tbody><tr><td>a</td></tr><tr><td>b</td></tr></tbody></table>');
+  const doc = readRevision(table);
+  doc.querySelector('tr:last-child').remove();
+  assert.deepEqual(kinds(noticed(table, doc.toString())), [['table', 'changed']]);
+});
+
 test('a removed child changes its parent', () => {
   const b = idOf(PAGE, 'li:nth-child(2)');
   const edited = PAGE.replace(new RegExp(`\\s*<li data-hrv="${b}">b</li>`), '');
