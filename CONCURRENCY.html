@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="951" lang="en">
+<html data-hrv-next="960" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
@@ -474,7 +474,7 @@
           <tr>
             <td data-hrv="942">What does leaving a directive do to a mark?</td>
             <td data-hrv="943">
-              It takes off the mark on that element and on each element around it, and not the marks inside it. You wrote on it, so you saw it. Being built.
+              It takes off the mark on that element and on each element around it, and not the marks inside it. You wrote on it, so you saw it. A new element a cleared mark covered counts as seen with it, so no mark appears where none showed. On main.
             </td>
           </tr>
         </tbody>
@@ -1054,7 +1054,7 @@
           <tr>
             <td data-hrv="944">You leave a directive</td>
             <td data-hrv="945">
-              The element you wrote on and each element around it, and not the marks inside it. Being built; until then, nothing new.
+              The element you wrote on and each element around it, and not the marks inside it. Clearing a directive doesn't count.
             </td>
           </tr>
           <tr>
@@ -1190,7 +1190,7 @@
       <h3 data-hrv="904">My recommendations</h3>
       <ol data-hrv="905">
         <li data-hrv="906">
-          <strong>Give <code>tr</code> an ID</strong>, as <code>hr</code> and svg elements have: a unit, not a scope you pick. A new row wears one mark; a removed row leaves a gap mark in its table. Editing a table as markdown rebuilds its rows, and the rows have to keep their IDs through that, as cells do. <span data-hrv="934" class="state-now">Decided. A subagent is building it.</span>
+          <strong>Give <code>tr</code> an ID</strong>, as <code>hr</code> and svg elements have: a unit, not a scope you pick. A new row wears one mark. A click between cells still picks the table, and a directive whose cell is gone lands on the table. Rows keep their IDs through a markdown edit of the table. <span data-hrv="934" class="state-done">On main. It takes a server restart, which forgets what you've seen.</span>
         </li>
         <li data-hrv="907">
           <strong>A parent's own content leaves out which children it holds and their order.</strong> It keeps its tag, attributes, and the text and inline elements right in it. Removals and moves get marks of their own (3 and 4), so the parent wears a mark only for a change to itself. You liked it. It goes in with 3, since alone it would leave a removal with no mark anywhere.
@@ -1498,6 +1498,25 @@ any change takes --because "a few words"                            # what it is
         </p>
         <p data-hrv="656" class="guess">
           <code>saw</code> is the one I made up a name for: the version you were looking at when you wrote a directive. I'll build with these names.
+        </p>
+      </div>
+      <div data-hrv="951" class="question">
+        <p data-hrv="952">
+          From building row IDs and a directive taking off the mark (<a data-hrv="953" href="#where-marks">Where a change shows</a>):
+        </p>
+        <ol data-hrv="954">
+          <li data-hrv="955">
+            A directive also counts as seen the new elements a cleared mark was covering, so a directive on a new section doesn't make its heading and paragraphs sprout marks of their own. Right?
+          </li>
+          <li data-hrv="956">
+            When the agent adds a row, the command answers with the table's ID and version, as before, though the row has its own ID now. That keeps the answer something the agent can <code>replace</code>. OK?
+          </li>
+          <li data-hrv="957">
+            The README's Contract says element IDs go “on each element you can pick”. That was loose for <code>hr</code> and svg parts, and now for rows. The editing research says the same of “scope” for what the command takes: <a data-hrv="958" href="research/html-editing-by-command.html">it recommends “unit”</a>. Change the Contract's words? A Contract change goes out to iterate-on-docs too.
+          </li>
+        </ol>
+        <p data-hrv="959" class="guess">
+          My guesses: 1, yes. 2, yes. 3, yes, “unit” for what has an ID and what the command takes, and “scope” for what you pick and edit as markdown; I'd make it with the Contract search in iterate-on-docs.
         </p>
       </div>
     </section>
