@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="831" lang="en">
+<html data-hrv-next="915" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes</title>
@@ -1061,6 +1061,143 @@
         Which scope wears the mark: the innermost one whose own content changed, so a reworded paragraph marks the paragraph and not its section. A new section wears one mark around the whole of it. A scope that was removed, or scopes in a new order, mark the scope that held them.
       </p>
     </section>
+    <section data-hrv="831" id="where-marks">
+      <h2 data-hrv="832">Where a change shows</h2>
+      <p data-hrv="833" class="note">
+        You asked to work on this: a change can happen outside any one scope, and then the mark it gets can be far bigger than the change. This is the problem as it stands, with drawings and my recommendations.
+      </p>
+      <h3 data-hrv="834">The rule today</h3>
+      <p data-hrv="835">
+        A mark goes on an element with an ID: a scope, an <code>hr</code>, an element of an svg, a checkbox. Call it a unit. Each unit's own content is its tag, its attributes, its text, and the order of the units in it. When that differs from what you saw, the unit wears a mark. An element without an ID, such as a <code>strong</code> or a <code>tr</code>, belongs to the unit around it.
+      </p>
+      <p data-hrv="836">
+        You asked whether new content is always an element. From the agent's command it is one element or a run of them: <code>add</code> takes HTML, and <code>replace</code> can bring new elements in. New text or a new <code>strong</code> inside a paragraph is a change to that paragraph, and the paragraph is the right size for its mark. So new content is fine. The trouble is content that <em>went away</em> or <em>moved</em>: there is nothing left to put a mark on, so the mark goes on the parent, whole.
+      </p>
+      <svg data-hrv="837" viewBox="0 0 900 520" role="img" aria-label="Four drawings. Today, a note removed from the Steps section marks the whole section. Proposed, a green line where it was, with its own check. Proposed, a table row with an ID, so a new row wears one mark. Proposed, a move marks the element that moved, not the list.">
+        <text data-hrv="838" x="30" y="34" class="name">Today: a note removed from Steps</text>
+        <rect data-hrv="839" x="50" y="50" width="360" height="170" class="box"></rect>
+        <text data-hrv="840" x="62" y="72" class="name">Steps</text>
+        <rect data-hrv="841" x="62" y="82" width="336" height="22" class="box"></rect>
+        <rect data-hrv="842" x="62" y="114" width="336" height="96" class="box"></rect>
+        <path data-hrv="843" d="M62 138 L398 138 M62 162 L398 162 M62 186 L398 186" class="lane"></path>
+        <path data-hrv="844" d="M44 56 L44 44 L56 44 M404 44 L416 44 L416 56 M416 214 L416 226 L404 226 M56 226 L44 226 L44 214" class="crop"></path>
+        <rect data-hrv="845" x="24" y="44" width="14" height="14" class="tile-agent"></rect>
+        <text data-hrv="846" x="30" y="246" class="muted">The whole section wears one mark. What went?</text>
+        <text data-hrv="847" x="480" y="34" class="name">Proposed: a gap mark where it was</text>
+        <rect data-hrv="848" x="500" y="50" width="360" height="170" class="box"></rect>
+        <text data-hrv="849" x="512" y="72" class="name">Steps</text>
+        <rect data-hrv="850" x="512" y="82" width="336" height="22" class="box"></rect>
+        <path data-hrv="851" d="M512 113 L848 113" class="think"></path>
+        <rect data-hrv="852" x="490" y="106" width="14" height="14" class="tile-agent"></rect>
+        <rect data-hrv="853" x="512" y="122" width="336" height="88" class="box"></rect>
+        <path data-hrv="854" d="M512 144 L848 144 M512 166 L848 166 M512 188 L848 188" class="lane"></path>
+        <text data-hrv="855" x="480" y="246" class="muted">A green line between what's left, with its own check.</text>
+        <text data-hrv="856" x="480" y="262" class="muted">Hover: “removed: Beside the trail, to build…”</text>
+        <text data-hrv="857" x="30" y="300" class="name">Proposed: a row has an ID; a new row wears one mark</text>
+        <rect data-hrv="858" x="50" y="316" width="360" height="150" class="box"></rect>
+        <path data-hrv="859" d="M50 346 L410 346 M50 376 L410 376 M50 406 L410 406 M50 436 L410 436" class="lane"></path>
+        <text data-hrv="860" x="62" y="336" class="name">Step</text>
+        <text data-hrv="861" x="62" y="426" class="agent-text">Alongside: flip by key</text>
+        <path data-hrv="862" d="M44 414 L44 402 L56 402 M404 402 L416 402 L416 414 M416 428 L416 440 L404 440 M56 440 L44 440 L44 428" class="crop"></path>
+        <rect data-hrv="863" x="24" y="402" width="14" height="14" class="tile-agent"></rect>
+        <text data-hrv="864" x="30" y="490" class="muted">Since this turn's fix, without row IDs: each new cell</text>
+        <text data-hrv="865" x="30" y="506" class="muted">wears its own mark, four marks for one row.</text>
+        <text data-hrv="866" x="480" y="300" class="name">Proposed: a move marks what moved</text>
+        <rect data-hrv="867" x="500" y="320" width="360" height="30" class="box"></rect>
+        <text data-hrv="868" x="512" y="340">A</text>
+        <rect data-hrv="869" x="500" y="360" width="360" height="30" class="box"></rect>
+        <text data-hrv="870" x="512" y="380">C</text>
+        <rect data-hrv="871" x="500" y="400" width="360" height="30" class="box"></rect>
+        <text data-hrv="872" x="512" y="420" class="agent-text">B</text>
+        <path data-hrv="873" d="M494 406 L494 394 L506 394 M854 394 L866 394 L866 406 M866 424 L866 436 L854 436 M506 436 L494 436 L494 424" class="crop"></path>
+        <rect data-hrv="874" x="474" y="394" width="14" height="14" class="tile-agent"></rect>
+        <path data-hrv="875" d="M872 355 C 892 355 892 415 872 415" class="arrow dashed"></path>
+        <text data-hrv="876" x="480" y="490" class="muted">Was A, B, C. Today the list wears the mark. Proposed:</text>
+        <text data-hrv="877" x="480" y="506" class="muted">B, which moved, and hover says “moved: was after A”.</text>
+      </svg>
+      <h3 data-hrv="878">Every shape of change, and where it shows</h3>
+      <table data-hrv="879">
+        <thead>
+          <tr>
+            <th data-hrv="880">The change</th>
+            <th data-hrv="881">Wears the mark today</th>
+            <th data-hrv="882">Proposed</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td data-hrv="883">Words in a paragraph</td>
+            <td data-hrv="884">The paragraph. Right size.</td>
+            <td data-hrv="885">The same.</td>
+          </tr>
+          <tr>
+            <td data-hrv="886">A new element with an ID</td>
+            <td data-hrv="887">It, as new. Right size.</td>
+            <td data-hrv="888">The same.</td>
+          </tr>
+          <tr>
+            <td data-hrv="889">A new table row</td>
+            <td data-hrv="890">
+              Each of its cells, since this turn's fix. Before it, the whole table.
+            </td>
+            <td data-hrv="891">The row, once a <code>tr</code> has an ID.</td>
+          </tr>
+          <tr>
+            <td data-hrv="892">An element removed</td>
+            <td data-hrv="893">Its parent, whole. Too big.</td>
+            <td data-hrv="894">A gap mark where it was.</td>
+          </tr>
+          <tr>
+            <td data-hrv="895">Elements in a new order</td>
+            <td data-hrv="896">Their parent, whole. Too big.</td>
+            <td data-hrv="897">The ones that moved.</td>
+          </tr>
+          <tr>
+            <td data-hrv="898">A new element inside a parent marked for a removal or a move</td>
+            <td data-hrv="899">
+              Nothing: the parent's mark covers it. This is what hid the new row in Steps this turn.
+            </td>
+            <td data-hrv="900">Its own mark. Flipping shows it first, then the parent.</td>
+          </tr>
+          <tr>
+            <td data-hrv="901">
+              Loose text right inside a big container, with no paragraph around it
+            </td>
+            <td data-hrv="902">The container.</td>
+            <td data-hrv="903">
+              The same. Our pages put text in paragraphs; if this shows up, the formatter can wrap it.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <h3 data-hrv="904">My recommendations</h3>
+      <ol data-hrv="905">
+        <li data-hrv="906">
+          <strong>Give <code>tr</code> an ID</strong>, as <code>hr</code> and svg elements have: a unit, not a scope you click. A new row wears one mark; a removed row leaves a gap mark in its table. One thing to check first: editing a table as markdown rebuilds its rows, and the rows have to keep their IDs through that, as cells do.
+        </li>
+        <li data-hrv="907">
+          <strong>A parent's own content leaves out which children it holds and their order.</strong> It keeps its tag, attributes, and the text and inline elements right in it. Removals and moves get marks of their own (3 and 4), so the parent wears a mark only for a change to itself.
+        </li>
+        <li data-hrv="908">
+          <strong>A gap mark for a removal.</strong> A new kind of notice, “removed”, placed by the parent and the sibling before it that is still there. The client draws a green line in the gap with a check tile. The server keeps the first words of each unit you saw, so the tip can say what went.
+        </li>
+        <li data-hrv="909">
+          <strong>A move marks what moved.</strong> From the order you saw and the order now, the fewest children that moved: the rest kept their order. A new kind, “moved”, on each; its tip says where it was.
+        </li>
+        <li data-hrv="910">
+          <strong>A new element covers what's inside it, and nothing else does.</strong> Everything inside something new is new, so one mark is right there. Inside a changed element, a new one wears its own mark, and flipping goes inner first, as you asked.
+        </li>
+      </ol>
+      <p data-hrv="911">
+        Order: 1 and 5 are small, and change only the ID rule and the domain. I'd build them before steps 1 to 3 go out, since that release is when you see marks every day. 2, 3, and 4 go together: 2 alone would leave a removal with no mark anywhere. They add two kinds of notice and their drawing in the client, a step's worth of work, and can follow beside step 3b.
+      </p>
+      <div data-hrv="912" class="question">
+        <p data-hrv="913">Build 1 and 5 now, before the release of steps 1 to 3?</p>
+        <p data-hrv="914" class="guess">
+          My guess is yes. 2, 3, and 4 wait for your look at the drawing: the gap line and the moved mark are new things on the page.
+        </p>
+      </div>
+    </section>
     <section data-hrv="557" id="interface">
       <h2 data-hrv="558">Step 2: the server–agent interface</h2>
       <p data-hrv="559" class="note">
@@ -1073,6 +1210,7 @@ node change.mjs &lt;page URL&gt; add after &lt;id&gt; &lt; new.html           # 
 node change.mjs &lt;page URL&gt; remove &lt;id&gt; &lt;version&gt;
 node change.mjs &lt;page URL&gt; move &lt;id&gt; after &lt;other id&gt;          # also: before, into</pre>
       <p data-hrv="790" class="note">
+        <!-- @AI: why is this a weird comment instead of incorporated into the spec -->
         Any change takes <code>--because "a few words"</code>: what the change is for. You suggested it, and it is on main. Hover a check tile to read it, in the same tip a directive's marker shows, or step through the changes with the docket's arrows. With words, the tip holds the words alone, and takes the place of the browser's plain “Seen: take this mark off” tooltip. A change sent without words, or made by editing the file, keeps the plain tooltip. <a data-hrv="823" href="#ack">How the tip looks</a>. Hover is its first home. <code>--cause</code>, below, will name the directive a change answers; this is the agent's own words.
       </p>
       <table data-hrv="561">
