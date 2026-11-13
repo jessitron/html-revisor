@@ -104,10 +104,19 @@
   <body>
     <h1>html-revisor</h1>
     <p class="sub">
-      A human and an agent trade turns on an HTML page. The human leaves directives and edits prose in the browser; everything lands in the file.
+      A human and an agent work out a document together, on the rendered HTML page. The human leaves directives and edits prose in the browser; everything lands in the file. Today they trade turns. The work under way lets both change the page at once.
     </p>
     <section id="loop">
       <h2>What it's for</h2>
+      <p>
+        I want a better way to communicate with agents. The chat window is anemic and I lose track of things. Iterating together on an HTML document like this one works way better for me: I can see everything in context, I can comment and we can reach agreement.
+      </p>
+      <p>
+        There's friction on both sides of this. On my side, turn-taking gets tedious. I'm going for continual attention, and when the agent takes its turn, I have to move on to something else. On the agent's side, writing HTML and looking at HTML diffs is painful. It takes up a lot of context and work. It's always gonna be harder than text chat, but let's make it as smooth as we can.
+      </p>
+      <p class="sub">
+        Today, the turn-taking loop. <a href="#planned">Planned</a>: both at once, through the server.
+      </p>
       <svg viewBox="0 0 900 260" role="img" aria-label="The turn-taking loop">
         <defs>
           <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -216,12 +225,14 @@
           <rect x="319" y="210" width="91" height="20" rx="4"></rect>
           <text x="364" y="224" text-anchor="middle" font-size="12">Up the scope</text>
         </g>
-        <g class="yak ergonomics">
-          <title>Content edited on disk swaps into the open tab, with no reload.</title>
+        <a href="CONCURRENCY.html" class="yak ergonomics">
+          <title>
+            You and the agent change one page at once: you see each of its changes arrive, and nothing you type is lost. CONCURRENCY.html holds the plan, in steps.
+          </title>
           <circle cx="520" cy="160" r="6"></circle>
           <rect x="530" y="150" width="98" height="20" rx="4"></rect>
-          <text x="579" y="164" text-anchor="middle" font-size="12">Disk edits, live</text>
-        </g>
+          <text x="579" y="164" text-anchor="middle" font-size="12">Both at once</text>
+        </a>
         <g class="yak performance">
           <title>
             Fetch a scope's markdown when its box opens, and drop markdowns from GET and PUT. Telemetry shows what each costs now.
@@ -447,6 +458,44 @@
           <text x="782" y="468" text-anchor="middle" font-size="11" class="muted">into each page on GET</text>
           <text x="395" y="628" text-anchor="middle" font-size="12" class="muted">Dependencies point down, with no cycles; test/architecture.test.mjs checks. Yellow: vendored libraries.</text>
         </g>
+      </svg>
+      <h3 id="planned" style="margin-top: 1.75rem;">Planned: the server owns the page</h3>
+      <p class="sub">
+        Today the server keeps nothing of the page between requests, and the agent writes the file. The plan in <a href="CONCURRENCY.html">CONCURRENCY.html</a> ends here: the tab and the agent's command both hand changes to the server, and it alone writes the file. The agent's command and the notices are built; the page in memory, the log, and commits are step 4.
+      </p>
+      <svg viewBox="0 0 900 250" role="img" aria-label="Planned: the tab and the agent's command both hand changes and turns to the server. The server holds the page, the log, and the notices, and it alone writes the file and commits.">
+        <rect class="box" x="20" y="30" width="170" height="70" rx="8"></rect>
+        <text x="32" y="55" font-size="13" font-weight="600">Your tab</text>
+        <text x="32" y="77" font-size="11" class="muted">shows what you last saw</text>
+        <rect class="box" x="20" y="150" width="170" height="70" rx="8"></rect>
+        <text x="32" y="175" font-size="13" font-weight="600">The agent's command</text>
+        <text x="32" y="197" font-size="11" class="muted">no file in its hands</text>
+        <rect class="box now" x="330" y="30" width="250" height="190" rx="8"></rect>
+        <text x="342" y="55" font-size="13" font-weight="600">Server</text>
+        <text x="342" y="79" font-size="11" class="muted">takes changes and turns in order</text>
+        <text x="342" y="109" font-size="13">the page</text>
+        <text x="342" y="131" font-size="13">the log</text>
+        <text x="342" y="153" font-size="13">the notices you haven't acked</text>
+        <text x="342" y="183" font-size="11" class="muted">rules: who gives way, what a</text>
+        <text x="342" y="201" font-size="11" class="muted">change may start from</text>
+        <path class="arrow" d="M190 55 H328" marker-end="url(#ah)"></path>
+        <text x="259" y="46" text-anchor="middle" font-size="12">drafts, Done, ack</text>
+        <path class="arrow" d="M328 85 H192" marker-end="url(#ah)" stroke-dasharray="5 4"></path>
+        <text x="259" y="102" text-anchor="middle" font-size="11" class="muted">notices</text>
+        <path class="arrow" d="M190 175 H328" marker-end="url(#ah)"></path>
+        <text x="259" y="166" text-anchor="middle" font-size="12">changes, replies</text>
+        <path class="arrow" d="M328 205 H192" marker-end="url(#ah)" stroke-dasharray="5 4"></path>
+        <text x="259" y="222" text-anchor="middle" font-size="11" class="muted">Announcements</text>
+        <rect class="box" x="720" y="30" width="160" height="70" rx="8"></rect>
+        <text x="732" y="55" font-size="13" font-weight="600">The file</text>
+        <text x="732" y="77" font-size="11" class="muted">the server's alone</text>
+        <rect class="box" x="720" y="150" width="160" height="70" rx="8"></rect>
+        <text x="732" y="175" font-size="13" font-weight="600">Commits</text>
+        <text x="732" y="197" font-size="11" class="muted">by a setting</text>
+        <path class="arrow" d="M580 65 H718" marker-end="url(#ah)"></path>
+        <text x="649" y="56" text-anchor="middle" font-size="12">writes</text>
+        <path class="arrow" d="M580 185 H718" marker-end="url(#ah)"></path>
+        <text x="649" y="176" text-anchor="middle" font-size="12">makes</text>
       </svg>
     </section>
     <section id="how-it-reaches-you">
@@ -872,6 +921,10 @@ first.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;one&lt;/li&gt;&lt;li&gt;two&lt;/li&gt;&lt;/u
         <dd>
           The unit of editing and directives: any block you pick, plus links, images, and spans, edited as markdown as a whole. Scopes nest.
         </dd>
+        <dt>notice</dt>
+        <dd>
+          Content that changed since the human last saw it: green crop marks on the element and a count in the docket, until an ack. See <a href="NOTICES-DESIGN.html">NOTICES-DESIGN.html</a>.
+        </dd>
         <dt>Contract</dt>
         <dd>
           What iterate-on-docs relies on, words included: the table in README. See <a href="#how-it-reaches-you">how it reaches you</a>.
@@ -895,6 +948,9 @@ first.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;one&lt;/li&gt;&lt;li&gt;two&lt;/li&gt;&lt;/u
           <ul>
             <li>Usage: <a href="https://github.com/jessitron/html-revisor#readme">README.md</a></li>
             <li>Scope decisions: <a href="SCOPES-DESIGN.html#decided">SCOPES-DESIGN.html</a></li>
+            <li>
+              Both at once, the plan: <a href="CONCURRENCY.html">CONCURRENCY.html</a>. Seeing what the agent changed: <a href="NOTICES-DESIGN.html">NOTICES-DESIGN.html</a>. Moving through changes by key: <a href="NAVIGATION-DESIGN.html">NAVIGATION-DESIGN.html</a>. The agent answering in the page: <a href="REPLY-DESIGN.html">REPLY-DESIGN.html</a>
+            </li>
             <li>Telemetry and its queries: <a href="OBSERVABILITY.html">OBSERVABILITY.html</a></li>
           </ul>
         </div>
