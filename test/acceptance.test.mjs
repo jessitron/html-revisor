@@ -776,28 +776,61 @@ test('given a file the formatter cannot handle, the server exits with its messag
 });
 
 const CHECKLIST = `<html><head><title>t</title></head><body>
-  <ul><li><label><input type="checkbox" data-hrv-check> Buy milk</label></li></ul>
+  <h1>Groceries</h1>
+  <ul><li><label><input type="checkbox"> Buy milk</label></li></ul>
+  <form><label>Store <input name="store" value="Kroger"></label>
+  <input type="radio" name="when" value="am" checked><input type="radio" name="when" value="pm"></form>
 </body></html>`;
 
-test('data-hrv-check: only an input marked data-hrv-check takes a checked state', () =>
+test('fields: only an input, textarea, or select takes a field value, in its own shape', () =>
   withServer(async (s) => {
-    const { bases, document } = await s.page('page.html');
-    const id = document.querySelector('h1').getAttribute('data-hrv');
-    const res = await s.put('page.html', { id, base: bases[id], checked: true });
-    assert.equal(res.status, 400);
+    s.write('list.html', CHECKLIST);
+    const { bases, document } = await s.page('list.html');
+    const h1 = document.querySelector('h1').getAttribute('data-hrv');
+    assert.equal((await s.put('list.html', { id: h1, base: bases[h1], field: 'x' })).status, 400);
+    const box = document.querySelector('li input').getAttribute('data-hrv');
+    const wrong = await s.put('list.html', { id: box, base: bases[box], field: 'yes' });
+    assert.equal(wrong.status, 400);
+    assert.match(await wrong.text(), /checkbox field takes true or false/);
   }));
 
-test('data-hrv-check: a server PUT sets and removes checked, and a stale base is refused', () =>
+test('fields: a save writes the value into the file and announces it; a stale base is refused', () =>
   withServer(async (s) => {
     s.write('list.html', CHECKLIST);
     const { bases, document } = await s.page('list.html');
     const id = document.querySelector('li input').getAttribute('data-hrv');
-    const ok = await s.put('list.html', { id, base: bases[id], checked: true });
+    const ok = await s.put('list.html', { id, base: bases[id], field: true });
     assert.equal(ok.status, 200);
     assert.match(s.read('list.html'), /<input[^>]*\bchecked\b[^>]*> Buy milk/);
-    const stale = await s.put('list.html', { id, base: bases[id], checked: false });
+    const stale = await s.put('list.html', { id, base: bases[id], field: false });
     assert.equal(stale.status, 412, 'the base moved with the attribute');
-    const off = await s.put('list.html', { id, base: (await ok.json()).bases[id], checked: false });
+    const { bases: after } = await ok.json();
+    const off = await s.put('list.html', { id, base: after[id], field: false });
     assert.equal(off.status, 200);
-    assert.doesNotMatch(s.read('list.html'), /\bchecked\b/);
+    assert.doesNotMatch(s.read('list.html'), /\bchecked\b[^>]*> Buy milk/);
+    const store = document.querySelector('input[name=store]').getAttribute('data-hrv');
+    const typed = await s.put('list.html', { id: store, base: bases[store], field: 'Aldi' });
+    assert.equal(typed.status, 200);
+    assert.match(s.read('list.html'), /value="Aldi"/);
+    assert.equal((await s.put('list.html', { id: store, base: (await typed.json()).bases[store], field: 'Aldi' })).status, 200, 'the same value again');
+    assert.deepEqual(announcements(s.stdout), [
+      { page: '/list.html', id, element: 'input', heading: 'Groceries', field: { type: 'checkbox', label: 'Buy milk', before: false, after: true }, version: after[id] },
+      { page: '/list.html', id, element: 'input', heading: 'Groceries', field: { type: 'checkbox', label: 'Buy milk', before: true, after: false }, version: bases[id] },
+      { page: '/list.html', id: store, element: 'input', heading: 'Groceries', field: { type: 'text', name: 'store', label: 'Store', before: 'Kroger', after: 'Aldi' }, version: announcements(s.stdout)[2]?.version },
+    ], 'the same value again announces nothing');
+  }));
+
+test('fields: checking a radio unchecks its group, and the answer carries the group\'s new bases', () =>
+  withServer(async (s) => {
+    s.write('list.html', CHECKLIST);
+    const { bases, document } = await s.page('list.html');
+    const [am, pm] = [...document.querySelectorAll('input[name=when]')].map((r) => r.getAttribute('data-hrv'));
+    const res = await s.put('list.html', { id: pm, base: bases[pm], field: true });
+    assert.equal(res.status, 200);
+    const answer = await res.json();
+    assert.ok(answer.bases[am] && answer.bases[am] !== bases[am], 'the radio it unchecked has a new base');
+    assert.match(s.read('list.html'), /<input[^>]*value="am">/);
+    assert.match(s.read('list.html'), /<input[^>]*checked[^>]*value="pm">/);
+    const back = await s.put('list.html', { id: am, base: answer.bases[am], field: true });
+    assert.equal(back.status, 200, 'and that base lands');
   }));

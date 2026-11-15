@@ -151,7 +151,7 @@
             <td>The whole page. No marks.</td>
           </tr>
           <tr>
-            <td>You save content in the directive box, or tick a checkbox</td>
+            <td>You save content in the directive box, or change a form field</td>
             <td>What your change made. Your edit on a marked scope takes its mark off.</td>
           </tr>
           <tr>
@@ -186,7 +186,7 @@
       </p>
       <h3>The rule today</h3>
       <p>
-        A mark goes on an element with an ID. Every <a href="SCOPES-DESIGN.html#decided">scope</a> has one: what you can pick, leave a directive on, and edit as markdown. A few elements that are not scopes have one too: an <code>hr</code>, a table row, each element of an svg, and a checkbox. The code calls any element with an ID a <strong>unit</strong>, and so does this page; <a href="#questions">a question below</a> asks whether that word should stand. Each unit's own content is its tag, its attributes, its text, and the order of the units in it. When that differs from what you saw, the unit wears a mark. An element without an ID, such as a <code>strong</code>, belongs to the unit around it.
+        A mark goes on an element with an ID. Every <a href="SCOPES-DESIGN.html#decided">scope</a> has one: what you can pick, leave a directive on, and edit as markdown. A few elements that are not scopes have one too: an <code>hr</code>, a table row, each element of an svg, and a form field. The code calls any element with an ID a <strong>unit</strong>, and so does this page; <a href="#questions">a question below</a> asks whether that word should stand. Each unit's own content is its tag, its attributes, its text, and the order of the units in it. When that differs from what you saw, the unit wears a mark. An element without an ID, such as a <code>strong</code>, belongs to the unit around it.
       </p>
       <p>
         The agent's command (<code>replace</code>, <code>add</code>, <code>remove</code>, <code>move</code>) takes any unit.
@@ -376,7 +376,7 @@
       <p class="note">Answer on the question, or change my guess where it's wrong.</p>
       <div class="question">
         <p>
-          Is “unit” the word for an element with an ID? You can pick a scope and edit it as markdown. A unit is wider: every scope, and also an <code>hr</code>, a table row, each svg element, and a checkbox. It is what a notice sits on and what the agent's command takes. The word came from the editing research, and it is in <code>domain/notices.mjs</code> and the README's Design section. You haven't said yes to it.
+          Is “unit” the word for an element with an ID? You can pick a scope and edit it as markdown. A unit is wider: every scope, and also an <code>hr</code>, a table row, each svg element, and a form field. It is what a notice sits on and what the agent's command takes. The word came from the editing research, and it is in <code>domain/notices.mjs</code> and the README's Design section. You haven't said yes to it.
         </p>
         <p class="guess">
           My guess: yes, or a word you like better; the concept needs one. If it stands, the README's Contract changes too: it says element IDs go “on each element you can pick”, which is loose for <code>hr</code>, svg parts, and rows, and it says the command takes a “scope”. A Contract change goes out to iterate-on-docs.

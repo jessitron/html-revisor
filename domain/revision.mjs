@@ -8,6 +8,7 @@ import { scopeElements, editable } from './scopes.mjs';
 import { scopeMarkdown } from './to-markdown.mjs';
 import { fingerprint, baseOf, basesOf, threadBaseOf, around } from './bases.mjs';
 import { markdownsNear, saveMarkdown, spillOf, settle, spillIds, servedHTML, holderOf } from './markdown-edits.mjs';
+import { isField, fieldType, fieldValueOf, fitsField, fieldShape, setField } from './fields.mjs';
 
 // The step port: step(name, fn) runs fn and returns what it returns. The caller supplies it to
 // observe each step, as a span, and hands fn a note(attributes) for what the step found out;
@@ -96,8 +97,8 @@ function reviseMarkdown(document, el, { id, markdown }, spilled, author, step) {
 }
 
 // change: {id, base, directive, replies?, ancestors?} | {id, base, markdown, spill?} | {id, base},
-// by kind: "directive", "markdown", "resolve", or "check" (change.checked: true or false, for an
-// input marked data-hrv-check). A directive on an element that is gone lands on the nearest of
+// by kind: "directive", "markdown", "resolve", or "field" (change.field: the field's value, as
+// fields.mjs says, for an input, textarea, or select). A directive on an element that is gone lands on the nearest of
 // its ancestors the page holds (ancestors: their IDs, nearest first), after the directive there;
 // said is what the directive's box session last landed, as the file holds it.
 // Gives one of:
@@ -107,6 +108,7 @@ function reviseMarkdown(document, el, { id, markdown }, spilled, author, step) {
 //   when wrote is true. ended: the turns a Resolve took. answer: what a markdown save adds to it,
 //   or for a directive that moved, {id, from, directive}: where it landed, the ID it was typed
 //   on, and the directive there now. contentBefore: a markdown save's scope before it.
+//   fieldBefore: a field save's value before it.
 export function revise(text, change, kind, author, step = justRun, said = '') {
   const document = readRevision(text, step);
   const typedOn = elementById(document, change.id);
@@ -119,18 +121,20 @@ export function revise(text, change, kind, author, step = justRun, said = '') {
   if (kind === 'directive' && holder) setDirective(el, joined(document, el, change.directive, said, author), author);
   else if (kind === 'directive') setDirective(el, change.directive, author);
   if (kind === 'resolve') step('resolve', () => removeThread(el, author));
-  if (kind === 'check') {
-    if (!el.matches('input[data-hrv-check]')) return { refused: 'only an input marked data-hrv-check takes a checked state' };
-    if (change.checked) el.setAttribute('checked', '');
-    else el.removeAttribute('checked');
+  let touched = [el];
+  const fieldBefore = kind === 'field' && isField(el) ? fieldValueOf(el) : undefined;
+  if (kind === 'field') {
+    if (!isField(el)) return { refused: 'only an input, textarea, or select takes a field value' };
+    if (!fitsField(el, change.field)) return { refused: `a ${fieldType(el)} field takes ${fieldShape(el)}` };
+    touched = setField(el, change.field);
   }
   const moved = holder ? { id: holder.getAttribute(ID), from: change.id, directive: collectDirectives(document, author)[holder.getAttribute(ID)] ?? '' } : {};
-  const revised = kind === 'markdown' ? reviseMarkdown(document, el, change, checked.spilled, author, step) : { document, changed: around([el]), answer: moved };
+  const revised = kind === 'markdown' ? reviseMarkdown(document, el, change, checked.spilled, author, step) : { document, changed: around(touched), answer: moved };
   if (!revised) return { refused: 'markdown edits need a scope under 4 KB and non-blank markdown' };
   const written = step('serialize', () => serialize(revised.document));
   // A save the canonical file can't tell from what it holds writes nothing: a directive
   // differing only in edge whitespace (it's trimmed), markdown differing only in a trailing space.
-  return { ...revised, kind, ended, text, written, wrote: written !== text, ...(contentBefore === undefined ? {} : { contentBefore }) };
+  return { ...revised, kind, ended, text, written, wrote: written !== text, ...(contentBefore === undefined ? {} : { contentBefore }), ...(fieldBefore === undefined ? {} : { fieldBefore }) };
 }
 
 // What a directive save lands, as the file holds it: trimmed, escaped. A box session keeps it,

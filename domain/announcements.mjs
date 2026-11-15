@@ -1,8 +1,9 @@
-// Announcements: what one box session did on its element. Tier II, pure functions over a DOM.
+// Announcements: what one box session did on its element, and what one field save did. Tier II, pure functions over a DOM.
 import { trimAscii } from './canonical.mjs';
 import { ID, elementById } from './identity.mjs';
 import { collectDirectives, removeThreads, escapeDirectiveText, threadOf } from './directives.mjs';
 import { baseOf, threadBaseOf } from './bases.mjs';
+import { fieldType, fieldValueOf, labelOf } from './fields.mjs';
 
 // What one box session did on its element, the document being the file at Done. Each change is
 // {before, after}, and only there if it changed.
@@ -44,6 +45,20 @@ export function announcementOf(document, id, opened, author, { resolved = [], se
   announcement.version = baseOf(el, author);
   removeThreads(document, author);
   return announcement;
+}
+
+// What a field save did: the field's value before and after, as fields.mjs says. The field's
+// type, and its name and label when it has them, tell the agent which question it answers.
+// version is the field's version now. Null when the value is the same, or the field is gone.
+export function fieldAnnouncementOf(document, id, before, author) {
+  const el = elementById(document, id);
+  if (!el) return null;
+  const after = fieldValueOf(el);
+  if (JSON.stringify(after) === JSON.stringify(before)) return null;
+  const name = el.getAttribute('name');
+  const label = labelOf(el);
+  const field = { type: fieldType(el), ...(name ? { name } : {}), ...(label ? { label } : {}), before, after };
+  return { id, element: el.localName, heading: headingOf(el), field, version: baseOf(el, author) };
 }
 
 function nearest(document, ancestors) {

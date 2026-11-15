@@ -110,7 +110,7 @@
   // The nearest element with an ID, never html or body, and none in a data-no-revise element.
   // A table row has an ID, for its notice, and is no scope: a click on it picks the table.
   function targetElement(node) {
-    if (!(node instanceof Element) || noRevise(node) || isCheck(node)) return null;
+    if (!(node instanceof Element) || noRevise(node) || isField(node)) return null;
     var el = node.closest('[data-hrv]:not(tr)');
     if (!el || el === document.documentElement || el === document.body) return null;
     return el;
@@ -966,7 +966,7 @@
       a['hrv.html.before'] = capped(el.outerHTML);
       a['hrv.html.before.length'] = el.outerHTML.length;
     }
-    if (change.kind === 'resolve' || change.kind === 'check') return span;
+    if (change.kind === 'resolve' || change.kind === 'field') return span;
     var markdown = change.kind === 'markdown';
     if (markdown) a['hrv.reverted'] = !!change.reverted;
     var before = (markdown ? markdowns[change.id] : savedDirectives[change.id]) || '';
@@ -987,7 +987,7 @@
   function bodyFor(change) {
     var body = { id: change.id, base: bases[change.id] || '' };
     if (change.kind === 'resolve') body.resolve = true;
-    else if (change.kind === 'check') body.checked = !!(elementFor(change.id) || {}).checked;
+    else if (change.kind === 'field') body.field = fieldValue(elementFor(change.id));
     else body[change.kind] = change.kind === 'markdown' ? edits[change.id] : (directives[change.id] || '');
     if (change.kind === 'directive') {
       body.replies = repliesSeen(change.id);
@@ -1169,7 +1169,7 @@
   // A save the server refused can't land on a retry while the box stays open: the content it
   // started from is held until the box closes. So the box's saves of that kind stop, the docket
   // says why once, and what you typed stays in the field to copy. Your directive still saves.
-  // A save from no box (a checkbox) says so and suggests a reload.
+  // A save from no box (a field) says so and suggests a reload.
   function refused(change, error) {
     var inBox = box && change.session && boxOpened && change.session === boxOpened.session;
     if (!inBox) {
@@ -1923,24 +1923,43 @@
     return url && url.hash && url.href.split('#')[0] === location.href.split('#')[0] ? url.href : null;
   }
 
-  // A checkbox the author marked data-hrv-check (or its label) is the page's to click. Ticking it
-  // saves the checked attribute into the file, a change like any other: it queues, one PUT at a time.
-  function isCheck(node) {
+  // A field (an input, textarea, or select; domain/fields.mjs says which) and its label are the
+  // page's to click. A change to it, which the browser fires when a checkbox ticks or a text
+  // field loses focus, saves its value into the file, a change like any other: it queues, one PUT
+  // at a time, and the server announces it.
+  var FIELD = 'input:not([type="button" i], [type="submit" i], [type="reset" i], [type="image" i], [type="hidden" i], [type="file" i], [type="password" i]), textarea, select';
+  function isField(node) {
     if (!(node instanceof Element)) return false;
     var label = node.closest('label');
-    return !!node.closest('input[data-hrv-check]') || !!(label && label.querySelector('input[data-hrv-check]'));
+    return !!node.closest(FIELD) || !!(label && label.querySelector(FIELD));
+  }
+
+  // The field's value, in the shape the server takes.
+  function fieldValue(el) {
+    var type = (el.getAttribute('type') || '').toLowerCase();
+    if (el.localName === 'input' && (type === 'checkbox' || type === 'radio')) return !!el.checked;
+    if (el.localName === 'select' && el.multiple) {
+      return Array.prototype.filter.call(el.options, function (o) { return o.selected; }).map(function (o) { return o.value; });
+    }
+    return el.value;
   }
 
   document.addEventListener('change', function (e) {
     var t = e.target;
-    if (inLayer(t) || !(t instanceof Element) || !t.matches('input[data-hrv-check]') || !t.hasAttribute('data-hrv')) return;
-    addUnsent('check', t.getAttribute('data-hrv'), null);
+    if (inLayer(t) || !(t instanceof Element) || !t.matches(FIELD) || !t.hasAttribute('data-hrv')) return;
+    addUnsent('field', t.getAttribute('data-hrv'), null);
     saveNow();
+  });
+
+  // A form's values go to the file, and nowhere else: Enter in a text field saves it, and the
+  // page stays.
+  document.addEventListener('submit', function (e) {
+    if (!inLayer(e.target)) e.preventDefault();
   });
 
   // Capture phase on document, so page handlers and link navigation lose.
   document.addEventListener('click', function (e) {
-    if (inLayer(e.target) || !reviewing || noRevise(e.target) || isCheck(e.target)) return;
+    if (inLayer(e.target) || !reviewing || noRevise(e.target) || isField(e.target)) return;
     var place = placeInPage(e);
     if (place) {
       e.preventDefault();

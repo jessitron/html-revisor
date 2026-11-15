@@ -44,8 +44,8 @@
    the one mark the tool puts on the page, and only this rule reads it. An element an agent marks
    data-no-revise, and all inside it, keeps the page's cursor: the second rule stops the copy
    cursor inheriting from a parent, and :where gives it no specificity, so any page rule wins.
-   A link keeps its pointer. */
-html:not([data-hrv-review="off"]) [data-hrv]:not(html, body):not([data-no-revise], [data-no-revise] *, [data-hrv-check]) { cursor: copy !important; }
+   A link keeps its pointer. A field and its label are the page's to click, and keep their cursors. */
+html:not([data-hrv-review="off"]) [data-hrv]:not(html, body):not([data-no-revise], [data-no-revise] *, input, textarea, select, label:has(input, textarea, select)) { cursor: copy !important; }
 :where(html:not([data-hrv-review="off"]) [data-no-revise]:not(:any-link)) { cursor: auto; }
 
 /* Reset everything inside the layer so the page's CSS cannot leak in. */

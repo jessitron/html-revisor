@@ -38,14 +38,14 @@ test('a change to an element that is gone is a conflict', () => {
 });
 
 test('a base that no longer matches is a conflict, for a change to content', () => {
-  const text = page('<p>one</p><p><input type="checkbox" data-hrv-check></p>');
+  const text = page('<p>one</p><p><input type="checkbox"></p>');
   const { id, base } = at(text, 'p');
   const outcome = revise(text.replace('one', 'uno'), { id, base, markdown: 'mine' }, 'markdown', AI);
   assert.deepEqual(outcome, {
     conflict: { why: 'changed on disk', error: 'that element changed on disk', log: `conflict on element ${id} (it changed on disk)`, now: {} },
   });
   const input = at(text, 'input');
-  assert.equal(revise(text.replace('type=', 'class="x" type='), { ...input, checked: true }, 'check', AI).conflict?.why, 'changed on disk');
+  assert.equal(revise(text.replace('type=', 'class="x" type='), { ...input, field: true }, 'field', AI).conflict?.why, 'changed on disk');
 });
 
 // A directive is a turn, not a change: it names the version its writer saw and moves none.
