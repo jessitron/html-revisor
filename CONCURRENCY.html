@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-hrv-next="371" lang="en">
+<html data-hrv-next="383" lang="en">
   <head>
     <meta charset="utf-8">
     <title>html-revisor: concurrent changes, the plan</title>
@@ -70,7 +70,7 @@
       <p data-hrv="18" class="note">
         Each step is of use alone, and each leaves the tool working.
       </p>
-      <svg data-hrv="19" id="here" viewBox="0 0 900 150" role="img" aria-label="The trail of steps. Steps 1, 2, and 3 are built and on main. You are here: between step 3 and step 3b, with nothing released yet. Steps 3b, 4, and 5 are ahead.">
+      <svg data-hrv="19" id="here" viewBox="0 0 900 150" role="img" aria-label="The trail of steps. Steps 1, 2, and 3 are released, in v0.2.0. You are here: between step 3 and step 3b. Step 3b is next; steps 4 and 5 are ahead.">
         <path data-hrv="20" class="think" d="M70 90 L370 90"></path>
         <path data-hrv="21" class="lane" d="M370 90 L830 90"></path>
         <circle data-hrv="22" class="tile-agent" cx="70" cy="90" r="9"></circle>
@@ -85,12 +85,12 @@
         <text data-hrv="31" x="530" y="120" text-anchor="middle">3b. Turns use it</text>
         <text data-hrv="32" x="680" y="120" text-anchor="middle">4. Server owns the page</text>
         <text data-hrv="33" x="830" y="120" text-anchor="middle">5. Not shown</text>
-        <text data-hrv="34" x="220" y="140" text-anchor="middle" class="agent-text">built, on main</text>
-        <text data-hrv="35" x="530" y="140" text-anchor="middle" class="muted">proposed</text>
+        <text data-hrv="34" x="220" y="140" text-anchor="middle" class="agent-text">released in v0.2.0</text>
+        <text data-hrv="35" x="530" y="140" text-anchor="middle" class="muted">next</text>
         <text data-hrv="36" x="755" y="140" text-anchor="middle" class="muted">waiting</text>
         <path data-hrv="37" class="tile-you" d="M450 78 L438 52 L462 52 z"></path>
         <text data-hrv="38" x="450" y="24" text-anchor="middle" class="you-text">You are here</text>
-        <text data-hrv="39" x="450" y="42" text-anchor="middle" class="muted">nothing released yet</text>
+        <text data-hrv="39" x="450" y="42" text-anchor="middle" class="muted">steps 1 to 3 released</text>
       </svg>
       <table data-hrv="40">
         <thead>
@@ -110,7 +110,7 @@
             <td data-hrv="49">
               The server remembers what you acked. No change to how the agent works. <a data-hrv="50" href="NOTICES-DESIGN.html">NOTICES-DESIGN.html</a>
             </td>
-            <td data-hrv="51" class="state-done">On main. Not released.</td>
+            <td data-hrv="51" class="state-done">Released in v0.2.0.</td>
           </tr>
           <tr data-hrv="52">
             <td data-hrv="53">2. The agent's command</td>
@@ -120,7 +120,7 @@
             <td data-hrv="55">
               <code>change.mjs</code>, the tab swapping in content it didn't save, and the skill telling the agent to stop editing the file.
             </td>
-            <td data-hrv="56" class="state-done">On main. Not released.</td>
+            <td data-hrv="56" class="state-done">Released in v0.2.0.</td>
           </tr>
           <tr data-hrv="57">
             <td data-hrv="58">3. Your words always land</td>
@@ -128,7 +128,7 @@
               A directive saves whatever happened to the content. An Announcement reports your box session and nothing of the agent's.
             </td>
             <td data-hrv="60">The box session as one change, in the server.</td>
-            <td data-hrv="61" class="state-done">On main. Not released.</td>
+            <td data-hrv="61" class="state-done">Released in v0.2.0.</td>
           </tr>
           <tr data-hrv="62">
             <td data-hrv="63">3b. Turn-taking uses it</td>
@@ -138,7 +138,7 @@
             <td data-hrv="66">
               Two verbs on the command, content on a directive's Announcement, and the skill's instructions in iterate-on-docs.
             </td>
-            <td data-hrv="67">Proposed. Waiting on your say.</td>
+            <td data-hrv="67">Next. You said yes.</td>
           </tr>
           <tr data-hrv="68">
             <td data-hrv="69">4. The server owns the page</td>
@@ -148,7 +148,7 @@
             <td data-hrv="72">
               The big one: the domain's new centre. Replies can come out from behind their flag after it.
             </td>
-            <td data-hrv="73">Waiting on the release of steps 1 to 3.</td>
+            <td data-hrv="73">Waiting on the release of step 3b.</td>
           </tr>
           <tr data-hrv="74">
             <td data-hrv="75">5. Marked, not shown</td>
@@ -201,13 +201,23 @@
         </thead>
         <tbody>
           <tr data-hrv="106">
-            <td data-hrv="107">Steps 1 to 3, and 3b if you say yes</td>
-            <td data-hrv="108">Minor, as one release</td>
+            <td data-hrv="107">Steps 1 to 3</td>
+            <td data-hrv="108">Minor: v0.2.0, released.</td>
             <td data-hrv="109">
               Nothing breaks: an agent that edits the file works as before. After the agent's turn you see green crop marks on what it changed. Announcements gain fields and stop echoing the agent's changes.
             </td>
             <td data-hrv="110">
-              Without 3b: the hand-off tells you about green crop marks and the ack, and nothing changes for the agent. With 3b: the agent finds directives and changes the page through the command, and edits the file only when no server is running.
+              None. The hand-off names nothing of green crop marks or the command, so the agent edits the file as before.
+            </td>
+          </tr>
+          <tr data-hrv="371">
+            <td data-hrv="372">Step 3b</td>
+            <td data-hrv="373">Minor, its own release</td>
+            <td data-hrv="374">
+              Nothing breaks: an agent that edits the file works as before. You see the agent's changes arrive with no reload.
+            </td>
+            <td data-hrv="375">
+              The agent lists directives, changes the page, and takes each directive off through the command. It edits the file only when no server is running. The hand-off tells you about green crop marks and the ack.
             </td>
           </tr>
           <tr data-hrv="111">
@@ -245,6 +255,13 @@
           </tr>
         </thead>
         <tbody>
+          <tr data-hrv="376">
+            <td data-hrv="377">3b before step 4?</td>
+            <td data-hrv="378">
+              Yes. 3b is built and run in a loop, released as a minor version of its own, and then step 4's design gets a pass on this page before it is built.
+            </td>
+            <td data-hrv="379">3b</td>
+          </tr>
           <tr data-hrv="129">
             <td data-hrv="130">Who writes the live file?</td>
             <td data-hrv="131">
@@ -318,7 +335,7 @@
           <tr data-hrv="169">
             <td data-hrv="170">Version: a number or a hash?</td>
             <td data-hrv="171">
-              Both: a number that counts up, which the writers use, and the hash kept inside the server as a check. <a data-hrv="172" href="#questions">A question</a> asks to change this to the hash alone.
+              The hash, and it is called the version: the one thing handed to the agent and the tab. It names the content, so it holds through a restart. The log in the server knows which of two versions came first. Telemetry carries a number too, counting along the log; a restart starts it over.
             </td>
             <td data-hrv="173">4</td>
           </tr>
@@ -332,9 +349,9 @@
           <tr data-hrv="178">
             <td data-hrv="179">You edit content the agent changed, unseen?</td>
             <td data-hrv="180">
-              Yours wins, and the agent's change is passed over. <a data-hrv="181" href="NOTICES-DESIGN.html#not-shown">Marked, not shown</a>
+              Yours wins, and the agent's change is passed over. <a data-hrv="181" href="NOTICES-DESIGN.html#not-shown">Marked, not shown</a>. Until then your edit is refused: the box says so once, keeps your text to copy, and your directive in that box still saves.
             </td>
-            <td data-hrv="182">5</td>
+            <td data-hrv="182">3 for now, 5</td>
           </tr>
         </tbody>
       </table>
@@ -529,7 +546,7 @@
               Of a scope: what its content was after its last change. A turn doesn't move it.
             </td>
             <td data-hrv="320">
-              In the code as the base, a hash of the scope's content. <a data-hrv="321" href="#questions">A question</a> asks whether it becomes a number.
+              A hash of the scope's content, called the base in the code today. The log knows which of two came first. <a data-hrv="321" href="#decided">Decided</a>
             </td>
           </tr>
           <tr data-hrv="322">
@@ -598,36 +615,17 @@
       <p data-hrv="355" class="note">
         Answer on the question, or change my guess where it's wrong. Questions about notices are in <a data-hrv="356" href="NOTICES-DESIGN.html#questions">NOTICES-DESIGN.html</a>.
       </p>
-      <div data-hrv="357" class="question">
-        <p data-hrv="358">
-          Shall I build <a data-hrv="359" href="#step-3b">step 3b</a> before the release?
-        </p>
-        <p data-hrv="360" class="guess">
-          My guess is yes. The order I'd take: build 3b here; change the skill's instructions; we run a loop on it; I release steps 1 to 3b as one minor version. Then step 4's design gets a pass on this page before I build it.
-        </p>
-      </div>
-      <div data-hrv="361" class="question">
-        <p data-hrv="362">
-          Should the version stay a hash for good? Today it is a hash in every place a version is handed over: Announcements, <code>read</code>, the answers to the command, and <code>saw</code>. <a data-hrv="363" href="#decided">Decided</a> says step 4 turns it into a number, with the hash kept inside the server.
-        </p>
-        <p data-hrv="364" class="guess">
-          My guess: keep the hash as the one thing handed around, and call it the version. A number counts along the log, and the log lives in the server's memory, so a restart starts the count again and a version 3 the agent still holds would name different content. A hash names the content itself, so it holds through a restart. The log can number its changes for order and for cause, and those numbers are change IDs, not versions. One cost: with a hash, <code>saw</code> can say “differs from <code>version</code>” and can't say “older than”.
-        </p>
-      </div>
-      <div data-hrv="365" class="question">
-        <p data-hrv="366">
-          A content edit of yours on a scope the agent changed while your directive box was open is refused, for now. You decided your edit wins and the agent's is passed over; that is step 5.
-        </p>
-        <p data-hrv="367" class="guess">
-          Until step 5 the box says once that the edit didn't save, keeps your text in the field to copy, and your directive in that box still saves. If that bites in real use, I can pull “your edit wins” forward ahead of step 4.
-        </p>
-      </div>
       <div data-hrv="368" class="question">
         <p data-hrv="369">
-          Do the fields on an Announcement read right? <code>version</code> is the scope's version after your box session. <code>saw</code> is the version you were looking at when you wrote a directive; I made that name up.
+          Do the fields on an Announcement read right? They are documented in the README, under <a data-hrv="380" href="https://github.com/jessitron/html-revisor#run">Run</a> and in the <a data-hrv="381" href="https://github.com/jessitron/html-revisor#contract-with-iterate-on-docs">Contract</a>. Here is yours from this loop, on the hash question:
         </p>
+        <pre data-hrv="382"><code>{"page": "/CONCURRENCY.html", "id": "364", "element": "p",
+ "heading": "Questions for you",
+ "directive": {"before": "", "after": "as long as we can get from a hash to …"},
+ "thread": "dc13bed79ce5",
+ "saw": "bf88db74f7d5", "version": "bf88db74f7d5"}</code></pre>
         <p data-hrv="370" class="guess">
-          Both are built with these names. Say if one should change.
+          <code>version</code> is the scope's version when you pressed Done. <code>saw</code> is the version the tab showed when you wrote, so when the two differ, your words are about older content. I made up <code>saw</code>. Say if a name should change.
         </p>
       </div>
     </section>
