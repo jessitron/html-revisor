@@ -17,8 +17,8 @@ Children:
 - **Rich edits through beforeinput.** ⌘B/⌘I write `<strong>`/`<em>` through `execCommand('insertHTML')`, which keeps native undo. Enter makes a new paragraph or list item with no copied `data-hrv`. Set `defaultParagraphSeparator` to `p`. Paste becomes plain text. Refuse every other `format*` input type. ⌘K for a link.
 - **Click is a caret; the pencil opens the directive.** Clicking a block puts a caret in it, and the html-revisor pencil pops up at its edge. Clicking the pencil opens the directive box.
 - **Hotkey for review mode.** Review mode (`setReviewing` in `client.js`, switched today by clicking the docket) becomes directive mode: a click opens a directive box, as now. With review off, a click is a caret. Add a hotkey to switch, like comment mode in claude.ai artifacts. Open question for Jess: which mode is the default?
-- **Keep markdown as "edit source".** The markdown box stays, behind an action, for structural edits bigger than the rich edits cover.
-- **Scopes contenteditable can't reach.** SVG `<text>`: an input positioned over the label. Images: a popover for alt and src. Links: a popover for href, while the text edits in place.
+- **Switch a block between in place and markdown.** ⌘/ (or a button above the focused block) turns that one block into its markdown, right where it sits, and back again. This covers structural edits bigger than the rich edits do. Prototyped as experiment 6.
+- **Scopes contenteditable can't reach.** SVG `<text>`: an input positioned over the label, at its scaled font size and `text-anchor` (prototyped as experiment 5; Jess: "super important"). Images: a popover for alt and src. Links: a popover for href, while the text edits in place.
 
 ## Directives on a phrase
 
