@@ -125,7 +125,7 @@ function boxSessions() {
   };
 }
 
-// What you have seen of each page, in memory: each scope's content as you last saw it
+// What you have seen of each page, in memory: each unit's content as you last saw it
 // (domain/notices.mjs). The first read of a page takes it as seen, whole; your own changes
 // through the tab and your acks add to it. A restart forgets. Call these in the file's turn.
 // notices(file, document): the notices on the page now, the page taken as seen if it's the first.
@@ -306,7 +306,7 @@ async function route(req, res, config) {
 // GET: format on disk (which assigns element IDs), then serve a copy with the threads lifted
 // out into JSON: each element's directive, its open turn, and the settled turns of each thread
 // that has a reply. Also the base of every element so the tab can send it back with a change,
-// the markdown of every scope for the box to edit, and each scope's markdown at the last
+// the markdown of every editable scope for the box to edit, and each one's markdown at the last
 // commit, for Revert. And the notices: what changed since you last saw it.
 async function getPage(res, file, urlPath, { author, replies, telemetry, inTurn, live, seen, texts }) {
   const span = trace.getActiveSpan();
