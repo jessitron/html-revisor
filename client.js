@@ -237,7 +237,7 @@
     var o = layerOrigin();
     var els = [];
     function add(tile, id, second) {
-      var el = elementFor(id);
+      var el = shownAs(id);
       var rect = el && el.getBoundingClientRect();
       if (!rect || isHidden(rect)) { tile.style.display = 'none'; return; }
       els.push({ tile: tile, el: el, rect: rect, second: second });
@@ -512,7 +512,7 @@
 
   function positionBox() {
     if (!box) return;
-    var el = elementFor(boxId);
+    var el = shownAs(boxId);
     if (!el) return;
     var r = el.getBoundingClientRect();
     if (isHidden(r)) return;
@@ -565,7 +565,7 @@
     positionMarkers();
     positionNotices();
     positionBox();
-    positionCrop(selectedCrop, box ? elementFor(boxId) : null);
+    positionCrop(selectedCrop, box ? shownAs(boxId) : null);
     positionHover();
   }
 
@@ -1036,6 +1036,7 @@
     }
     if (box && !elementFor(boxId)) dropBox();
     else if (box) {
+      seatInPage();   // the field in the page stands in for the new element too
       box.querySelector('.hrv-what').textContent = describe(elementFor(boxId));
       box.hrvSyncActions();   // a scope that moved to a new ID has no commit to revert to
     }
@@ -1378,6 +1379,7 @@
       plans.push({ el: el, root: root });
     });
     plans.forEach(function (p) { swapOne(p.el, p.root, kept); });
+    if (plans.length) seatInPage();
     // A page that lost track keeps its bases, so no save lands on content it doesn't show.
     var stale = keepBasesOf(held);
     for (var h in stale) heldBases[h] = true;
@@ -1554,6 +1556,9 @@
   // Clear's hotkey: Option-Command-Backspace (Ctrl+Alt+Backspace elsewhere). In a textarea,
   // ⌘⌫ and ⌥⌫ delete text, and the browser takes ⌘⇧⌫; nothing claims this one.
   var CLEAR_KEY = MAC ? '⌥⌘⌫' : 'Ctrl+Alt+Backspace';
+  // The Content field's place: ⌘/ (Ctrl+/ elsewhere) moves it into the page and back.
+  var PLACE_KEY = MAC ? '⌘/' : 'Ctrl+/';
+  var IN_PAGE = 'In page', RENDER = 'Render';
   var statusTimer = null;
 
   // The box footer's words: the hint, or the save status while one is current.
@@ -1637,6 +1642,7 @@
   // Close the box without committing: its element is gone, and its directive with it.
   function dropBox() {
     clearTimeout(statusTimer);
+    if (inPage) leavePage();
     box.remove();
     box = null;
     boxId = null;
@@ -1644,6 +1650,94 @@
     boxSent = '';
     positionCrop(selectedCrop, null);
     positionHover();
+  }
+
+  // ---- markdown in the page ----
+  // ⌘/ or the In page button moves the open box's Content field into the page, where its
+  // element sits: the element hides, and the field takes its place, its size, and its font, and
+  // grows with the text. It is the same field, so it saves as it does in the box, Revert and a
+  // refusal included. ⌘/ again, Escape, or Render puts it back in the box, and the element
+  // shows again, as the last save's answer made it. The box stays open for the directive.
+  // One block at a time: the rest of the page doesn't change. A table cell and an SVG element
+  // stay in the box: a field can't sit in their place.
+  var inPage = false;       // the open box's Content field is in the page
+  var HIDDEN = 'data-hrv-in-markdown';   // on the element the field stands in for; client.css hides it
+
+  function isPlaceKey(e) {
+    return e.key === '/' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
+  }
+
+  function canGoInPage(el) {
+    return !!el && !el.closest('svg') && el.localName !== 'td' && el.localName !== 'th';
+  }
+
+  // Where the box's element shows: the field, while it stands in for the element.
+  function shownAs(id) {
+    return inPage && id === boxId ? box.hrvContent.field : elementFor(id);
+  }
+
+  function switchPlace() {
+    if (!box || !box.hrvContent) return;
+    var field = box.hrvContent.field;
+    if (inPage) {
+      leavePage();
+      // The last edit goes out now, so the element shows it soon.
+      if (saveTimer) saveNow();
+    } else {
+      var el = elementFor(boxId);
+      if (!canGoInPage(el)) return;
+      wearElement(field, el);
+      field.id = 'hrv-in-page';
+      inPage = true;
+      seatInPage();
+    }
+    fit(field);
+    box.hrvSyncActions();
+    field.focus({ preventScroll: true });
+    field.setSelectionRange(field.value.length, field.value.length);
+    schedulePosition();
+  }
+
+  // The field takes the element's box and type: its width, its height as the least, its margins
+  // and padding, and its font, so the markdown sits where the text did.
+  var WORN = ['font-family', 'font-size', 'font-style', 'font-weight', 'line-height', 'letter-spacing',
+    'color', 'text-align', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+    'padding-top', 'padding-right', 'padding-bottom', 'padding-left'];
+  function wearElement(field, el) {
+    var cs = getComputedStyle(el);
+    WORN.forEach(function (p) {
+      var v = cs.getPropertyValue(p);
+      if (v) field.style.setProperty(p, v);
+    });
+    var r = el.getBoundingClientRect();
+    var inline = /^inline/.test(cs.getPropertyValue('display') || '');
+    field.style.setProperty('display', inline ? 'inline-block' : 'block');
+    if (r.width) field.style.setProperty('width', (inline ? Math.max(r.width, 240) : r.width) + 'px');
+    if (r.height) field.style.setProperty('min-height', r.height + 'px');
+  }
+
+  // The field sits just before its element, and the element hides. A save's answer and a swap
+  // put in a new element, or move nodes around the field; this puts it back.
+  function seatInPage() {
+    if (!inPage) return;
+    var field = box.hrvContent.field, el = elementFor(boxId);
+    if (!el) return;
+    var typing = document.activeElement === field;
+    if (field.nextSibling !== el) el.parentNode.insertBefore(field, el);
+    el.setAttribute(HIDDEN, '');
+    if (typing && document.activeElement !== field) field.focus({ preventScroll: true });
+  }
+
+  // The field goes back under its label in the box, and the element shows again.
+  function leavePage() {
+    var c = box.hrvContent;
+    inPage = false;
+    c.field.removeAttribute('id');
+    c.field.removeAttribute('style');
+    c.label.parentNode.insertBefore(c.field, c.label.nextSibling);
+    Array.prototype.forEach.call(document.querySelectorAll('[' + HIDDEN + ']'), function (el) {
+      el.removeAttribute(HIDDEN);
+    });
   }
 
   // Replace a field's text as if typed: it saves like typing, and the browser's undo takes it back.
@@ -1744,6 +1838,7 @@
     // Revert when the content differs from the last commit, Clear when there is a directive.
     var textArea = null;
     var revertButton = null;
+    var placeButton = null;   // In page, or Render: where the Content field sits (switchPlace)
     if (isScope(id)) {
       textArea = document.createElement('textarea');
       textArea.className = 'hrv-text';
@@ -1761,8 +1856,27 @@
       revertButton = fieldAction('Revert', 'Put back the content this had at the last commit', function () {
         revert(textArea, boxId);
       });
-      box.appendChild(label('Content', revertButton));
+      placeButton = fieldAction(IN_PAGE, '', function () { switchPlace(); });
+      var contentLabel = label('Content', placeButton, revertButton);
+      box.appendChild(contentLabel);
       box.appendChild(textArea);
+      box.hrvContent = { field: textArea, label: contentLabel, place: placeButton };
+      // In the page, the field is outside the box, so it takes the keys the box would: ⌘/ and
+      // Escape put it back, ⌘↵ closes the box. Its keys stay away from the page's shortcuts too.
+      ['keydown', 'keyup', 'keypress'].forEach(function (type) {
+        textArea.addEventListener(type, function (e) {
+          if (!inPage) return;
+          e.stopPropagation();
+          if (type !== 'keydown') return;
+          if (e.key === 'Escape' || isPlaceKey(e)) {
+            e.preventDefault();
+            switchPlace();
+          } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            closeBox('key');
+          }
+        });
+      });
     }
 
     // Once the agent has replied, the thread shows above your field, and what you type is your
@@ -1795,6 +1909,9 @@
       } else if (e.key === 'Backspace' && e.altKey && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         clearDirective(ta);
+      } else if (isPlaceKey(e)) {
+        e.preventDefault();
+        switchPlace();
       } else {
         wrapTab(e);
       }
@@ -1802,6 +1919,11 @@
 
     function syncActions() {
       if (revertButton) revertButton.hidden = typeof committed[boxId] !== 'string' || textArea.value === committed[boxId];
+      if (placeButton) {
+        placeButton.hidden = !inPage && !canGoInPage(elementFor(boxId));
+        placeButton.textContent = inPage ? RENDER : IN_PAGE;
+        placeButton.title = (inPage ? 'Show it rendered, and its markdown back here' : 'Edit the markdown where it sits on the page') + ' (' + PLACE_KEY + ')';
+      }
       clearButton.hidden = ta.value.trim() === '';
     }
     box.hrvSyncActions = syncActions;
@@ -1870,11 +1992,19 @@
     ta.setSelectionRange(ta.value.length, ta.value.length);
   }
 
-  function label(text, action) {
+  // A field's label line: its name, then its actions at the right.
+  function label(text) {
     var div = document.createElement('div');
     div.className = 'hrv-label';
     div.textContent = text;
-    if (action) div.appendChild(action);
+    var actions = Array.prototype.slice.call(arguments, 1);
+    if (actions.length === 1) div.appendChild(actions[0]);
+    else if (actions.length) {
+      var group = document.createElement('span');
+      group.className = 'hrv-actions';
+      actions.forEach(function (a) { group.appendChild(a); });
+      div.appendChild(group);
+    }
     return div;
   }
 

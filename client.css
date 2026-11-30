@@ -1,5 +1,6 @@
 /* html-revisor client styles. The tool draws over the page and never styles it: page elements
-   get no classes, and the only rules that reach them set the cursor.
+   get no classes, and the only rules that reach them set the cursor, and hide the one element
+   whose markdown you edit in the page.
    The server inlines this file into every page it serves; DESIGN.html links it.
    Components are scoped to #hrv-layer, the layer the client script adds, or to .hrv-layer,
    for showing them in a document. :is() keeps the ID's specificity, so page CSS can't win. */
@@ -47,6 +48,18 @@
    A link keeps its pointer. A field and its label are the page's to click, and keep their cursors. */
 html:not([data-hrv-review="off"]) [data-hrv]:not(html, body):not([data-no-revise], [data-no-revise] *, input, textarea, select, label:has(input, textarea, select)) { cursor: copy !important; }
 :where(html:not([data-hrv-review="off"]) [data-no-revise]:not(:any-link)) { cursor: auto; }
+
+/* Markdown in the page (⌘/): the box's Content field moves into the page in place of its
+   element, which hides. The field wears the element's font, size, margins and padding (the
+   client sets them on it); these rules take away what the page's own textarea styles would add.
+   A dashed accent rule says it's the tool's field, solid while you type. */
+[data-hrv-in-markdown] { display: none !important; }
+textarea#hrv-in-page {
+  box-sizing: border-box; max-width: none; max-height: none; border: 0; border-radius: 0; box-shadow: none;
+  background: transparent; resize: none; overflow: hidden; white-space: pre-wrap; cursor: text;
+  outline: 1px dashed var(--hrv-accent); outline-offset: 2px;
+}
+textarea#hrv-in-page:focus { outline-style: solid; }
 
 /* Reset everything inside the layer so the page's CSS cannot leak in. */
 #hrv-layer { all: initial; display: block; position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 2147483647; }
@@ -219,6 +232,8 @@ html:not([data-hrv-review="off"]) [data-hrv]:not(html, body):not([data-no-revise
    Hidden, it keeps its space, so the box doesn't change size when it appears. */
 :is(#hrv-layer, .hrv-layer) .hrv-btn.hrv-field-action { padding: 0; font-size: 12px; text-transform: none; letter-spacing: 0; }
 :is(#hrv-layer, .hrv-layer) .hrv-btn.hrv-field-action[hidden] { visibility: hidden; }
+/* Two actions on one line (In page and Revert on Content) sit together at the right. */
+:is(#hrv-layer, .hrv-layer) .hrv-actions { display: flex; gap: 12px; }
 
 /* The docket: bottom right of the window. Icon and count switch review mode; the arrows step through
    the directives. A save error or the stale-file warning sits on top, in the error color. */
