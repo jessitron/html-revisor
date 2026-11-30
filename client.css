@@ -250,7 +250,7 @@ textarea#hrv-in-page:focus { outline-style: solid; }
   width: 100%; box-sizing: border-box; padding: 4px 6px; font: var(--hrv-font);
   border: 1px solid var(--hrv-line); background: var(--hrv-field); color: var(--hrv-text);
 }
-:is(#hrv-layer, .hrv-layer) .hrv-image-ask input:focus { border-color: var(--hrv-accent); outline: 1px solid var(--hrv-accent); outline-offset: -1px; }
+:is(#hrv-layer, .hrv-layer) .hrv-image-ask input:is(:focus, [data-focus]) { border-color: var(--hrv-accent); outline: 1px solid var(--hrv-accent); outline-offset: -1px; }
 :is(#hrv-layer, .hrv-layer) .hrv-image-ask input::placeholder { color: var(--hrv-muted); }
 /* An svg label's field lies over the label, in its type at its drawn size (client.js sets
    those), with the dashed rule text edited in place wears; the label hides under it. */

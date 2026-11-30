@@ -70,7 +70,7 @@
           <tr>
             <td>What is a text scope?</td>
             <td>
-              An editable scope whose text edits where it sits on the page: a <code>p</code>, <code>h1</code>–<code>h6</code>, <code>li</code>, <code>dt</code>, <code>dd</code>, <code>td</code>, <code>th</code>, <code>pre</code>, <code>figcaption</code>, or <code>caption</code> holding phrasing content only: text, inline markup, <code>br</code>, <code>img</code>. A list item holding a list, a cell holding a table, and a block holding an <code>svg</code> or a field edit as markdown alone. <code>textScope</code> in <code>domain/scopes.mjs</code> holds the rule, and <code>client.js</code> the same one.
+              An editable scope whose text edits where it sits on the page: a <code>p</code>, <code>h1</code>–<code>h6</code>, <code>li</code>, <code>dt</code>, <code>dd</code>, <code>td</code>, <code>th</code>, <code>pre</code>, <code>figcaption</code>, or <code>caption</code> holding phrasing content only: text, inline markup, <code>br</code>, <code>img</code>; or such a link that no text scope holds, as in a nav, whose <code>⌘K</code> edits its own <code>href</code>. A link in a paragraph edits with the paragraph. A list item holding a list, a cell holding a table, and a block holding an <code>svg</code> or a field edit as markdown alone. <code>textScope</code> in <code>domain/scopes.mjs</code> holds the rule, and <code>client.js</code> the same one.
             </td>
             <td data-no-revise>
               <a href="#a1">A1</a>, <a href="#b2">B2</a>, <a href="#c1">C1</a>, <a href="#c6">C6</a>, <a href="#c11">C11</a>
@@ -89,6 +89,20 @@
               The element's inner HTML, through an allowlist on the server (<code>cleanEdit</code> in <code>domain/html-edits.mjs</code>): <code>b</code> and <code>i</code> become <code>strong</code> and <code>em</code>; a block the browser made gives up its tag, and a <code>&lt;br&gt;</code> stands where it began; on an element without an ID, <code>style</code> comes off, and a bare <code>span</code> or a <code>font</code> gives up its tag; trailing <code>&lt;br&gt;</code>s and edge whitespace go; an <code>&amp;nbsp;</code> beside whitespace or at a line's edge becomes a space, and one between two words stays. In a <code>pre</code>, a <code>&lt;br&gt;</code> is a newline and <code>&amp;nbsp;</code> stays. The scope keeps its tag, attributes, ID, and directive, and an element inside that keeps its ID keeps the file's attributes. Blank text saves nothing.
             </td>
             <td data-no-revise><code>test/html-edits.test.mjs</code></td>
+          </tr>
+          <tr>
+            <td>Editing an svg label</td>
+            <td>
+              In edit mode a click on a <code>&lt;text&gt;</code> holding only text lays a field over it, in its font at its drawn size, its fill, aligned and growing from its <code>text-anchor</code>; the label hides under it. Enter, a click away, or the pencil saves; <code>Esc</code> leaves it. It saves as an edit in place does, its text escaped, so the label keeps its tag, attributes, ID, and directive (<code>svgLabel</code> in <code>domain/scopes.mjs</code>). A label holding a <code>&lt;tspan&gt;</code> edits as markdown in the box.
+            </td>
+            <td data-no-revise><code>test/client-scope-fields.test.mjs</code>, <code>test/attributes-save.test.mjs</code></td>
+          </tr>
+          <tr>
+            <td>Editing an image</td>
+            <td>
+              In edit mode a click on an image, in a paragraph or not, opens a popover with its <code>alt</code> and <code>src</code>. They save as attributes, set in place, the rest of the tag as it was (<code>saveAttributes</code> in <code>domain/html-edits.mjs</code>). An empty <code>alt</code> saves; an empty <code>src</code> doesn't.
+            </td>
+            <td data-no-revise><code>test/client-scope-fields.test.mjs</code>, <code>test/attributes-save.test.mjs</code></td>
           </tr>
           <tr>
             <td>What can't you pick?</td>

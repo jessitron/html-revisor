@@ -604,6 +604,42 @@
         </p>
       </div>
     </div>
+    <h2 id="own-field">Labels and images</h2>
+    <p class="note">
+      In edit mode an SVG label and an image edit in a field of their own, and the box waits behind the pencil, as for text in place. A label's field, <code>.hrv-label-ask</code>, lies over the label, which hides: no background and no border, the label's font at its drawn size and its fill, aligned as its <code>text-anchor</code> says and growing from there, with the accent rule text in place wears. It reads as typing into the drawing. An image's popover, <code>.hrv-image-ask</code>, sits under the image in the material, its two fields named on their left, the one you type in edged in the accent. Enter or a click away saves; Esc leaves it.
+    </p>
+    <div class="row">
+      <div>
+        <div class="stage" style="height: 160px;">
+          <svg viewBox="0 0 200 60" width="300" height="90" style="display: block; margin: 20px 0 0 20px;">
+            <rect x="40" y="10" width="120" height="40" rx="6" fill="#e7f0ff" stroke="#4a6fa5"></rect>
+            <text x="100" y="35" text-anchor="middle" font-size="14" fill="#1d3557" font-family="Georgia, serif" data-hrv-relabel>Ingest</text>
+          </svg>
+          <div class="hrv-layer">
+            <div class="hrv-marker" title="Leave a directive" style="left: 66px; top: 32px;"></div>
+            <input type="text" class="hrv-label-ask" aria-label="Label" value="Ingest and stor" style="font: 21px Georgia, serif; color: #1d3557; text-align: center; width: 170px; height: 26px; left: 85px; top: 59px;">
+          </div>
+        </div>
+        <p class="note">
+          A centered label, its field over it at the size the drawing scales it to. The label stays hidden until the field goes.
+        </p>
+      </div>
+      <div>
+        <div class="stage" style="height: 200px;">
+          <img src="design/cat-on-table.png" alt="a cat on a table" width="112" height="79" style="display: block; margin: 16px 0 0 28px;">
+          <div class="hrv-layer">
+            <div class="hrv-marker" title="Leave a directive" style="left: 6px; top: 16px;"></div>
+            <div class="hrv-image-ask" style="left: 28px; top: 100px;">
+              <label><span>Alt text</span><input type="text" name="alt" placeholder="What the image shows" value="a cat on a table" data-focus></label>
+              <label><span>Source</span><input type="text" name="src" placeholder="picture.png or https://…" value="design/cat-on-table.png"></label>
+            </div>
+          </div>
+        </div>
+        <p class="note">
+          An image's popover: its alt text and its source.
+        </p>
+      </div>
+    </div>
     <h2 id="step-up">Stepping up</h2>
     <p class="note">
       A click opens the box on the innermost scope you hit. Under the header, <code>.hrv-up</code> names it, then each scope that holds it, out to the one under body; a table row is no scope, so it isn't there. Each tag is a step (<code>.hrv-up-step</code>): hovered, its element wears hover's crop marks; clicked, the box moves to it, Done on the one you leave. The box's own wears the accent rule. ⌥⌘↑ (Ctrl+Alt+↑ elsewhere) steps out, ⌥⌘↓ back in; the bar keeps what you hit, so you can. A directive you wrote in this box goes with it, and the element you leave keeps what it had. With the Content field in the page, the new scope's goes in the page too, where it can. The steps take no Tab stop, and with nothing to step to, the bar hides.
