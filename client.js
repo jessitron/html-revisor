@@ -192,10 +192,10 @@
     positionHover();
   }
 
-  // Over a marker or a check tile, its element shows crop marks too.
+  // Over a marker, a check tile, or a scope on the box's bar, its element shows crop marks too.
   document.addEventListener('mouseover', function (e) {
     if (!inLayer(e.target)) { setHover(targetElement(e.target)); return; }
-    var marker = e.target.closest('.hrv-marker, .hrv-seen');
+    var marker = e.target.closest('.hrv-marker, .hrv-seen, .hrv-up-step');
     setHover(marker ? elementFor(marker.getAttribute('data-for')) : null);
   }, true);
 
@@ -1041,6 +1041,7 @@
       seatInPage();   // the field in the page stands in for the new element too
       box.querySelector('.hrv-what').textContent = describe(elementFor(boxId));
       box.hrvSyncActions();   // a scope that moved to a new ID has no commit to revert to
+      syncBar();
     }
     updateDocket();
     schedulePosition();
@@ -1381,7 +1382,10 @@
       plans.push({ el: el, root: root });
     });
     plans.forEach(function (p) { swapOne(p.el, p.root, kept); });
-    if (plans.length) seatInPage();
+    if (plans.length) {
+      seatInPage();
+      syncBar();
+    }
     // A page that lost track keeps its bases, so no save lands on content it doesn't show.
     var stale = keepBasesOf(held);
     for (var h in stale) heldBases[h] = true;
@@ -1561,6 +1565,9 @@
   // The Content field's place: ⌘/ (Ctrl+/ elsewhere) moves it into the page and back.
   var PLACE_KEY = MAC ? '⌘/' : 'Ctrl+/';
   var IN_PAGE = 'In page', RENDER = 'Render';
+  // Stepping the box out to the scope that holds its element, and back in: ⌥⌘↑ and ⌥⌘↓
+  // (Ctrl+Alt+↑ and ↓ elsewhere). A textarea gives ⌘↑ and ⌥↑ to the caret; nothing claims these.
+  var UP_KEY = MAC ? '⌥⌘↑' : 'Ctrl+Alt+↑', DOWN_KEY = MAC ? '⌥⌘↓' : 'Ctrl+Alt+↓';
   var statusTimer = null;
 
   // The box footer's words: the hint, or the save status while one is current.
@@ -1742,6 +1749,105 @@
     });
   }
 
+  // ---- stepping up ----
+  // The box's bar names the element you hit, then each scope that holds it, out to the one
+  // under body; a table row is no scope, so it isn't there. A click on one, or ⌥⌘↑ and ⌥⌘↓,
+  // moves the box to it: Done on the one you leave, a new box on the one you pick. The bar keeps
+  // what you hit, so you can step back in. A directive you write in the box goes with it; the
+  // directive its element had stays. With the Content field in the page, the field goes in the
+  // page for the new scope too, where it can.
+  var boxHit = null;        // ID of the element the open box's bar starts from: the one you hit
+
+  function isStepKey(e) {
+    return (e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.altKey && (e.metaKey || e.ctrlKey) && !e.shiftKey;
+  }
+
+  // The scopes from el outward: el, then each element with an ID that holds it, short of body.
+  function scopesOut(el) {
+    var out = [];
+    for (var a = el; a && a.nodeType === 1 && a !== document.body && a !== document.documentElement; a = a.parentNode) {
+      if (a.hasAttribute('data-hrv') && a.localName !== 'tr') out.push(a);
+    }
+    return out;
+  }
+
+  // The bar's scopes. When a save took the element you hit away, the bar starts at the box's own.
+  function boxScopes() {
+    var at = elementFor(boxId), hit = elementFor(boxHit);
+    if (!hit || !at.contains(hit)) {
+      boxHit = boxId;
+      hit = at;
+    }
+    return scopesOut(hit);
+  }
+
+  // dir 1 steps out to the scope that holds this one, -1 back in toward what you hit.
+  function stepScope(dir) {
+    if (!box) return;
+    var scopes = boxScopes();
+    var to = scopes[scopes.indexOf(elementFor(boxId)) + dir];
+    if (to) moveBox(to.getAttribute('data-hrv'));
+  }
+
+  // What the directive field holds past what it opened with: what you wrote in this box.
+  function draftOf(ta) {
+    var start = box.hrvStart, now = ta.value;
+    if (now.length <= start.length || now.slice(0, start.length) !== start) return '';
+    var rest = now.slice(start.length).replace(/^[ \t]*\n/, '');
+    return rest.trim() ? rest : '';
+  }
+
+  // Type into a field as the box does: its input handler saves.
+  function setField(ta, text) {
+    ta.value = text;
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function moveBox(toId) {
+    if (!box || toId === boxId || !elementFor(toId)) return;
+    var hit = boxHit, wasInPage = inPage;
+    var ta = box.querySelector('textarea.hrv-directive');
+    var draft = draftOf(ta);
+    if (draft) setField(ta, box.hrvStart);   // the element you leave keeps what it had
+    closeBox('step');
+    openBox(toId, hit);
+    if (!box) return;
+    if (draft) {
+      var next = box.querySelector('textarea.hrv-directive');
+      setField(next, joinTurn(next.value, draft));
+      next.setSelectionRange(next.value.length, next.value.length);
+    }
+    if (wasInPage) switchPlace();
+  }
+
+  // The bar, as the page stands now: hidden when nothing holds the box's element.
+  function syncBar() {
+    var bar = box && box.hrvBar;
+    if (!bar) return;
+    var scopes = boxScopes();
+    bar.textContent = '';
+    bar.hidden = scopes.length < 2;
+    scopes.forEach(function (el, i) {
+      if (i) {
+        var sep = document.createElement('span');
+        sep.className = 'hrv-up-sep';
+        sep.setAttribute('aria-hidden', 'true');
+        sep.textContent = '›';
+        bar.appendChild(sep);
+      }
+      var id = el.getAttribute('data-hrv');
+      var b = button();
+      b.className = 'hrv-up-step';
+      b.setAttribute('data-for', id);
+      b.setAttribute('tabindex', '-1');   // the keys step; Tab stays on the fields
+      b.textContent = el.localName;
+      b.title = describe(el);
+      if (id === boxId) b.setAttribute('aria-current', 'true');
+      b.addEventListener('click', function () { moveBox(id); });
+      bar.appendChild(b);
+    });
+  }
+
   // Replace a field's text as if typed: it saves like typing, and the browser's undo takes it back.
   function typeOver(textArea, text) {
     textArea.focus();
@@ -1806,7 +1912,8 @@
     closeBox('resolve');
   }
 
-  function openBox(id) {
+  // hit: the element the bar starts from, when it isn't the box's own (a step keeps it).
+  function openBox(id, hit) {
     if (box && boxId === id) {
       box.querySelector('textarea.hrv-directive').focus();
       return;
@@ -1815,6 +1922,7 @@
     var el = elementFor(id);
     if (!el) return;
     boxId = id;
+    boxHit = hit || id;
     boxSent = replying ? directives[id] || '' : '';
     boxOpened = { session: randomHex(8), directive: directives[id] || '' };
     box = document.createElement('div');
@@ -1832,6 +1940,11 @@
     head.appendChild(headIcon);
     head.appendChild(what);
     box.appendChild(head);
+    var bar = document.createElement('div');
+    bar.className = 'hrv-up';
+    bar.title = 'Move the box to a scope that holds this (' + UP_KEY + ', ' + DOWN_KEY + ' back)';
+    box.appendChild(bar);
+    box.hrvBar = bar;
 
     // A scope gets a field for its markdown above the directive. The page shows each edit when
     // the server answers the save; blank markdown is not applied. A save can give the scope a
@@ -1876,6 +1989,9 @@
           } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();
             closeBox('key');
+          } else if (isStepKey(e)) {
+            e.preventDefault();
+            stepScope(e.key === 'ArrowUp' ? 1 : -1);
           }
         });
       });
@@ -1891,6 +2007,7 @@
     var ta = document.createElement('textarea');
     ta.className = 'hrv-directive';
     ta.value = boxSent ? '' : directives[id] || '';
+    box.hrvStart = ta.value;   // what the field opened with; past it is what you write here (draftOf)
     ta.addEventListener('input', function () {
       fit(ta);
       schedulePosition();
@@ -1914,6 +2031,9 @@
       } else if (isPlaceKey(e)) {
         e.preventDefault();
         switchPlace();
+      } else if (isStepKey(e)) {
+        e.preventDefault();
+        stepScope(e.key === 'ArrowUp' ? 1 : -1);
       } else {
         wrapTab(e);
       }
@@ -1930,6 +2050,7 @@
     }
     box.hrvSyncActions = syncActions;
     syncActions();
+    syncBar();
 
     var hint = document.createElement('div');
     hint.className = 'hrv-hint';
@@ -2031,7 +2152,7 @@
   // Directive (You, in a thread), Resolve in a thread, Done, and wrap at the ends. Esc is the way out. A hidden action takes no stop.
   function wrapTab(e) {
     if (e.key !== 'Tab' || e.altKey || e.metaKey || e.ctrlKey) return;
-    var stops = Array.prototype.filter.call(box.querySelectorAll('textarea, button'), function (s) {
+    var stops = Array.prototype.filter.call(box.querySelectorAll('textarea, button:not([tabindex="-1"])'), function (s) {
       return !s.hidden;
     });
     var first = stops[0], last = stops[stops.length - 1];

@@ -175,6 +175,14 @@ textarea#hrv-in-page:focus { outline-style: solid; }
 /* The header names the element: the icon, the tag, the start of its text. */
 :is(#hrv-layer, .hrv-layer) .hrv-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 :is(#hrv-layer, .hrv-layer) .hrv-what { display: block; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The bar under the header: the element you hit, then each scope that holds it. Each one's tag
+   is a step: hovered, its element wears hover's crop marks; clicked, the box moves to it. The
+   box's own wears the accent rule under it. Hidden when nothing holds the element. */
+:is(#hrv-layer, .hrv-layer) .hrv-up { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; margin: -2px 0 6px; font-size: 12px; color: var(--hrv-muted); }
+:is(#hrv-layer, .hrv-layer) .hrv-up[hidden] { display: none; }
+:is(#hrv-layer, .hrv-layer) .hrv-up-step { padding: 0 2px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--hrv-muted); font: var(--hrv-mono); font-size: 12px; cursor: pointer; }
+:is(#hrv-layer, .hrv-layer) .hrv-up-step:hover { color: var(--hrv-text); }
+:is(#hrv-layer, .hrv-layer) .hrv-up-step[aria-current] { color: var(--hrv-text); border-bottom-color: var(--hrv-accent); cursor: default; }
 /* Fields grow with their text (the client sets the height) up to --hrv-field-max, then scroll.
    Dragging the grip sets it; a box so sized (.hrv-sized) holds Content at that height. */
 :is(#hrv-layer, .hrv-layer) .hrv-box textarea {
