@@ -23,6 +23,7 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 
 `client-lib.mjs` builds it; `client.test.mjs` and `client-sync.test.mjs` share it.
 
+- A page opens in edit mode, but `openTab` presses `m` for directive mode, so `tab.open` opens a box in sight. Pass `{ mode: 'edit' }` for edit mode; there a click on an editable scope opens its box tucked, which `tab.tucked()` finds and `tab.box()` doesn't.
 - It runs a fast clock: its `setTimeout` divides every length by `FAST` (10), so the save debounce and the green ring take a tenth of their real time. A test that needs a timer's real length gives it its own there.
 - The file can change before the tab applies the server's answer. Wait on the tab's DOM, not only the file.
 - `console.log` is the server's log (`withServer` captures it), so a scratch script's `console.log` prints nothing. Write to `process.stdout` to see it.

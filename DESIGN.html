@@ -90,7 +90,7 @@
           </li>
           <li>The Content field holds the element's markdown, in monospace like the directive.</li>
           <li>
-            <strong>The docket:</strong> bottom right, in the tool's material, with the icon. It counts the directives, steps through them, and holds the stale-file warning. Clicking it turns review mode off, to read the page clean.
+            <strong>The docket:</strong> bottom right, in the tool's material, with the icon. It counts the directives, steps through them, and holds the stale-file warning. It names the mode, edit or directive, and clicking it switches.
           </li>
           <li>
             The popup is the <strong>directive box</strong>. On an editable scope, it is a <strong>directive box with editor</strong>: the editor is the field for the scope's markdown.
@@ -377,7 +377,7 @@
           </div>
         </div>
         <p class="note">
-          <code>.hrv-notice</code>: a notice, content that changed since you last saw it. Green crop marks, in the agent's one green, <code>--hrv-reply</code>, with 14px arms; they stay until you ack. <code>.hrv-seen</code>, the check tile, places as a marker does: left of the first line, over the crop mark at that corner, the marker nearest and the check beside it, stepping outward; with no directive, alone in the marker's spot. So the ack sits where the marker and the box are. Its title is "Seen: take this mark off", and clicking it acks the notice. When the agent said what its change is for, hovering the tile shows that in the tip, with the agent's green rule, and nothing else; the tile then has no title, so the browser's tooltip doesn't cover ours. A new element wears one mark, on the outermost new one. Review mode off hides them.
+          <code>.hrv-notice</code>: a notice, content that changed since you last saw it. Green crop marks, in the agent's one green, <code>--hrv-reply</code>, with 14px arms; they stay until you ack. <code>.hrv-seen</code>, the check tile, places as a marker does: left of the first line, over the crop mark at that corner, the marker nearest and the check beside it, stepping outward; with no directive, alone in the marker's spot. So the ack sits where the marker and the box are. Its title is "Seen: take this mark off", and clicking it acks the notice. When the agent said what its change is for, hovering the tile shows that in the tip, with the agent's green rule, and nothing else; the tile then has no title, so the browser's tooltip doesn't cover ours. A new element wears one mark, on the outermost new one.
         </p>
       </div>
     </div>
@@ -538,7 +538,7 @@
     </div>
     <h2 id="in-place">Text in place</h2>
     <p class="note">
-      With the box open on a text scope, a paragraph, heading, item, cell, or pre holding only text and inline markup, its text edits where it sits. The element wears the same dashed accent rule as the field in the page, solid while you type, and a text cursor over the copy cursor. A click on it puts the caret where you clicked and opens the box, its directive a click away; another click in the text moves the caret, and the box stays. The browser keeps the inline markup, undo, and spellcheck, and pastes plain text. The Content field in the box shows the markdown and follows the text. ⌘/ in the text puts its markdown in its place; ⌘/ again brings the text back. Esc and ⌘↵ close the box, and the rule goes.
+      A text scope, a paragraph, heading, item, cell, or pre holding only text and inline markup, edits where it sits. The element wears the same dashed accent rule as the field in the page, solid while you type, and a text cursor. In edit mode a click on it, or on a link in it, puts the caret where you clicked, and no box shows: the pencil marker sits at its edge, the same one that shows a directive, and a click on it opens the box beside the text. In directive mode the click opens the box, and the text is in place too. Another click in the text moves the caret, and the box stays. The browser keeps the inline markup, undo, and spellcheck, and pastes plain text. The Content field in the box shows the markdown and follows the text. ⌘/ in the text puts its markdown in its place; ⌘/ again brings the text back. Esc and ⌘↵ close the box, and the rule goes.
     </p>
     <div class="row">
       <div>
@@ -569,6 +569,21 @@
         </div>
         <p class="note">
           A paragraph's text in place, its bold kept. The box holds its markdown and the directive.
+        </p>
+      </div>
+      <div>
+        <div class="stage" style="height: 160px;">
+          <h3>Where it's headed</h3>
+          <p id="hrv-in-place" data-mark="selected" style="margin-left: 28px;">
+            Three mountains: <strong>fidelity</strong>, <strong>ergonomics</strong>, <strong>performance</strong>.
+          </p>
+          <p>The rest of the page stays as it is.</p>
+          <div class="hrv-layer">
+            <div class="hrv-marker" title="Leave a directive" style="left: 22px; top: 62px;"></div>
+          </div>
+        </div>
+        <p class="note">
+          Edit mode: the same paragraph, the caret in it, and its pencil. The box waits behind the pencil.
         </p>
       </div>
     </div>
@@ -777,7 +792,7 @@ Three mountains: fidelity, ergonomics, performance.</textarea>
     </div>
     <h2>Docket</h2>
     <p class="note">
-      <code>.hrv-docket</code>: bottom right of the window, always there. The count follows each keystroke. ↑ and ↓ (or ⌥↑ and ⌥↓, when the focus isn't in a text field) step through the directives in document order, wrapping at the ends: the element scrolls to the middle of the window, shows its crop marks for 2 s, and its marker shows its tip, so you read each directive as you step. The tip stays until the next click. Stepping doesn't open the box, since the box takes the focus and covers the page; the marker is right there to open it. Clicking the icon and count turns review mode off: no markers, no hover marks, no copy cursor, and clicks go to the page, links included. Click again to turn it back on. A save error stays on the docket until a save succeeds; the stale-file warning stays until reload.
+      <code>.hrv-docket</code>: bottom right of the window, always there. The count follows each keystroke. ↑ and ↓ (or ⌥↑ and ⌥↓, when the focus isn't in a text field) step through the directives in document order, wrapping at the ends: the element scrolls to the middle of the window, shows its crop marks for 2 s, and its marker shows its tip, so you read each directive as you step. The tip stays until the next click. Stepping doesn't open the box, since the box takes the focus and covers the page; the marker is right there to open it. After the count, quieter, the mode: <code>.hrv-mode</code>, "edit mode", where a page opens, or "directive mode". Clicking the docket, or <kbd>m</kbd> outside a text field, switches it. In edit mode a click edits what it lands on and the page keeps its own cursors; in directive mode a click opens the box, under the copy cursor. A save error stays on the docket until a save succeeds; the stale-file warning stays until reload.
     </p>
     <div class="row">
       <div>
@@ -785,8 +800,8 @@ Three mountains: fidelity, ergonomics, performance.</textarea>
           <div class="hrv-layer">
             <div class="hrv-docket" style="position: absolute; right: auto; left: 24px; bottom: auto; top: 24px;">
               <div class="hrv-docket-msg"></div>
-              <div class="hrv-docket-main" title="Review mode: click to hide the marks and read the page">
-                <span class="hrv-icon"></span><span>3 directives</span>
+              <div class="hrv-docket-main" title="Edit mode: a click edits, and the pencil leaves a directive. Click, or m, for directive mode">
+                <span class="hrv-icon"></span><span class="hrv-count">3 directives</span><span class="hrv-mode">edit mode</span>
               </div>
               <div class="hrv-step" title="Previous directive (⌥↑)">↑</div>
               <div class="hrv-step" title="Next directive (⌥↓)">↓</div>
@@ -806,10 +821,10 @@ Three mountains: fidelity, ergonomics, performance.</textarea>
       <div>
         <div class="stage" style="height: 100px;">
           <div class="hrv-layer">
-            <div class="hrv-docket hrv-off" style="position: absolute; right: auto; left: 24px; bottom: auto; top: 24px;">
+            <div class="hrv-docket hrv-directing" style="position: absolute; right: auto; left: 24px; bottom: auto; top: 24px;">
               <div class="hrv-docket-msg"></div>
-              <div class="hrv-docket-main" title="Review mode is off: click to leave directives again">
-                <span class="hrv-icon"></span><span>3 directives · review off</span>
+              <div class="hrv-docket-main" title="Directive mode: a click leaves a directive. Click, or m, for edit mode">
+                <span class="hrv-icon"></span><span class="hrv-count">3 directives</span><span class="hrv-mode">directive mode</span>
               </div>
               <div class="hrv-step">↑</div>
               <div class="hrv-step">↓</div>
@@ -817,7 +832,7 @@ Three mountains: fidelity, ergonomics, performance.</textarea>
           </div>
         </div>
         <p class="note">
-          Review mode off: the icon and words go grey, and the arrows hide, with ⌥↑ and ⌥↓: with the marks hidden there is nothing to step to.
+          Directive mode: only the words change. The marks, the arrows, and ⌥↑ and ⌥↓ work in both modes.
         </p>
       </div>
     </div>
@@ -864,7 +879,7 @@ Three mountains: fidelity, ergonomics, performance.</textarea>
           <div class="hrv-layer">
             <div class="hrv-docket hrv-stacked hrv-replying" style="position: absolute; right: auto; left: 24px; bottom: auto; top: 24px;">
               <div class="hrv-docket-msg"></div>
-              <div class="hrv-docket-main" title="Review mode: click to hide the marks and read the page">
+              <div class="hrv-docket-main" title="Edit mode: a click edits, and the pencil leaves a directive. Click, or m, for directive mode">
                 <span class="hrv-icon"></span><span>5 directives</span>
               </div>
               <div class="hrv-step" title="Previous directive (⌥↑)">↑</div>
