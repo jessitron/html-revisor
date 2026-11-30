@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, serialize } from '../domain/canonical.mjs';
 import { normalize } from '../domain/format.mjs';
-import { cleanEdit, saveHTML } from '../domain/html-edits.mjs';
-import { textScope, scopeElements } from '../domain/scopes.mjs';
+import { cleanEdit, saveHTML, saveAttributes } from '../domain/html-edits.mjs';
+import { textScope, svgLabel, scopeElements } from '../domain/scopes.mjs';
 import { collectDirectives } from '../domain/directives.mjs';
 import { revise } from '../domain/revision.mjs';
 import { baseOf } from '../domain/bases.mjs';
@@ -106,9 +106,44 @@ test('text scopes: a block of phrasing content; not a list, an item holding a li
     <p>with <svg><text>label</text></svg></p>
     <p>a field <input></p>
     <blockquote><p>quoted</p></blockquote>
+    <nav><a href="y">alone</a> <a href="z"><strong>bold</strong> link</a> <a href="w"><div>card</div></a></nav>
+    <ul><li><a href="v">in item</a></li><li><a href="u">over</a><ul><li>list</li></ul></li></ul>
   </body>`);
   const kinds = scopeElements(document).filter(textScope).map((e) => e.localName + ':' + e.textContent.trim().slice(0, 6));
-  assert.deepEqual(kinds, ['p:text b', 'h2:Headin', 'li:item', 'li:nested', 'td:cell', 'pre:code', 'p:quoted']);
+  assert.deepEqual(kinds, ['p:text b', 'h2:Headin', 'li:item', 'li:nested', 'td:cell', 'pre:code', 'p:quoted',
+    'a:alone', 'a:bold l', 'li:in ite', 'a:over', 'li:list']);
+});
+
+test('an svg label is a <text> holding text alone', () => {
+  const document = parse('<body><svg><text>plain</text><text>two <tspan>lines</tspan></text><g><text>in g</text></g></svg><p><text>no svg</text></p></body>');
+  assert.deepEqual([...document.querySelectorAll('text')].filter(svgLabel).map((e) => e.textContent), ['plain', 'in g']);
+});
+
+test('an svg label saves its text as an edit in place does; an element in it is refused', () => {
+  const document = page('<svg viewBox="0 0 10 10"><text x="5" y="5" text-anchor="middle"><!-- @AI: shorter -->Ingest</text></svg>');
+  const text = document.querySelector('text');
+  const id = text.getAttribute('data-hrv');
+  assert.ok(saveHTML(text, 'Ingest &amp; store', AUTHOR).el);
+  const now = document.querySelector(`[data-hrv="${id}"]`);
+  assert.equal(now.textContent.trim(), 'Ingest & store');
+  assert.equal(now.getAttribute('text-anchor'), 'middle');
+  assert.equal(collectDirectives(document, AUTHOR)[id], 'shorter');
+  assert.match(saveHTML(now, 'a <tspan>b</tspan>', AUTHOR).refused, /text alone/);
+});
+
+test('an attributes save sets an image\'s alt and src in place, a new one last; others are refused', () => {
+  const document = page('<p>see <img src="a.png" class="pic"></p><a href="x.html">x</a><p>text</p>');
+  const img = document.querySelector('img');
+  assert.ok(saveAttributes(img, { src: 'b.png', alt: 'a cat' }).el);
+  assert.deepEqual([...img.attributes].map((a) => [a.name, a.value]), [['data-hrv', img.getAttribute('data-hrv')], ['src', 'b.png'], ['class', 'pic'], ['alt', 'a cat']]);
+  assert.ok(saveAttributes(img, { alt: '' }).el, 'an empty alt is an alt');
+  assert.equal(img.getAttribute('alt'), '');
+  assert.match(saveAttributes(img, { src: ' ' }).refused, /src can't be empty/);
+  assert.match(saveAttributes(img, { class: 'x' }).refused, /takes alt and src/);
+  assert.match(saveAttributes(img, {}).refused, /takes alt and src/);
+  assert.ok(saveAttributes(document.querySelector('a'), { href: 'y.html' }).el);
+  assert.match(saveAttributes(document.querySelector('a'), { href: '' }).refused, /href can't be empty/);
+  assert.match(saveAttributes(document.querySelector('p:last-of-type'), { alt: 'x' }).refused, /img and a scopes/);
 });
 
 // A page with IDs, as the server reads it.

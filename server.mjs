@@ -13,7 +13,7 @@ import { fingerprint } from './domain/bases.mjs';
 import { markdownsOf, committedMarkdowns } from './domain/markdown-edits.mjs';
 import { announcementOf, fieldAnnouncementOf } from './domain/announcements.mjs';
 import { injectClient, tabStateOf } from './domain/served-page.mjs';
-import { readRevision, revise, answerOf, reviseThread, landed } from './domain/revision.mjs';
+import { readRevision, revise, answerOf, reviseThread, landed, CONTENT } from './domain/revision.mjs';
 import { seenOf, noticesOf, explained, ack, absorb, directed } from './domain/notices.mjs';
 import { KINDS, WHERE, readScope, reviseByAgent } from './domain/agent-change.mjs';
 import { catchUp } from './domain/catch-up.mjs';
@@ -442,15 +442,16 @@ async function putChange(req, res, file, urlPath, config) {
     }
     return config.inTurn(file, () => putReply(res, file, urlPath, change, config));
   }
-  const { id, base, directive, markdown, html, resolve, field, replies, spill, ancestors, session } = change ?? {};
-  const kinds = [typeof directive === 'string' && 'directive', typeof markdown === 'string' && 'markdown', typeof html === 'string' && 'html', resolve === true && 'resolve', field !== undefined && 'field'].filter(Boolean);
+  const { id, base, directive, markdown, html, attributes, resolve, field, replies, spill, ancestors, session } = change ?? {};
+  const isAttributes = attributes !== null && typeof attributes === 'object' && !Array.isArray(attributes);
+  const kinds = [typeof directive === 'string' && 'directive', typeof markdown === 'string' && 'markdown', typeof html === 'string' && 'html', isAttributes && 'attributes', resolve === true && 'resolve', field !== undefined && 'field'].filter(Boolean);
   const ids = (list) => Array.isArray(list) && list.every((s) => typeof s === 'string' && s !== id);
   const repliesOk = replies === undefined || (kinds[0] === 'directive' && Number.isInteger(replies) && replies >= 0);
   const spillOk = spill === undefined || (kinds[0] === 'markdown' && ids(spill));
   const ancestorsOk = ancestors === undefined || (kinds[0] === 'directive' && ids(ancestors));
-  const sessionOk = session === undefined || (['directive', 'markdown', 'html'].includes(kinds[0]) && typeof session === 'string' && session !== '');
+  const sessionOk = session === undefined || (['directive', 'markdown', 'html', 'attributes'].includes(kinds[0]) && typeof session === 'string' && session !== '');
   if (typeof id !== 'string' || typeof base !== 'string' || kinds.length !== 1 || !repliesOk || !spillOk || !ancestorsOk || !sessionOk) {
-    throw new HttpError(400, 'body must look like {"id": "<id>", "base": "<base>", "directive": "text", "replies"?: <n>, "ancestors"?: ["<id>"], "session"?: "<box session>"}, or with "markdown": "…", "spill"?: ["<id>"], "session"?: "<box session>"; "html": "…", "session"?: "<box session>"; "resolve": true; or "field": <value> instead');
+    throw new HttpError(400, 'body must look like {"id": "<id>", "base": "<base>", "directive": "text", "replies"?: <n>, "ancestors"?: ["<id>"], "session"?: "<box session>"}, or with "markdown": "…", "spill"?: ["<id>"], "session"?: "<box session>"; "html": "…", "session"?: "<box session>"; "attributes": {"<name>": "value"}, "session"?: "<box session>"; "resolve": true; or "field": <value> instead');
   }
   return config.inTurn(file, () => applyChange(res, file, urlPath, change, kinds[0], config));
 }
@@ -518,9 +519,9 @@ async function putAgentChange(res, file, urlPath, { because, ...change }, { auth
 // A save in a box session is a draft: the session keeps what it landed, for the next draft and
 // for Done.
 async function applyChange(res, file, urlPath, change, kind, { author, resolved, live, seen, texts, sessions }) {
-  const { id, directive, markdown, html, spill = [], session } = change;
+  const { id, directive, markdown, html, attributes, spill = [], session } = change;
   const span = trace.getActiveSpan();
-  span?.setAttributes({ 'hrv.page': urlPath, 'hrv.change.kind': kind, 'hrv.scope.id': id, 'hrv.change.bytes': (directive ?? markdown ?? html ?? '').length });
+  span?.setAttributes({ 'hrv.page': urlPath, 'hrv.change.kind': kind, 'hrv.scope.id': id, 'hrv.change.bytes': (directive ?? markdown ?? html ?? (attributes && JSON.stringify(attributes)) ?? '').length });
   if (session) span?.setAttribute('hrv.box.session', session);
   if (spill.length) span?.setAttribute('hrv.spill.count', spill.length);
   const onDisk = await inSpan('read file', {}, () => readText(file));
@@ -540,13 +541,13 @@ async function applyChange(res, file, urlPath, change, kind, { author, resolved,
   resolved.note(file, id, revised.ended);
   const answer = answerOf(revised, author, step);
   if (kind === 'directive') sessions.said(file, session, landed(directive));
-  if (kind === 'markdown' || kind === 'html') sessions.wrote(file, session, answer.id ?? id, revised.contentBefore, answer.markdowns?.[answer.id ?? id]);
+  if (CONTENT.includes(kind)) sessions.wrote(file, session, answer.id ?? id, revised.contentBefore, answer.markdowns?.[answer.id ?? id]);
   if (kind === 'field' && revised.wrote) {
     const announcement = inSpan('announcement', {}, () => fieldAnnouncementOf(revised.document, id, revised.fieldBefore, author));
     span?.setAttribute('hrv.announced', !!announcement);
     if (announcement) announce({ page: urlPath, ...announcement });
   }
-  if (kind === 'markdown' || kind === 'html' || kind === 'field') {
+  if (CONTENT.includes(kind) || kind === 'field') {
     answer.notices = seen.saw(file, readRevision(onDisk, step), readRevision(revised.written, step), answer.id ?? id);
     span?.setAttribute('hrv.notice.count', answer.notices.length);
   }

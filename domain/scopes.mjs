@@ -90,9 +90,24 @@ export function scopeElements(document) {
 // the server holds this one, and refuses an HTML save anywhere else.
 export const TEXT_SCOPE_TAGS = new Set('p h1 h2 h3 h4 h5 h6 li dt dd td th pre figcaption caption'.split(' '));
 
+// A link is a text scope too when it is a scope of its own: no text scope holds it. A link in a
+// paragraph edits with the paragraph.
 export function textScope(el) {
-  if (!TEXT_SCOPE_TAGS.has(el.localName) || !editable(el) || el.closest('svg') || noRevise(el)) return false;
-  return [...el.querySelectorAll('*')].every((d) => !BLOCK.has(d.localName) && (!NONPROSE.has(d.localName) || d.localName === 'img'));
+  const link = el.localName === 'a';
+  if ((!TEXT_SCOPE_TAGS.has(el.localName) && !link) || !editable(el) || el.closest('svg') || noRevise(el)) return false;
+  if (!phrasingOnly(el)) return false;
+  if (!link) return true;
+  for (let a = el.parentElement; a; a = a.parentElement) if (textScope(a)) return false;
+  return true;
+}
+
+const phrasingOnly = (el) =>
+  [...el.querySelectorAll('*')].every((d) => !BLOCK.has(d.localName) && (!NONPROSE.has(d.localName) || d.localName === 'img'));
+
+// An svg label: a <text> holding only text. Its text edits in a field laid over it on the page,
+// and saves as an edit in place does (html-edits.mjs). A <text> with <tspan>s in it edits as markdown.
+export function svgLabel(el) {
+  return el.localName === 'text' && !!el.closest('svg') && el.children.length === 0 && editable(el) && !noRevise(el);
 }
 
 // ---- Size ---------------------------------------------------------------

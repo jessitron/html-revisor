@@ -6,7 +6,7 @@
 import { canonicalize, VOID } from './canonical.mjs';
 import { ID, elementById, assignIds, reconcile } from './identity.mjs';
 import { allComments, isTurn, REPLY, pinTurns, repinTurns } from './directives.mjs';
-import { isBlock, meaningful, scopeElements, textScope } from './scopes.mjs';
+import { isBlock, meaningful, scopeElements, textScope, svgLabel } from './scopes.mjs';
 
 const idOf = (el) => el.getAttribute(ID);
 const NBSP = ' ';
@@ -158,14 +158,19 @@ function statedIds(root, inside) {
 // ---- Text edited in place -----------------------------------------------
 
 // Set a text scope's content to html, its inner HTML as the tab edited it, cleaned (cleanEdit).
-// The scope keeps its tag, attributes, ID, and threads; an element inside that kept its ID, or
-// pairs with one that had it, keeps its attributes as the file had them: editing text in place
-// changes no attribute. Gives the scope's new element, or {refused}: a scope whose text doesn't
-// edit in place, or content with no text left.
+// An svg label takes its text the same way. The scope keeps its tag, attributes, ID, and threads;
+// an element inside that kept its ID, or pairs with one that had it, keeps its attributes as the
+// file had them: editing text in place changes no attribute. Gives the scope's new element, or
+// {refused}: a scope whose text doesn't edit in place, or content with no text left.
 export function saveHTML(el, html, author) {
   const document = el.ownerDocument;
-  if (el.localName === 'body' || !textScope(el) || !scopeElements(document).includes(el)) {
-    return { refused: 'an edit in place takes a text scope: a block holding only text and inline markup' };
+  if (el.localName === 'body' || !(textScope(el) || svgLabel(el)) || !scopeElements(document).includes(el)) {
+    return { refused: 'an edit in place takes a text scope (a block holding only text and inline markup) or an svg label' };
+  }
+  if (svgLabel(el)) {
+    const holder = el.cloneNode(false);
+    holder.innerHTML = html;
+    if (holder.children.length) return { refused: 'an svg label takes text alone' };
   }
   const root = el.cloneNode(false);
   root.innerHTML = html;
@@ -175,6 +180,37 @@ export function saveHTML(el, html, author) {
   for (const [now, was] of kept) sameAttributes(now, was);
   assignIds(document);
   return { el: elementById(document, idOf(root)) };
+}
+
+// ---- Attributes ---------------------------------------------------------
+
+// The attributes a scope's own editor sets, by tag: an image's popover, and a link's address
+// when the link is a text scope (⌘K in it). Everything else on the element stays as it is.
+export const EDITABLE_ATTRIBUTES = { img: ['alt', 'src'], a: ['href'] };
+
+// Set some of a scope's attributes: attributes is {name: value}, every name in
+// EDITABLE_ATTRIBUTES for its tag. An attribute it has keeps its place; a new one goes last.
+// alt may be empty (an image the page describes elsewhere); src and href may not. Gives the
+// element, or {refused}.
+export function saveAttributes(el, attributes) {
+  const allowed = EDITABLE_ATTRIBUTES[el.localName];
+  if (!allowed || !scopeElements(el.ownerDocument).includes(el)) {
+    return { refused: `attributes save on ${Object.keys(EDITABLE_ATTRIBUTES).join(' and ')} scopes` };
+  }
+  const names = Object.keys(attributes);
+  const wrong = names.find((n) => !allowed.includes(n) || typeof attributes[n] !== 'string');
+  if (!names.length || wrong) return { refused: `a ${el.localName} takes ${allowed.join(' and ')}, as strings` };
+  const blank = names.find((n) => n !== 'alt' && attributes[n].trim() === '');
+  if (blank) return { refused: `${blank} can't be empty` };
+  const order = [...el.attributes].map((a) => [a.name, a.value]);
+  for (const n of names) {
+    const at = order.find(([name]) => name === n);
+    if (at) at[1] = attributes[n];
+    else order.push([n, attributes[n]]);
+  }
+  for (const [name] of order) el.removeAttribute(name);
+  for (const [name, value] of order.reverse()) el.setAttribute(name, value);
+  return { el };
 }
 
 // now takes was's attributes, in was's order (linkedom puts a new attribute first).
