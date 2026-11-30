@@ -779,7 +779,7 @@
     var els = [];
     for (var id in markers) {
       var el = elementFor(id);
-      if (el && (!only || only(id))) els.push(el);
+      if (el && hasThread(id) && (!only || only(id))) els.push(el);
     }
     return els.sort(function (a, b) { return follows(a, b) ? -1 : 1; });
   }
@@ -974,8 +974,9 @@
   // ---- saving ----
 
   // The docket counts open threads: a directive, or turns the agent answered.
+  // The pencil on a scope you edit is a marker with no thread: it counts for nothing.
   function directiveCount() {
-    return Object.keys(markers).length;
+    return Object.keys(markers).filter(hasThread).length;
   }
 
   // Mark a change to send. A change already waiting sends the latest value, once. Each change

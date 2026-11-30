@@ -152,3 +152,16 @@ test('a click on another scope while you edit one is Done on the first', () =>
     assert.equal(tab.layer.querySelectorAll('.hrv-box').length, 1);
     tab.close();
   }));
+
+test('the pencil on a scope you edit counts as no directive', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html', { mode: 'edit' });
+    tab.open('p');
+    assert.match(tab.count(), /^0 directives/, 'tucked, the pencil is no directive');
+    edit(tab, tab.el('p'), 'First paragraph, typed');
+    await until(() => s.read('page.html').includes('First paragraph, typed'));
+    tab.click(tab.marker('p'));
+    assert.match(tab.count(), /^0 directives/, 'the box open with an empty field is no directive');
+    assert.ok(tab.docket().classList.contains('hrv-none'));
+    tab.close();
+  }));
