@@ -536,6 +536,42 @@
         </p>
       </div>
     </div>
+    <h2 id="in-place">Text in place</h2>
+    <p class="note">
+      With the box open on a text scope, a paragraph, heading, item, cell, or pre holding only text and inline markup, its text edits where it sits. The element wears the same dashed accent rule as the field in the page, solid while you type, and a text cursor over the copy cursor. A click in it puts the caret there; the box stays. The browser keeps the inline markup, undo, and spellcheck, and pastes plain text. The Content field in the box shows the markdown and follows the text. ⌘/ in the text puts its markdown in its place; ⌘/ again brings the text back. Esc and ⌘↵ close the box, and the rule goes.
+    </p>
+    <div class="row">
+      <div>
+        <div class="stage" style="height: 360px;">
+          <h3>Where it's headed</h3>
+          <p id="hrv-in-place" data-mark="selected">
+            Three mountains: <strong>fidelity</strong>, <strong>ergonomics</strong>, <strong>performance</strong>.
+          </p>
+          <p>The rest of the page stays as it is.</p>
+          <div class="hrv-layer">
+            <div class="hrv-box" data-side="below" style="left: 24px; top: 130px; --hrv-notch: 60px;">
+              <div class="hrv-head">
+                <span class="hrv-icon"></span> <span class="hrv-what">p · Three mountains: fidelity, ergonomics, perfo</span>
+              </div>
+              <div class="hrv-label">
+                Content <span class="hrv-actions"><button type="button" class="hrv-btn hrv-quiet hrv-field-action" title="Edit the markdown where it sits on the page (⌘/)"> In page </button> <button type="button" class="hrv-btn hrv-quiet hrv-field-action" title="Put back the content this had at the last commit" hidden> Revert </button></span>
+              </div>
+              <textarea class="hrv-text">Three mountains: **fidelity**, **ergonomics**, **performance**.</textarea>
+              <div class="hrv-label">Directive</div>
+              <textarea class="hrv-directive" placeholder="Directive for this element"></textarea>
+              <div class="hrv-row">
+                <div class="hrv-hint hrv-status">saved</div>
+                <button type="button" class="hrv-btn hrv-done">Done</button>
+              </div>
+              <span class="hrv-grip" title="Drag to resize the box. Double-click for the usual size."></span>
+            </div>
+          </div>
+        </div>
+        <p class="note">
+          A paragraph's text in place, its bold kept. The box holds its markdown and the directive.
+        </p>
+      </div>
+    </div>
     <h2 id="step-up">Stepping up</h2>
     <p class="note">
       A click opens the box on the innermost scope you hit. Under the header, <code>.hrv-up</code> names it, then each scope that holds it, out to the one under body; a table row is no scope, so it isn't there. Each tag is a step (<code>.hrv-up-step</code>): hovered, its element wears hover's crop marks; clicked, the box moves to it, Done on the one you leave. The box's own wears the accent rule. ⌥⌘↑ (Ctrl+Alt+↑ elsewhere) steps out, ⌥⌘↓ back in; the bar keeps what you hit, so you can. A directive you wrote in this box goes with it, and the element you leave keeps what it had. With the Content field in the page, the new scope's goes in the page too, where it can. The steps take no Tab stop, and with nothing to step to, the bar hides.

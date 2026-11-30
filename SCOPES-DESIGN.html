@@ -68,6 +68,29 @@
             </td>
           </tr>
           <tr>
+            <td>What is a text scope?</td>
+            <td>
+              An editable scope whose text edits where it sits on the page: a <code>p</code>, <code>h1</code>–<code>h6</code>, <code>li</code>, <code>dt</code>, <code>dd</code>, <code>td</code>, <code>th</code>, <code>pre</code>, <code>figcaption</code>, or <code>caption</code> holding phrasing content only: text, inline markup, <code>br</code>, <code>img</code>. A list item holding a list, a cell holding a table, and a block holding an <code>svg</code> or a field edit as markdown alone. <code>textScope</code> in <code>domain/scopes.mjs</code> holds the rule, and <code>client.js</code> the same one.
+            </td>
+            <td data-no-revise>
+              <a href="#a1">A1</a>, <a href="#b2">B2</a>, <a href="#c1">C1</a>, <a href="#c6">C6</a>, <a href="#c11">C11</a>
+            </td>
+          </tr>
+          <tr>
+            <td>Editing text in place</td>
+            <td>
+              With the box open on a text scope, the element is <code>contenteditable="plaintext-only"</code>: the browser keeps the caret, undo, spellcheck, and IME, pastes plain text, and leaves inline markup alone. The first click opens the box, so a click still directs; a click in the text then puts the caret there. Enter adds no line, but in a <code>pre</code>. The box's Content field holds the markdown and follows the text; <code>⌘/</code> puts the markdown in the page in the text's place, and back.
+            </td>
+            <td data-no-revise><code>test/client-text-in-place.test.mjs</code></td>
+          </tr>
+          <tr>
+            <td>What an edit in place saves</td>
+            <td>
+              The element's inner HTML, through an allowlist on the server (<code>cleanEdit</code> in <code>domain/html-edits.mjs</code>): <code>b</code> and <code>i</code> become <code>strong</code> and <code>em</code>; a block the browser made gives up its tag, and a <code>&lt;br&gt;</code> stands where it began; on an element without an ID, <code>style</code> comes off, and a bare <code>span</code> or a <code>font</code> gives up its tag; trailing <code>&lt;br&gt;</code>s and edge whitespace go; an <code>&amp;nbsp;</code> beside whitespace or at a line's edge becomes a space, and one between two words stays. In a <code>pre</code>, a <code>&lt;br&gt;</code> is a newline and <code>&amp;nbsp;</code> stays. The scope keeps its tag, attributes, ID, and directive, and an element inside that keeps its ID keeps the file's attributes. Blank text saves nothing.
+            </td>
+            <td data-no-revise><code>test/html-edits.test.mjs</code></td>
+          </tr>
+          <tr>
             <td>What can't you pick?</td>
             <td>
               An element an agent marks <code>data-no-revise</code>, and all inside it. No marks, no box, and clicks stay the page's. The rule is in the client: the element still gets an ID, and the tables below show its rows as not pickable.
