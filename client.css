@@ -40,14 +40,15 @@
    any page. --hrv-halo-filter draws it around any shape: four crisp 1px white shadows, then a soft
    dark one. Components in the material carry their own light ring instead. */
 
-/* Clicking an element leaves a directive on it; the cursor says so. Review mode off (the docket)
-   sets data-hrv-review="off" on the html element, which turns the cursor off. That attribute is
-   the one mark the tool puts on the page, and only this rule reads it. An element an agent marks
+/* In directive mode, clicking an element leaves a directive on it; the cursor says so. The client
+   sets data-hrv-mode on the html element, "edit" or "directive"; in edit mode the page keeps its
+   own cursors, a text cursor over text. That attribute is the one mark the tool puts on the page,
+   and only these rules read it. An element an agent marks
    data-no-revise, and all inside it, keeps the page's cursor: the second rule stops the copy
    cursor inheriting from a parent, and :where gives it no specificity, so any page rule wins.
    A link keeps its pointer. A field and its label are the page's to click, and keep their cursors. */
-html:not([data-hrv-review="off"]) [data-hrv]:not(html, body):not([data-no-revise], [data-no-revise] *, input, textarea, select, label:has(input, textarea, select)) { cursor: copy !important; }
-:where(html:not([data-hrv-review="off"]) [data-no-revise]:not(:any-link)) { cursor: auto; }
+html:not([data-hrv-mode="edit"]) [data-hrv]:not(html, body):not([data-no-revise], [data-no-revise] *, input, textarea, select, label:has(input, textarea, select)) { cursor: copy !important; }
+:where(html:not([data-hrv-mode="edit"]) [data-no-revise]:not(:any-link)) { cursor: auto; }
 
 /* Markdown in the page (⌘/): the box's Content field moves into the page in place of its
    element, which hides. The field wears the element's font, size, margins and padding (the
@@ -165,6 +166,8 @@ textarea#hrv-in-page:focus { outline-style: solid; }
    --hrv-notch along that edge, so it points at the element when the box shifts to stay in view.
    Its two outer edges carry the ring; the inner half hides in the box.
    The box sits above markers (1), tips (2), and the docket (1): the box is what you're working in. */
+/* Tucked: in edit mode the box opens out of sight while you edit its element; the pencil shows it. */
+:is(#hrv-layer, .hrv-layer) .hrv-box.hrv-tucked { display: none; }
 :is(#hrv-layer, .hrv-layer) .hrv-box {
   position: absolute; width: 320px; padding: 8px; background: var(--hrv-surface); color: var(--hrv-text);
   box-shadow: var(--hrv-material); z-index: 3;
@@ -251,7 +254,7 @@ textarea#hrv-in-page:focus { outline-style: solid; }
 /* Two actions on one line (In page and Revert on Content) sit together at the right. */
 :is(#hrv-layer, .hrv-layer) .hrv-actions { display: flex; gap: 12px; }
 
-/* The docket: bottom right of the window. Icon and count switch review mode; the arrows step through
+/* The docket: bottom right of the window. Icon, count, and mode switch the mode; the arrows step through
    the directives. A save error or the stale-file warning sits on top, in the error color. */
 :is(#hrv-layer, .hrv-layer) .hrv-docket {
   position: fixed; right: 16px; bottom: 16px; z-index: 1; display: flex; flex-wrap: wrap; max-width: 360px;
@@ -266,8 +269,9 @@ textarea#hrv-in-page:focus { outline-style: solid; }
 :is(#hrv-layer, .hrv-layer) :is(.hrv-docket-main, .hrv-step):hover { background: var(--hrv-button-hover); }
 :is(#hrv-layer, .hrv-layer) .hrv-docket.hrv-none .hrv-step:not(.hrv-row3) { display: none; }
 :is(#hrv-layer, .hrv-layer) .hrv-docket.hrv-none .hrv-docket-main { color: var(--hrv-muted); }
-:is(#hrv-layer, .hrv-layer) .hrv-docket.hrv-off .hrv-docket-main { color: var(--hrv-muted); }
-:is(#hrv-layer, .hrv-layer) .hrv-docket.hrv-off .hrv-icon { background: var(--hrv-muted); }
+/* The mode, after the count, quieter: "edit mode" or "directive mode". */
+:is(#hrv-layer, .hrv-layer) .hrv-mode { color: var(--hrv-muted); }
+:is(#hrv-layer, .hrv-layer) .hrv-mode::before { content: "· "; }
 /* The second row: new replies, threads where the agent spoke last, with the bubble and its own
    arrows. The third: changes, the notices, with green crop marks for an icon, a check that acks
    them all, and its own arrows. A row with none hides, and the docket is one row. Stacked, the
@@ -288,20 +292,11 @@ textarea#hrv-in-page:focus { outline-style: solid; }
 }
 :is(#hrv-layer, .hrv-layer) .hrv-seen-all { display: block; flex: none; width: 20px; height: 20px; padding: 3px; margin: -3px -4px -3px auto; cursor: pointer; }
 :is(#hrv-layer, .hrv-layer) .hrv-seen-all:hover { box-shadow: 0 0 0 1px var(--hrv-reply); }
-:is(#hrv-layer, .hrv-layer) .hrv-docket.hrv-off .hrv-icon-changes { --ink: linear-gradient(var(--hrv-muted), var(--hrv-muted)); }
-:is(#hrv-layer, .hrv-layer) .hrv-docket.hrv-off .hrv-seen-all { display: none; }
 :is(#hrv-layer, .hrv-layer) .hrv-icon-reply {
   display: inline-block; flex: none; width: 14px; height: 14px; vertical-align: -2px; background: var(--hrv-reply);
   -webkit-mask: var(--hrv-bubble) center / contain no-repeat; mask: var(--hrv-bubble) center / contain no-repeat;
 }
-:is(#hrv-layer, .hrv-layer) .hrv-docket.hrv-off .hrv-icon-reply { background: var(--hrv-muted); }
-/* Review mode off hides the arrows: with the marks hidden there's nothing to step to. */
-:is(#hrv-layer, .hrv-layer) .hrv-docket.hrv-off .hrv-step { display: none; }
-:is(#hrv-layer, .hrv-layer) .hrv-docket.hrv-off.hrv-stacked { grid-template-columns: auto; }
 /* A reply just came: a green ring for 2 s, the way an error takes a red one. */
 :is(#hrv-layer, .hrv-layer) .hrv-docket.hrv-arrived { box-shadow: 0 0 0 1px var(--hrv-reply), 0 4px 16px rgba(0, 0, 0, 0.45); }
 :is(#hrv-layer, .hrv-layer) .hrv-docket.hrv-error { box-shadow: 0 0 0 1px var(--hrv-error), 0 4px 16px rgba(0, 0, 0, 0.45); }
 :is(#hrv-layer, .hrv-layer) .hrv-docket.hrv-error .hrv-docket-msg { display: block; }
-
-/* Review mode off: the markers go too, and the notices' marks. */
-:is(#hrv-layer, .hrv-layer).hrv-reading :is(.hrv-marker, .hrv-notice, .hrv-seen) { display: none !important; }

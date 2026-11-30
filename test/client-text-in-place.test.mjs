@@ -73,14 +73,13 @@ test('typing in place saves the html; the element stays under the caret, the Con
     tab.close();
   }));
 
-test('a click on a text scope is for the caret: focus goes to the text, not the directive; on a list, to the directive', () =>
+test('directive mode: a click on a text scope shows the box with focus in the directive, and the text in place', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
     tab.open('p');
-    assert.ok(tab.box(), 'the box opens, holding the directive until the pencil does');
-    assert.ok(tab.document.activeElement === tab.el('p'), 'the text takes focus, not the directive field');
-    tab.open('ul');
-    assert.ok(tab.document.activeElement === tab.field());
+    assert.ok(tab.box());
+    assert.ok(tab.document.activeElement === tab.field(), 'the directive takes focus');
+    assert.equal(tab.el('p').getAttribute(EDITABLE), 'plaintext-only');
     tab.close();
   }));
 

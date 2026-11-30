@@ -15,6 +15,7 @@
   var markers = {};         // id -> marker element
   var box = null;           // the open directive box, if any
   var boxId = null;         // id of the element the open box is for
+  var boxTucked = false;    // the open box is out of sight: you edit its element in edit mode, and its pencil shows it
   var boxOpened = null;     // what the open box opened with: {session, directive}
   var boxSent = '';         // the open turn the box opened on: sent, so it shows in the thread, and the field adds to it
   var saveTimer = null;
@@ -193,13 +194,16 @@
 
   var hovered = null;
   var flashed = null;       // the element the docket just stepped to; its marks show for a moment
-  var reviewing = true;     // review mode: hover marks, copy cursor, click to open, markers
+  // The mode: edit mode, where a page opens, or directive mode. In edit mode a click on an
+  // editable scope edits it, and its pencil opens the directive box; in directive mode a click
+  // opens the box on any scope (setDirecting).
+  var directing = false;
   var hoverCrop = makeCrop('hrv-crop');
   var selectedCrop = makeCrop('hrv-crop hrv-selected');
 
-  // The open box's element shows its heavier marks instead. Out of review mode, only a step shows marks.
+  // The open box's element shows its heavier marks instead.
   function positionHover() {
-    var el = flashed || (reviewing ? hovered : null);
+    var el = flashed || hovered;
     positionCrop(hoverCrop, el && el !== elementFor(boxId) ? el : null);
   }
 
@@ -530,7 +534,7 @@
   }
 
   function positionBox() {
-    if (!box) return;
+    if (!box || boxTucked) return;
     var el = shownAs(boxId);
     if (!el) return;
     var r = el.getBoundingClientRect();
@@ -599,8 +603,10 @@
 
   // Make the marker match the thread: a pencil, or a bubble for a new reply.
   // A marker added or removed can move the others.
+  // The scope you edit in edit mode wears the pencil too, directive or not: the box is tucked
+  // away, and the pencil brings it out.
   function syncMarker(id) {
-    if (hasThread(id)) {
+    if (hasThread(id) || (boxTucked && id === boxId)) {
       var marker = markers[id];
       if (!marker) {
         marker = document.createElement('div');
@@ -621,7 +627,9 @@
       var fresh = isNewReply(id), working = isWorking(id);
       marker.classList.toggle('hrv-answered', fresh);
       marker.classList.toggle('hrv-working', working);
-      marker.setAttribute('aria-label', (fresh ? 'New reply: ' : working ? 'Agent working on: ' : '') + lastSaid(id).text);
+      var said = lastSaid(id);
+      marker.setAttribute('aria-label', said ? (fresh ? 'New reply: ' : working ? 'Agent working on: ' : '') + said.text : 'Leave a directive');
+      marker.title = said ? '' : 'Leave a directive';
     } else if (markers[id]) {
       markers[id].remove();
       delete markers[id];
@@ -637,7 +645,7 @@
 
   // Bottom right of the window. It counts the directives, steps through them in document order,
   // and holds a save error or the stale-file warning. Rows below it count new replies and
-  // changes (the notices). Its icon and count switch review mode.
+  // changes (the notices). It names the mode, and its icon and count switch it, as m does.
   var current = null;       // id of the element last stepped to or clicked
   var problem = null;       // the save error or stale warning the docket shows, if any
   var flashTimer = null;
@@ -649,9 +657,13 @@
   var docketMain = document.createElement('div');
   docketMain.className = 'hrv-docket-main';
   var docketCount = document.createElement('span');
+  docketCount.className = 'hrv-count';
+  var docketMode = document.createElement('span');
+  docketMode.className = 'hrv-mode';
   docketMain.appendChild(icon());
   docketMain.appendChild(docketCount);
-  docketMain.addEventListener('click', function () { setReviewing(!reviewing); });
+  docketMain.appendChild(docketMode);
+  docketMain.addEventListener('click', function () { setDirecting(!directing); });
   docket.appendChild(docketMsg);
   docket.appendChild(docketMain);
   docket.appendChild(stepButton('↑', 'Previous directive (⌥↑)', -1));
@@ -665,7 +677,7 @@
   var repliesCount = document.createElement('span');
   repliesMain.appendChild(replyIcon);
   repliesMain.appendChild(repliesCount);
-  repliesMain.addEventListener('click', function () { setReviewing(!reviewing); });
+  repliesMain.addEventListener('click', function () { setDirecting(!directing); });
   docket.appendChild(repliesMain);
   docket.appendChild(stepButton('↑', 'Previous new reply', -1, isNewReply)).classList.add('hrv-row2');
   docket.appendChild(stepButton('↓', 'Next new reply', 1, isNewReply)).classList.add('hrv-row2');
@@ -686,7 +698,7 @@
   changesMain.appendChild(changesIcon);
   changesMain.appendChild(changesCount);
   changesMain.appendChild(seenAll);
-  changesMain.addEventListener('click', function () { setReviewing(!reviewing); });
+  changesMain.addEventListener('click', function () { setDirecting(!directing); });
   docket.appendChild(changesMain);
   docket.appendChild(stepButton('↑', 'Previous change', -1, null, noticeElements)).classList.add('hrv-row3');
   docket.appendChild(stepButton('↓', 'Next change', 1, null, noticeElements)).classList.add('hrv-row3');
@@ -711,16 +723,17 @@
 
   function updateDocket() {
     var n = directiveCount(), r = newReplyCount(), c = noticeElements().length;
-    docketCount.textContent = n + (n === 1 ? ' directive' : ' directives') + (reviewing ? '' : ' · review off');
+    docketCount.textContent = n + (n === 1 ? ' directive' : ' directives');
+    docketMode.textContent = directing ? DIRECTIVE_MODE : EDIT_MODE;
     repliesCount.textContent = r + (r === 1 ? ' new reply' : ' new replies');
     changesCount.textContent = c + (c === 1 ? ' change' : ' changes');
     docketMsg.textContent = problem || '';
-    docketMain.title = repliesMain.title = changesMain.title = reviewing
-      ? 'Review mode: click to hide the marks and read the page'
-      : 'Review mode is off: click to leave directives again';
+    docketMain.title = repliesMain.title = changesMain.title = directing
+      ? 'Directive mode: a click leaves a directive. Click, or m, for edit mode'
+      : 'Edit mode: a click edits, and the pencil leaves a directive. Click, or m, for directive mode';
     docket.className = 'hrv-docket' + (n === 0 ? ' hrv-none' : '') + (r > 0 || c > 0 ? ' hrv-stacked' : '') +
       (r > 0 ? ' hrv-replying' : '') + (c > 0 ? ' hrv-changing' : '') +
-      (reviewing ? '' : ' hrv-off') + (problem ? ' hrv-error' : '') + (arrived ? ' hrv-arrived' : '');
+      (directing ? ' hrv-directing' : '') + (problem ? ' hrv-error' : '') + (arrived ? ' hrv-arrived' : '');
   }
 
   // A reply just came: the docket takes a green ring for 2 s, since its element may be off screen.
@@ -819,22 +832,30 @@
     }, 2000);
   }
 
-  // Review mode off reads the page clean: no marks, no copy cursor, clicks go to the page.
-  // The cursor rule is the one place this reaches the page: an attribute on the html element.
-  function setReviewing(on) {
-    reviewing = on;
-    if (!on) closeBox('review off');
-    if (on) document.documentElement.removeAttribute('data-hrv-review');
-    else document.documentElement.setAttribute('data-hrv-review', 'off');
-    layer.classList.toggle('hrv-reading', !on);
-    positionHover();
+  // Switch between edit mode and directive mode. The box closes, Done, so a click starts fresh
+  // in the new mode. The cursor rule is the one place the mode reaches the page: an attribute
+  // on the html element.
+  var EDIT_MODE = 'edit mode', DIRECTIVE_MODE = 'directive mode';
+  function setDirecting(on) {
+    directing = on;
+    closeBox('mode');
+    document.documentElement.setAttribute('data-hrv-mode', on ? 'directive' : 'edit');
     updateDocket();
   }
 
-  // ⌥↓ and ⌥↑ step, unless the reader is typing somewhere. Review off, they go to the page,
-  // as the docket's arrows hide: there are no marks to step to.
+  // m switches the mode, unless you're typing somewhere or hold a modifier: a page key, as c and
+  // d are. To switch while you edit text in place, Escape first.
   document.addEventListener('keydown', function (e) {
-    if (!reviewing || !e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (e.key !== 'm' || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing) return;
+    var t = e.target;
+    if (t instanceof Element && (t.isContentEditable || t.closest('input, textarea, select'))) return;
+    e.preventDefault();
+    setDirecting(!directing);
+  });
+
+  // ⌥↓ and ⌥↑ step, unless the reader is typing somewhere.
+  document.addEventListener('keydown', function (e) {
+    if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     var t = e.target;
     if (t instanceof Element && (t.isContentEditable || t.closest('input, textarea, select'))) return;
@@ -853,7 +874,7 @@
   }, true);
 
   document.addEventListener('keydown', function (e) {
-    if (!reviewing || box || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (box || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
     var t = e.target;
     if (t instanceof Element && (t.isContentEditable || t.closest('input, textarea, select'))) return;
     var changes = noticeElements().length > 0;
@@ -1117,6 +1138,7 @@
     if (threads[from] && !threads[to]) threads[to] = threads[from];
     delete directives[from];
     delete threads[from];
+    if (boxId === from) boxId = to;   // before the markers: a tucked box's pencil goes with it
     syncMarker(from);
     syncMarker(to);
     if (from in edits) edits[to] = edits[from];
@@ -1124,7 +1146,6 @@
     if (from in htmls) htmls[to] = htmls[from];
     delete htmls[from];
     unsent.forEach(function (c) { if (c.id === from) c.id = to; });
-    if (boxId === from) boxId = to;
     if (current === from) current = to;
   }
 
@@ -1695,11 +1716,14 @@
   function dropBox() {
     clearTimeout(statusTimer);
     if (inPage) leavePage();
+    var id = boxId, tucked = boxTucked;
     box.remove();
     box = null;
     boxId = null;
+    boxTucked = false;
     boxOpened = null;
     boxSent = '';
+    if (tucked) syncMarker(id);
     seatText();
     positionCrop(selectedCrop, null);
     positionHover();
@@ -1800,10 +1824,10 @@
   // ---- text in place ----
   // With the box open on a text scope, its text edits where it sits: the element is
   // contenteditable="plaintext-only", so the browser keeps the caret, selection, undo,
-  // spellcheck, and IME, pastes plain text, and leaves the inline markup alone. The click that
-  // opens the box puts the caret where it landed (openBox's at), and the directive waits in the
-  // box, until a pencil opens it (the yak "Click is a caret"); a click in the text moves the
-  // caret, and the box stays open. Each edit saves the element's inner HTML (an html PUT),
+  // spellcheck, and IME, pastes plain text, and leaves the inline markup alone. In edit mode the
+  // click opens the box tucked away and puts the caret where it landed (openBox's at); the
+  // scope's pencil shows the box. In directive mode the box shows, the directive takes focus, and
+  // the text is in place too. A click in the text moves the caret, and the box stays. Each edit saves the element's inner HTML (an html PUT),
   // which the server cleans (domain/html-edits.mjs). Enter adds no line, but in a pre. ⌘/ puts
   // the markdown in the page in its place, as for any scope, and ⌘/ again brings the text back.
   // Escape and ⌘↵ close the box. One element at a time: the rest of the page doesn't change.
@@ -2079,11 +2103,13 @@
   }
 
   // hit: the element the bar starts from, when it isn't the box's own (a step keeps it).
-  // at: where a click on the page landed, {x, y}. On a text scope it puts the caret there, in
-  // place, and the directive waits in the box; otherwise, and from a marker or a step, focus
-  // goes to the directive.
-  function openBox(id, hit, at) {
+  // tucked: edit mode's click on an editable scope. The box opens out of sight, its session
+  // running, and the scope is in its editing state: a text scope's text in place with the caret
+  // where the click landed (at, {x, y}), any other scope's markdown in the page. The scope's
+  // pencil shows the box. Otherwise focus goes to the directive.
+  function openBox(id, hit, at, tucked) {
     if (box && boxId === id) {
+      if (boxTucked) showTucked();
       box.querySelector('textarea.hrv-directive').focus();
       return;
     }
@@ -2148,6 +2174,8 @@
       box.hrvContent = { field: textArea, label: contentLabel, place: placeButton };
       // In the page, the field is outside the box, so it takes the keys the box would: ⌘/ and
       // Escape put it back, ⌘↵ closes the box. Its keys stay away from the page's shortcuts too.
+      // With the box tucked, the markdown is the scope's editing state: a text scope's goes back
+      // to its text in place, and any other scope's closes the box, as there's no box to go back to.
       ['keydown', 'keyup', 'keypress'].forEach(function (type) {
         textArea.addEventListener(type, function (e) {
           if (!inPage) return;
@@ -2155,7 +2183,8 @@
           if (type !== 'keydown') return;
           if (e.key === 'Escape' || isPlaceKey(e)) {
             e.preventDefault();
-            switchPlace();
+            if (boxTucked && !isTextScope(boxId)) closeBox('key');
+            else switchPlace();
           } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();
             closeBox('key');
@@ -2272,10 +2301,12 @@
     ['keydown', 'keyup', 'keypress'].forEach(function (type) {
       box.addEventListener(type, function (e) { e.stopPropagation(); });
     });
+    boxTucked = !!tucked;
+    if (boxTucked) box.classList.add('hrv-tucked');
     layer.appendChild(box);
     applyBoxSize();
     if (thread) thread.scrollTop = thread.scrollHeight;
-    syncMarker(id);   // open, the marker is the pencil: you're writing
+    syncMarker(id);   // open, the marker is the pencil: you're writing, or it shows the tucked box
     // The box's height changes as its fields grow; placement measures it each time.
     if (window.ResizeObserver) new ResizeObserver(schedulePosition).observe(box);
     fieldTyped = false;
@@ -2283,9 +2314,21 @@
     positionBox();
     positionCrop(selectedCrop, el);
     positionHover();
-    if (at && textEl) return caretAt(textEl, at);
+    if (boxTucked) {
+      if (textEl) return at ? caretAt(textEl, at) : caretAtEnd(textEl);
+      return switchPlace();
+    }
     ta.focus({ preventScroll: true });
     ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+
+  // The pencil on the scope you edit brings its box into sight, beside it. What you edit stays
+  // where it is: the text in place, or the markdown in the page.
+  function showTucked() {
+    boxTucked = false;
+    box.classList.remove('hrv-tucked');
+    syncMarker(boxId);
+    positionBox();
   }
 
   // A field's label line: its name, then its actions at the right.
@@ -2383,9 +2426,22 @@
     if (!inLayer(e.target)) e.preventDefault();
   });
 
+  // What a click on el edits in edit mode: the nearest text scope that holds it, so a link or a
+  // span in a paragraph puts the caret in the paragraph; else el, when it is an editable scope
+  // whose markdown can stand in the page. Else nothing, and the click opens the box.
+  function editScope(el) {
+    var out = scopesOut(el);
+    for (var i = 0; i < out.length; i++) {
+      var id = out[i].getAttribute('data-hrv');
+      if (isTextScope(id)) return id;
+    }
+    var own = el.getAttribute('data-hrv');
+    return isScope(own) && canGoInPage(el) ? own : null;
+  }
+
   // Capture phase on document, so page handlers and link navigation lose.
   document.addEventListener('click', function (e) {
-    if (inLayer(e.target) || !reviewing || noRevise(e.target) || isField(e.target)) return;
+    if (inLayer(e.target) || noRevise(e.target) || isField(e.target)) return;
     // A click in text in place puts the caret there: no box moves, and no link goes anywhere.
     if (inText(e.target)) {
       e.preventDefault();
@@ -2407,8 +2463,10 @@
     }
     e.preventDefault();
     e.stopPropagation();
-    current = el.getAttribute('data-hrv');
-    openBox(current, null, { x: e.clientX, y: e.clientY });
+    var hit = el.getAttribute('data-hrv');
+    var edit = directing ? null : editScope(el);
+    current = edit || hit;
+    openBox(current, hit, { x: e.clientX, y: e.clientY }, !!edit);
   }, true);
 
   // ---- start ----
@@ -2416,6 +2474,7 @@
   for (var id in directives) syncMarker(id);
   for (var t in threads) syncMarker(t);
   syncNotices(notices);
+  document.documentElement.setAttribute('data-hrv-mode', 'edit');
   updateDocket();
   listen();
 })();

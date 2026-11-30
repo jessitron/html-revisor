@@ -219,26 +219,41 @@ test('the docket counts new replies in a second row, steps through them, and rin
     tab.close();
   }));
 
-test('review off: the docket hides its arrows, and ⌥↓ goes to the page', () =>
+test('the docket names the mode; a click on it, or m, switches it, and ⌥↓ steps in both', () =>
   withServer(async (s) => {
-    const tab = await openTab(s, 'page.html');
+    const tab = await openTab(s, 'page.html', { mode: 'edit' });
+    const html = tab.document.documentElement;
+    assert.equal(tab.mode(), 'edit mode', 'a page opens in edit mode');
+    assert.equal(html.getAttribute('data-hrv-mode'), 'edit');
+    assert.ok(tab.key('m'));
+    assert.equal(tab.mode(), 'directive mode');
+    assert.equal(html.getAttribute('data-hrv-mode'), 'directive');
     tab.open('p');
     tab.type('look here');
     tab.done();
-    const altDown = () => {
-      const e = new tab.window.Event('keydown', { bubbles: true, cancelable: true });
-      Object.assign(e, { key: 'ArrowDown', altKey: true });
-      tab.document.body.dispatchEvent(e);
-    };
-    altDown();
-    assert.equal(tab.steppedTo(), 'p', 'review on, it steps');
+    assert.ok(tab.key('ArrowDown', { altKey: true }));
+    assert.equal(tab.steppedTo(), 'p', 'directive mode, it steps');
     tab.click(tab.layer.querySelector('.hrv-docket-main'));
-    assert.ok(tab.docket().classList.contains('hrv-off'));
+    assert.equal(tab.mode(), 'edit mode', 'a click on the docket switches back');
     const steps = tab.steps();
-    altDown();
-    assert.equal(tab.steps(), steps, 'review off, no step');
-    const css = fs.readFileSync(path.join(here, '..', 'client.css'), 'utf8');
-    assert.match(css, /\.hrv-docket\.hrv-off \.hrv-step \{ display: none; \}/, 'the arrows hide');
+    assert.ok(tab.key('ArrowDown', { altKey: true }));
+    assert.equal(tab.steps(), steps + 1, 'edit mode, it steps too');
+    assert.ok(!tab.key('m', { metaKey: true }), '⌘M is the browser\'s');
+    const typing = tab.document.createElement('input');
+    tab.document.body.appendChild(typing);
+    assert.ok(!tab.key('m', {}, typing), 'an input keeps its m');
+    assert.equal(tab.mode(), 'edit mode');
+    tab.close();
+  }));
+
+test('switching the mode closes the box', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html');
+    tab.open('h1');
+    tab.type('look here');
+    tab.click(tab.layer.querySelector('.hrv-docket-main'));
+    assert.equal(tab.box(), null);
+    assert.ok(tab.marker('h1'), 'the directive stays');
     tab.close();
   }));
 
@@ -347,12 +362,12 @@ test('Cmd-click to a place in this page leaves an open box open', () =>
     tab.close();
   }));
 
-test('review off: Cmd-click to a place in this page is the browser\'s', () =>
+test('edit mode: Cmd-click to a place in this page scrolls there, as in directive mode', () =>
   withServer(async (s) => {
     s.write('links.html', LINKS);
-    const tab = await openTab(s, 'links.html');
-    tab.click(tab.layer.querySelector('.hrv-docket-main'));
-    assert.ok(!clickWith(tab, '#hash', { metaKey: true }).defaultPrevented);
+    const tab = await openTab(s, 'links.html', { mode: 'edit' });
+    assert.ok(clickWith(tab, '#hash', { metaKey: true }).defaultPrevented);
+    assert.match(tab.location.href, /#/);
     tab.close();
   }));
 

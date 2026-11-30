@@ -71,8 +71,10 @@ function eventSourceFor(base, streams) {
 }
 
 // Open a page in a tab: GET it, parse it, and run client.js on it. The tab's fetches go to the
-// server; its localStorage is a Map that a second tab can share.
-export async function openTab(s, name, { storage = new Map() } = {}) {
+// server; its localStorage is a Map that a second tab can share. A page opens in edit mode;
+// the tab switches to directive mode (m) unless { mode: 'edit' }, since most tests here open a
+// box with a click.
+export async function openTab(s, name, { storage = new Map(), mode = 'directive' } = {}) {
   const html = await (await fetch(`${s.base}/${name}`)).text();
   const window = parseHTML(html);
   const { document } = window;
@@ -133,13 +135,22 @@ export async function openTab(s, name, { storage = new Map() } = {}) {
     steppedTo: () => scrolled.at(-1)?.localName,
     steps: () => scrolled.length,
     idOf: (selector) => el(selector).getAttribute('data-hrv'),
-    box: () => layer.querySelector('.hrv-box'),
+    box: () => layer.querySelector('.hrv-box:not(.hrv-tucked)'),   // in sight
+    tucked: () => layer.querySelector('.hrv-box.hrv-tucked'),       // open out of sight, in edit mode
     field: () => layer.querySelector('.hrv-box textarea.hrv-directive'),
     content: () => layer.querySelector('.hrv-box textarea.hrv-text'),
     marker: (selector) => layer.querySelector(`.hrv-marker[data-for="${tab.idOf(selector)}"]`),
     turns: () => [...layer.querySelectorAll('.hrv-box .hrv-turn')].map((t) => [t.querySelector('.hrv-who').textContent, t.querySelector('.hrv-says').textContent]),
     docket: () => layer.querySelector('.hrv-docket'),
-    count: () => layer.querySelector('.hrv-docket-main:not(.hrv-row2) > span:last-child').textContent,
+    count: () => layer.querySelector('.hrv-docket .hrv-count').textContent,
+    mode: () => layer.querySelector('.hrv-docket .hrv-mode').textContent,
+    // A key pressed with nothing focused, as the page hears it; whether the tool took it.
+    key(key, init = {}, target = document.body) {
+      const e = new window.Event('keydown', { bubbles: true, cancelable: true });
+      Object.assign(e, { key }, init);
+      target.dispatchEvent(e);
+      return e.defaultPrevented;
+    },
     message: () => layer.querySelector('.hrv-docket-msg').textContent,
     hint: () => layer.querySelector('.hrv-box .hrv-hint').textContent,   // the box's footer
     label: () => layer.querySelector('.hrv-box textarea.hrv-directive').previousElementSibling.firstChild.textContent,
@@ -159,6 +170,7 @@ export async function openTab(s, name, { storage = new Map() } = {}) {
     close() { streams.forEach((e) => e.close()); timers.forEach((t) => clearTimeout(t)); },
   };
   await tab.connected();
+  if (mode === 'directive') tab.key('m');
   return tab;
 }
 
