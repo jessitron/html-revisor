@@ -1660,8 +1660,8 @@
   // grows with the text. It is the same field, so it saves as it does in the box, Revert and a
   // refusal included. ⌘/ again, Escape, or Render puts it back in the box, and the element
   // shows again, as the last save's answer made it. The box stays open for the directive.
-  // One block at a time: the rest of the page doesn't change. A table cell and an SVG element
-  // stay in the box: a field can't sit in their place.
+  // One editable scope at a time: the rest of the page doesn't change. A table cell and an svg
+  // <text> label stay in the box: a field can't sit in their place.
   var inPage = false;       // the open box's Content field is in the page
   var HIDDEN = 'data-hrv-in-markdown';   // on the element the field stands in for; client.css hides it
 
