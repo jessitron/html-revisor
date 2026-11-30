@@ -538,7 +538,7 @@
     </div>
     <h2 id="in-place">Text in place</h2>
     <p class="note">
-      A text scope, a paragraph, heading, item, cell, or pre holding only text and inline markup, edits where it sits. The element wears the same dashed accent rule as the field in the page, solid while you type, and a text cursor. In edit mode a click on it, or on a link in it, puts the caret where you clicked, and no box shows: the pencil marker sits at its edge, the same one that shows a directive, and a click on it opens the box beside the text. In directive mode the click opens the box, and the text is in place too. Another click in the text moves the caret, and the box stays. The browser keeps the inline markup, undo, and spellcheck, and pastes plain text. The Content field in the box shows the markdown and follows the text. ⌘/ in the text puts its markdown in its place; ⌘/ again brings the text back. Esc and ⌘↵ close the box, and the rule goes.
+      A text scope, a paragraph, heading, item, cell, or pre holding only text and inline markup, edits where it sits. The element wears the same dashed accent rule as the field in the page, solid while you type, and a text cursor. In edit mode a click on it, or on a link in it, puts the caret where you clicked, and no box shows: the pencil marker sits at its edge, the same one that shows a directive, and a click on it opens the box beside the text. In directive mode the click opens the box, and the text is in place too. Another click in the text moves the caret, and the box stays. The browser keeps the inline markup, undo, and spellcheck, and pastes plain text. ⌘B and ⌘I make the selection bold or italic, or take it off; ⌘K shows <code>.hrv-link-ask</code> under the text, one field in the material, its edge in the accent, that takes a link's address. The Content field in the box shows the markdown and follows the text. ⌘/ in the text puts its markdown in its place; ⌘/ again brings the text back. Esc and ⌘↵ close the box, and the rule goes.
     </p>
     <div class="row">
       <div>
@@ -584,6 +584,23 @@
         </div>
         <p class="note">
           Edit mode: the same paragraph, the caret in it, and its pencil. The box waits behind the pencil.
+        </p>
+      </div>
+      <div>
+        <div class="stage" style="height: 160px;">
+          <h3>Where it's headed</h3>
+          <p id="hrv-in-place" data-mark="selected" style="margin-left: 28px;">
+            Three mountains: <strong>fidelity</strong>, <strong>ergonomics</strong>, <strong>performance</strong>.
+          </p>
+          <div class="hrv-layer">
+            <div class="hrv-marker" title="Leave a directive" style="left: 22px; top: 62px;"></div>
+            <div class="hrv-link-ask" style="left: 52px; top: 96px;">
+              <input type="text" placeholder="Link to: https://… or page.html#id" aria-label="Link address">
+            </div>
+          </div>
+        </div>
+        <p class="note">
+          ⌘K with a word selected: the field under the text asks for the address. Enter links the selection; Esc leaves it.
         </p>
       </div>
     </div>
