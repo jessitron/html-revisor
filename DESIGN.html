@@ -536,6 +536,44 @@
         </p>
       </div>
     </div>
+    <h2 id="step-up">Stepping up</h2>
+    <p class="note">
+      A click opens the box on the innermost scope you hit. Under the header, <code>.hrv-up</code> names it, then each scope that holds it, out to the one under body; a table row is no scope, so it isn't there. Each tag is a step (<code>.hrv-up-step</code>): hovered, its element wears hover's crop marks; clicked, the box moves to it, Done on the one you leave. The box's own wears the accent rule. ⌥⌘↑ (Ctrl+Alt+↑ elsewhere) steps out, ⌥⌘↓ back in; the bar keeps what you hit, so you can. A directive you wrote in this box goes with it, and the element you leave keeps what it had. With the Content field in the page, the new scope's goes in the page too, where it can. The steps take no Tab stop, and with nothing to step to, the bar hides.
+    </p>
+    <div class="row">
+      <div>
+        <div class="stage" style="height: 330px;">
+          <svg data-mark="hover" viewBox="0 0 240 60" width="240" height="60">
+            <g data-mark="selected">
+              <rect x="8" y="12" width="96" height="36" fill="none" stroke="currentColor"></rect>
+              <text x="20" y="35" fill="currentColor">Ingest</text>
+            </g>
+            <rect x="136" y="12" width="96" height="36" fill="none" stroke="currentColor"></rect>
+            <text x="150" y="35" fill="currentColor">Store</text>
+          </svg>
+          <div class="hrv-layer">
+            <div class="hrv-box" data-side="below" style="left: 24px; top: 92px; --hrv-notch: 40px;">
+              <div class="hrv-head">
+                <span class="hrv-icon"></span> <span class="hrv-what">g · Ingest</span>
+              </div>
+              <div class="hrv-up" title="Move the box out to what holds this (⌥⌘↑, ⌥⌘↓ back)">
+                <button type="button" class="hrv-up-step" tabindex="-1" title="text · Ingest">text</button> <span class="hrv-up-sep" aria-hidden="true">›</span> <button type="button" class="hrv-up-step" tabindex="-1" title="g · Ingest" aria-current="true">g</button> <span class="hrv-up-sep" aria-hidden="true">›</span> <button type="button" class="hrv-up-step" tabindex="-1" title="svg · Ingest Store">svg</button> <span class="hrv-up-sep" aria-hidden="true">›</span> <button type="button" class="hrv-up-step" tabindex="-1" title="section · Pipeline">section</button>
+              </div>
+              <div class="hrv-label">Directive</div>
+              <textarea class="hrv-directive" placeholder="Directive for this element">Make both boxes wider</textarea>
+              <div class="hrv-row">
+                <div class="hrv-hint hrv-status">saved</div>
+                <button type="button" class="hrv-btn hrv-done">Done</button>
+              </div>
+              <span class="hrv-grip" title="Drag to resize the box. Double-click for the usual size."></span>
+            </div>
+          </div>
+        </div>
+        <p class="note">
+          You clicked the label, then stepped once, to its g. The pointer is on svg: its hover marks show, and a click moves the box there, with the directive.
+        </p>
+      </div>
+    </div>
     <h2 id="revert">Revert and Clear</h2>
     <p class="note">
       For "oh no, I didn't mean to delete that": put an editable scope's content back to what it held at the last commit.

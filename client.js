@@ -1947,7 +1947,7 @@
     box.appendChild(head);
     var bar = document.createElement('div');
     bar.className = 'hrv-up';
-    bar.title = 'Move the box to a scope that holds this (' + UP_KEY + ', ' + DOWN_KEY + ' back)';
+    bar.title = 'Move the box out to what holds this (' + UP_KEY + ', ' + DOWN_KEY + ' back)';
     box.appendChild(bar);
     box.hrvBar = bar;
 
