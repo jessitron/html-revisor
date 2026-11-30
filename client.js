@@ -10,6 +10,7 @@
   var committed = {};       // id -> markdown of each editable scope at the file's last commit, for Revert
   var edits = {};           // id -> markdown typed for an editable scope in this tab, not yet answered
   var htmls = {};           // id -> inner HTML of a text scope as you edited it in place, not yet answered
+  var attrs = {};           // id -> {name: value}: an image's alt and src, or a link's href, as you set them, not yet answered
   var spills = {};          // id -> {session, ids}: the other elements a box's last save made, which its next save replaces
   var bases = {};           // id -> base: the element's content as the server last saw it
   var markers = {};         // id -> marker element
@@ -135,12 +136,32 @@
     'footer form h1 h2 h3 h4 h5 h6 header hgroup hr li main menu nav ol p pre section summary ' +
     'table caption colgroup thead tbody tfoot tr th td ul').split(' ');
   var NONPROSE_TAGS = 'svg picture video audio canvas iframe embed object math input button select textarea meter progress hr'.split(' ');
+  // A link is one too when no text scope holds it: a link in a paragraph edits with the paragraph.
   function isTextScope(id) {
     var el = elementFor(id);
-    if (!el || !isScope(id) || !TEXT_SCOPE.test(el.localName) || el.closest('svg') || noRevise(el)) return false;
-    return Array.prototype.every.call(el.querySelectorAll('*'), function (d) {
+    var link = !!el && el.localName === 'a';
+    if (!el || !isScope(id) || !(link || TEXT_SCOPE.test(el.localName)) || el.closest('svg') || noRevise(el)) return false;
+    var phrasing = Array.prototype.every.call(el.querySelectorAll('*'), function (d) {
       return BLOCK_TAGS.indexOf(d.localName) < 0 && NONPROSE_TAGS.indexOf(d.localName) < 0;
     });
+    if (!phrasing || !link) return phrasing;
+    for (var a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      if (a.hasAttribute('data-hrv') && isTextScope(a.getAttribute('data-hrv'))) return false;
+    }
+    return true;
+  }
+
+  // An svg label: a <text> holding text alone, an editable scope. In edit mode its text edits in
+  // a field laid over it (askLabel). The rule is svgLabel in domain/scopes.mjs.
+  function isLabel(id) {
+    var el = elementFor(id);
+    return !!el && isScope(id) && el.localName === 'text' && !!el.closest('svg') && el.children.length === 0 && !noRevise(el);
+  }
+
+  // An image: in edit mode, its alt and src edit in a popover under it (askImage).
+  function isImage(id) {
+    var el = elementFor(id);
+    return !!el && isScope(id) && el.localName === 'img' && !noRevise(el);
   }
 
   // Where the layer's origin sits in the document. Zero unless body is positioned.
@@ -612,6 +633,9 @@
         marker = document.createElement('div');
         marker.className = 'hrv-marker';
         marker.setAttribute('data-for', id);
+        // Focus stays where it is until the click: an image's or a label's field saves and goes
+        // as the box shows, not as a click away.
+        marker.addEventListener('mousedown', function (e) { e.preventDefault(); });
         marker.addEventListener('click', function (e) {
           e.preventDefault();
           e.stopPropagation();
@@ -1007,8 +1031,8 @@
       a['hrv.html.before'] = capped(el.outerHTML);
       a['hrv.html.before.length'] = el.outerHTML.length;
     }
-    if (change.kind === 'html') a['hrv.directive'] = capped(savedDirectives[change.id] || '');
-    if (change.kind === 'resolve' || change.kind === 'field' || change.kind === 'html') return span;
+    if (change.kind === 'html' || change.kind === 'attributes') a['hrv.directive'] = capped(savedDirectives[change.id] || '');
+    if (change.kind === 'resolve' || change.kind === 'field' || change.kind === 'html' || change.kind === 'attributes') return span;
     var markdown = change.kind === 'markdown';
     if (markdown) a['hrv.reverted'] = !!change.reverted;
     var before = (markdown ? markdowns[change.id] : savedDirectives[change.id]) || '';
@@ -1031,12 +1055,13 @@
     if (change.kind === 'resolve') body.resolve = true;
     else if (change.kind === 'field') body.field = fieldValue(elementFor(change.id));
     else if (change.kind === 'html') body.html = htmls[change.id];
+    else if (change.kind === 'attributes') body.attributes = attrs[change.id];
     else body[change.kind] = change.kind === 'markdown' ? edits[change.id] : (directives[change.id] || '');
     if (change.kind === 'directive') {
       body.replies = repliesSeen(change.id);
       body.ancestors = ancestorIds(change.id);
     }
-    if (change.session && /^(directive|markdown|html)$/.test(change.kind)) body.session = change.session;
+    if (change.session && /^(directive|markdown|html|attributes)$/.test(change.kind)) body.session = change.session;
     var spill = spills[change.id];
     if (change.kind === 'markdown' && spill && spill.session === change.session) body.spill = spill.ids;
     return body;
@@ -1146,6 +1171,8 @@
     delete edits[from];
     if (from in htmls) htmls[to] = htmls[from];
     delete htmls[from];
+    if (from in attrs) attrs[to] = attrs[from];
+    delete attrs[from];
     unsent.forEach(function (c) { if (c.id === from) c.id = to; });
     if (current === from) current = to;
   }
@@ -1199,7 +1226,7 @@
       if (change.kind === 'directive' && data.from) landedOn(change.id, data);
       if (change.kind === 'resolve') savedDirectives[change.id] = '';
       if (change.kind === 'markdown') applyScope(change.id, data, change.session, body.spill);
-      if (change.kind === 'html') tookHtml(change.id, data);
+      if (change.kind === 'html' || change.kind === 'attributes') tookHtml(change.id, data);
       if (data.notices) syncNotices(data.notices);
       if (change.span && typeof data.html === 'string') {
         change.span.attributes['hrv.html.after'] = capped(data.html);
@@ -1244,11 +1271,11 @@
       return;
     }
     boxRefused = boxRefused || {};
-    var content = change.kind === 'markdown' || change.kind === 'html';
+    var content = /^(markdown|html|attributes)$/.test(change.kind);
     boxRefused[content ? 'markdown' : change.kind] = content
       ? 'this changed while your box was open, so your content edit didn\'t save: copy it, then close the box to see the change'
       : 'this element is gone, and every one around it: your directive didn\'t save. Copy it, then reload';
-    unsent = unsent.filter(function (c) { return !(c.id === change.id && (c.kind === change.kind || (content && /^(markdown|html)$/.test(c.kind)))); });
+    unsent = unsent.filter(function (c) { return !(c.id === change.id && (c.kind === change.kind || (content && /^(markdown|html|attributes)$/.test(c.kind)))); });
     boxStatus('not saved');
     showProblem(notice(), true);
   }
@@ -1671,6 +1698,7 @@
   // done span, and a close while a save is going is an event on that save's span too.
   function closeBox(by) {
     if (!box) return;
+    if (ask) ask.commit();   // what the image's or label's field holds saves before Done
     var id = boxId;
     var ta = box.querySelector('textarea.hrv-directive');
     setDirective(boxId, joinTurn(boxSent, ta.value));
@@ -1717,6 +1745,7 @@
   function dropBox() {
     clearTimeout(statusTimer);
     if (inPage) leavePage();
+    dropAsk();
     var id = boxId, tucked = boxTucked;
     box.remove();
     box = null;
@@ -2041,6 +2070,199 @@
     }, at);
   }
 
+  // ⌘K in a link that is a text scope of its own: the field asks for the link's own address.
+  // Enter sets it (an attributes save); an empty one changes nothing, as the link is the scope.
+  function askHostLink() {
+    var el = textEl;
+    dropLinkAsk();
+    var holder = document.createElement('div');
+    holder.className = 'hrv-link-ask';
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = 'Link to: https://… or page.html#id';
+    input.setAttribute('aria-label', 'Link address');
+    input.value = el.getAttribute('href') || '';
+    holder.appendChild(input);
+    var back = function () {
+      dropLinkAsk();
+      if (textEl === el) el.focus({ preventScroll: true });
+    };
+    input.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      if (e.isComposing) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        back();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        var href = input.value.trim();
+        back();
+        if (textEl !== el || !href || href === el.getAttribute('href')) return;
+        el.setAttribute('href', href);
+        setAttributes(el.getAttribute('data-hrv'), { href: href });
+      }
+    });
+    input.addEventListener('blur', function () { if (linkAsk === holder) dropLinkAsk(); });
+    layer.appendChild(holder);
+    linkAsk = holder;
+    var rect = el.getBoundingClientRect(), o = layerOrigin();
+    holder.style.left = rect.left + window.scrollX - o.x + 'px';
+    holder.style.top = rect.bottom + window.scrollY - o.y + 4 + 'px';
+    input.focus();
+  }
+
+  // An attributes save: an image's alt and src, or a link's href. Changes waiting to go out
+  // join it.
+  function setAttributes(id, changed) {
+    var waiting = unsent.some(function (c) { return c.kind === 'attributes' && c.id === id; });
+    attrs[id] = waiting ? Object.assign(attrs[id] || {}, changed) : changed;
+    if (boxRefused && boxRefused.markdown) return boxStatus('not saved');
+    scheduleSave('attributes', id);
+  }
+
+  // ---- an image's attributes and an svg label's text ----
+  // In edit mode an image or an svg label edits in a field of its own as its box opens tucked.
+  // An image: a popover under it holds its alt and src. A label: a field laid over it at its
+  // drawn size, in its font, aligned as its text-anchor says, and the label hides under it, so
+  // you type into the drawing. Enter saves and closes the box, a click away saves and closes it
+  // too, and Escape closes it with the element as it was. The pencil saves what the field holds
+  // and shows the box. An image saves through the attributes PUT; a label through the html PUT,
+  // its text escaped, as text edited in place does.
+  var ask = null;           // {holder, commit}: the field an image or a label edits in, while it shows
+  var RELABEL = 'data-hrv-relabel';   // on the label a field lies over; client.css hides it
+
+  function dropAsk() {
+    if (!ask) return;
+    var was = ask;
+    ask = null;
+    was.holder.remove();
+    Array.prototype.forEach.call(document.querySelectorAll('[' + RELABEL + ']'), function (el) {
+      el.removeAttribute(RELABEL);
+    });
+  }
+
+  // A field's keys stay away from the page. Focus leaving the holder for the page is a click away.
+  function askKeys(holder, input) {
+    input.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      if (e.isComposing) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        dropAsk();
+        closeBox('key');
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        closeBox('key');
+      }
+    });
+    ['keyup', 'keypress'].forEach(function (type) {
+      input.addEventListener(type, function (e) { e.stopPropagation(); });
+    });
+    input.addEventListener('blur', function () {
+      setTimeout(function () {
+        if (ask && ask.holder === holder && !holder.contains(document.activeElement)) closeBox('click away');
+      }, 0);
+    });
+  }
+
+  var IMAGE_FIELDS = [['alt', 'Alt text', 'What the image shows'], ['src', 'Source', 'picture.png or https://…']];
+
+  function askImage() {
+    var el = elementFor(boxId);
+    dropAsk();
+    var holder = document.createElement('div');
+    holder.className = 'hrv-ask hrv-image-ask';
+    var inputs = {};
+    IMAGE_FIELDS.forEach(function (f) {
+      var row = document.createElement('label');
+      var name = document.createElement('span');
+      name.textContent = f[1];
+      var input = document.createElement('input');
+      input.type = 'text';
+      input.name = f[0];
+      input.placeholder = f[2];
+      input.value = el.getAttribute(f[0]) || '';
+      row.appendChild(name);
+      row.appendChild(input);
+      holder.appendChild(row);
+      askKeys(holder, input);
+      inputs[f[0]] = input;
+    });
+    ask = { holder: holder, commit: function () {
+      var id = boxId, img = elementFor(id), changed = {}, any = false;
+      dropAsk();
+      if (!img) return;
+      IMAGE_FIELDS.forEach(function (f) {
+        var n = f[0], v = n === 'src' ? inputs[n].value.trim() : inputs[n].value;
+        if ((n === 'src' && !v) || v === (img.getAttribute(n) || '')) return;
+        changed[n] = v;
+        any = true;
+      });
+      if (!any) return;
+      for (var n in changed) img.setAttribute(n, changed[n]);
+      setAttributes(id, changed);
+    } };
+    layer.appendChild(holder);
+    var rect = el.getBoundingClientRect(), o = layerOrigin();
+    holder.style.left = rect.left + window.scrollX - o.x + 'px';
+    holder.style.top = rect.bottom + window.scrollY - o.y + 4 + 'px';
+    inputs.alt.focus();
+  }
+
+  function askLabel() {
+    var el = elementFor(boxId);
+    dropAsk();
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'hrv-ask hrv-label-ask';
+    input.setAttribute('aria-label', 'Label');
+    var was = el.textContent;
+    input.value = was;
+    ask = { holder: input, commit: function () {
+      var id = boxId, label = elementFor(id), text = input.value;
+      dropAsk();
+      if (!label || text === was || text.replace(SPACE, '') === '') return;
+      label.textContent = text;
+      htmls[id] = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      if (boxRefused && boxRefused.markdown) return boxStatus('not saved');
+      scheduleSave('html', id);
+    } };
+    askKeys(input, input);
+    input.addEventListener('input', function () { layOver(input, el); });
+    layer.appendChild(input);
+    layOver(input, el);
+    el.setAttribute(RELABEL, '');
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+
+  // The field takes the label's drawn type: its font at the size the drawing scales it to, and
+  // its fill. It grows from the label's anchor: start at the left, middle from the center, end
+  // at the right.
+  var measure = null;
+  function layOver(input, el) {
+    var cs = getComputedStyle(el), r = el.getBoundingClientRect(), o = layerOrigin();
+    var ctm = el.getScreenCTM ? el.getScreenCTM() : null;
+    var scale = ctm ? Math.sqrt(ctm.a * ctm.a + ctm.b * ctm.b) : 1;
+    var size = (parseFloat(cs.getPropertyValue('font-size')) || 16) * scale;
+    var font = [cs.getPropertyValue('font-style'), cs.getPropertyValue('font-weight'), size + 'px', cs.getPropertyValue('font-family') || 'sans-serif'].filter(Boolean).join(' ');
+    input.style.setProperty('font', font);
+    var fill = cs.getPropertyValue('fill');
+    if (/^(rgb|#)/.test(fill)) input.style.setProperty('color', fill);
+    if (!measure) measure = document.createElement('canvas');
+    var ctx = measure.getContext ? measure.getContext('2d') : null;
+    if (ctx) ctx.font = font;
+    var wide = ctx ? ctx.measureText(input.value).width : input.value.length * size * 0.6;
+    var width = Math.max(wide, size * 2) + size / 2;
+    var anchor = cs.getPropertyValue('text-anchor') || el.getAttribute('text-anchor') || 'start';
+    var x = anchor === 'middle' ? r.left + r.width / 2 - width / 2 : anchor === 'end' ? r.right - width : r.left;
+    input.style.setProperty('text-align', anchor === 'middle' ? 'center' : anchor === 'end' ? 'right' : 'left');
+    input.style.setProperty('width', width + 'px');
+    input.style.setProperty('height', Math.max(r.height, size) + 'px');
+    input.style.setProperty('left', x + window.scrollX - o.x + 'px');
+    input.style.setProperty('top', r.top + window.scrollY - o.y + 'px');
+  }
+
   // The new content in place of the old, as one edit the browser's undo takes back.
   function putContent(html) {
     var sel = window.getSelection && window.getSelection();
@@ -2184,7 +2406,8 @@
       markText(markKey(e));
     } else if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
       e.preventDefault();
-      askLink();
+      if (textEl.localName === 'a') askHostLink();
+      else askLink();
     } else if (e.key === 'Enter' && textEl.localName !== 'pre') {
       e.preventDefault();
     }
@@ -2605,6 +2828,8 @@
     positionHover();
     if (boxTucked) {
       if (textEl) return at ? caretAt(textEl, at) : caretAtEnd(textEl);
+      if (isImage(id)) return askImage();
+      if (isLabel(id)) return askLabel();
       return switchPlace();
     }
     ta.focus({ preventScroll: true });
@@ -2614,6 +2839,7 @@
   // The pencil on the scope you edit brings its box into sight, beside it. What you edit stays
   // where it is: the text in place, or the markdown in the page.
   function showTucked() {
+    if (ask) ask.commit();   // an image's or a label's field saves and goes: the box has its Content
     boxTucked = false;
     box.classList.remove('hrv-tucked');
     syncMarker(boxId);
@@ -2717,8 +2943,11 @@
 
   // What a click on el edits in edit mode: the nearest text scope that holds it, so a link or a
   // span in a paragraph puts the caret in the paragraph; else el, when it is an editable scope
-  // whose markdown can stand in the page. Else nothing, and the click opens the box.
+  // whose markdown can stand in the page. An image or an svg label is its own, in a paragraph or
+  // not: it edits in a field of its own (askImage, askLabel). Else nothing, and the click opens the box.
   function editScope(el) {
+    var hit = el.getAttribute('data-hrv');
+    if (isImage(hit) || isLabel(hit)) return hit;
     var out = scopesOut(el);
     for (var i = 0; i < out.length; i++) {
       var id = out[i].getAttribute('data-hrv');
@@ -2732,7 +2961,9 @@
   document.addEventListener('click', function (e) {
     if (inLayer(e.target) || noRevise(e.target) || isField(e.target)) return;
     // A click in text in place puts the caret there: no box moves, and no link goes anywhere.
-    if (inText(e.target)) {
+    // An image there, in edit mode, opens its popover.
+    var image = !directing && e.target instanceof Element && e.target.localName === 'img' && isImage(e.target.getAttribute('data-hrv'));
+    if (inText(e.target) && !image) {
       e.preventDefault();
       e.stopPropagation();
       return;

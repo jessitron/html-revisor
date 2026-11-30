@@ -158,6 +158,7 @@ export async function openTab(s, name, { storage = new Map(), mode = 'directive'
   const el = (selector) => document.querySelector(selector);
   const tab = {
     window, document, layer, el, location,
+    context,   // the script's globals: a test can stand in its own getComputedStyle
     // The element the docket last stepped to: its tag. No layout, so no tip shows.
     steppedTo: () => scrolled.at(-1)?.localName,
     steps: () => scrolled.length,

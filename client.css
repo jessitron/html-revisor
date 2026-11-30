@@ -240,6 +240,25 @@ textarea#hrv-in-page:focus { outline-style: solid; }
   background: var(--hrv-field); color: var(--hrv-text);
 }
 :is(#hrv-layer, .hrv-layer) .hrv-link-ask input::placeholder { color: var(--hrv-muted); }
+/* An image's popover: its alt and src, each on a line with its name. */
+:is(#hrv-layer, .hrv-layer) .hrv-image-ask {
+  position: absolute; width: 320px; padding: 6px; background: var(--hrv-surface); box-shadow: var(--hrv-material); z-index: 4;
+  display: grid; gap: 6px; font: var(--hrv-font); color: var(--hrv-muted);
+}
+:is(#hrv-layer, .hrv-layer) .hrv-image-ask label { display: grid; grid-template-columns: 5em 1fr; align-items: center; gap: 6px; }
+:is(#hrv-layer, .hrv-layer) .hrv-image-ask input {
+  width: 100%; box-sizing: border-box; padding: 4px 6px; font: var(--hrv-font);
+  border: 1px solid var(--hrv-line); background: var(--hrv-field); color: var(--hrv-text);
+}
+:is(#hrv-layer, .hrv-layer) .hrv-image-ask input:focus { border-color: var(--hrv-accent); outline: 1px solid var(--hrv-accent); outline-offset: -1px; }
+:is(#hrv-layer, .hrv-layer) .hrv-image-ask input::placeholder { color: var(--hrv-muted); }
+/* An svg label's field lies over the label, in its type at its drawn size (client.js sets
+   those), with the dashed rule text edited in place wears; the label hides under it. */
+:is(#hrv-layer, .hrv-layer) .hrv-label-ask {
+  position: absolute; box-sizing: content-box; margin: 0; padding: 0; border: 0; background: transparent;
+  color: inherit; line-height: normal; outline: 1px solid var(--hrv-accent); outline-offset: 2px; z-index: 4;
+}
+[data-hrv-relabel] { visibility: hidden !important; }
 :is(#hrv-layer, .hrv-layer) .hrv-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 :is(#hrv-layer, .hrv-layer) .hrv-hint { flex: 1; color: var(--hrv-muted); }
 /* The save status takes the hint's place: "saving…", "saved", "not saved". */
