@@ -1843,7 +1843,12 @@
       b.textContent = el.localName;
       b.title = describe(el);
       if (id === boxId) b.setAttribute('aria-current', 'true');
-      b.addEventListener('click', function () { moveBox(id); });
+      // The step takes the old box, and this button, out of the layer: a click handler that
+      // hears it after would take it for a click on the page.
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        moveBox(id);
+      });
       bar.appendChild(b);
     });
   }
