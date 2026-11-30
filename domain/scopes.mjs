@@ -82,6 +82,19 @@ export function scopeElements(document) {
   return walk(document.querySelector('body'));
 }
 
+// ---- Text scopes --------------------------------------------------------
+
+// A text scope is an editable scope whose text edits where it sits on the page: one of these
+// blocks, holding phrasing content only (text, inline markup, br, img), and no svg, field, or
+// other shown thing that isn't text. client.js holds the same rule, to know where to edit in place;
+// the server holds this one, and refuses an HTML save anywhere else.
+export const TEXT_SCOPE_TAGS = new Set('p h1 h2 h3 h4 h5 h6 li dt dd td th pre figcaption caption'.split(' '));
+
+export function textScope(el) {
+  if (!TEXT_SCOPE_TAGS.has(el.localName) || !editable(el) || el.closest('svg') || noRevise(el)) return false;
+  return [...el.querySelectorAll('*')].every((d) => !BLOCK.has(d.localName) && (!NONPROSE.has(d.localName) || d.localName === 'img'));
+}
+
 // ---- Size ---------------------------------------------------------------
 
 // An element of 4 KB of HTML or more doesn't edit as markdown (Jess, 2026-10-17): nobody edits a
