@@ -1800,8 +1800,10 @@
   // ---- text in place ----
   // With the box open on a text scope, its text edits where it sits: the element is
   // contenteditable="plaintext-only", so the browser keeps the caret, selection, undo,
-  // spellcheck, and IME, pastes plain text, and leaves the inline markup alone. A click in it puts
-  // the caret there; the box stays open. Each edit saves the element's inner HTML (an html PUT),
+  // spellcheck, and IME, pastes plain text, and leaves the inline markup alone. The click that
+  // opens the box puts the caret where it landed (openBox's at), and the directive waits in the
+  // box, until a pencil opens it (the yak "Click is a caret"); a click in the text moves the
+  // caret, and the box stays open. Each edit saves the element's inner HTML (an html PUT),
   // which the server cleans (domain/html-edits.mjs). Enter adds no line, but in a pre. ⌘/ puts
   // the markdown in the page in its place, as for any scope, and ⌘/ again brings the text back.
   // Escape and ⌘↵ close the box. One element at a time: the rest of the page doesn't change.
@@ -1874,6 +1876,27 @@
       e.preventDefault();
     }
   }, true);
+
+  // The caret where a click landed. The element was no text to edit as the button went down,
+  // so the browser put no caret: find the place under the point, or else the end.
+  function caretAt(el, at) {
+    var range = null;
+    if (document.caretPositionFromPoint) {
+      var pos = document.caretPositionFromPoint(at.x, at.y);
+      if (pos) {
+        range = document.createRange();
+        range.setStart(pos.offsetNode, pos.offset);
+      }
+    } else if (document.caretRangeFromPoint) {
+      range = document.caretRangeFromPoint(at.x, at.y);
+    }
+    if (!range || !el.contains(range.startContainer)) return caretAtEnd(el);
+    el.focus({ preventScroll: true });
+    range.collapse(true);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
 
   // The caret at the end of the element's text, where focus lands when the text comes back.
   function caretAtEnd(el) {
@@ -2056,7 +2079,10 @@
   }
 
   // hit: the element the bar starts from, when it isn't the box's own (a step keeps it).
-  function openBox(id, hit) {
+  // at: where a click on the page landed, {x, y}. On a text scope it puts the caret there, in
+  // place, and the directive waits in the box; otherwise, and from a marker or a step, focus
+  // goes to the directive.
+  function openBox(id, hit, at) {
     if (box && boxId === id) {
       box.querySelector('textarea.hrv-directive').focus();
       return;
@@ -2257,6 +2283,7 @@
     positionBox();
     positionCrop(selectedCrop, el);
     positionHover();
+    if (at && textEl) return caretAt(textEl, at);
     ta.focus({ preventScroll: true });
     ta.setSelectionRange(ta.value.length, ta.value.length);
   }
@@ -2381,7 +2408,7 @@
     e.preventDefault();
     e.stopPropagation();
     current = el.getAttribute('data-hrv');
-    openBox(current);
+    openBox(current, null, { x: e.clientX, y: e.clientY });
   }, true);
 
   // ---- start ----

@@ -79,7 +79,7 @@
           <tr>
             <td>Editing text in place</td>
             <td>
-              With the box open on a text scope, the element is <code>contenteditable="plaintext-only"</code>: the browser keeps the caret, undo, spellcheck, and IME, pastes plain text, and leaves inline markup alone. The first click opens the box, so a click still directs; a click in the text then puts the caret there. Enter adds no line, but in a <code>pre</code>. The box's Content field holds the markdown and follows the text; <code>⌘/</code> puts the markdown in the page in the text's place, and back.
+              With the box open on a text scope, the element is <code>contenteditable="plaintext-only"</code>: the browser keeps the caret, undo, spellcheck, and IME, pastes plain text, and leaves inline markup alone. A click on it puts the caret where you clicked and opens the box beside it, where the directive waits a click away; a marker's click goes to the directive. Enter adds no line, but in a <code>pre</code>. The box's Content field holds the markdown and follows the text; <code>⌘/</code> puts the markdown in the page in the text's place, and back.
             </td>
             <td data-no-revise><code>test/client-text-in-place.test.mjs</code></td>
           </tr>

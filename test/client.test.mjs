@@ -388,13 +388,13 @@ test('Done, Esc, and Cmd-Enter give focus back to the element, which keeps no ta
       'Cmd-Enter': () => key({ key: 'Enter', metaKey: true }),
     };
     for (const [how, close] of Object.entries(closers)) {
-      tab.open('p');
+      tab.open('ul');   // a list: a click on a text scope gives the caret to its text instead
       assert.ok(tab.document.activeElement === tab.field(), 'the box has focus');
       close();
       assert.equal(tab.box(), null);
-      assert.ok(tab.document.activeElement === tab.el('p'), `${how}: focus is on the paragraph`);
+      assert.ok(tab.document.activeElement === tab.el('ul'), `${how}: focus is on the list`);
       tab.open('h1');
-      assert.equal(tab.el('p').hasAttribute('tabindex'), false, `${how}: the paragraph leaves no tabindex`);
+      assert.equal(tab.el('ul').hasAttribute('tabindex'), false, `${how}: the list leaves no tabindex`);
       tab.done();
       assert.ok(tab.document.activeElement === tab.el('h1'));
     }

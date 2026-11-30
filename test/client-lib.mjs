@@ -86,7 +86,7 @@ export async function openTab(s, name, { storage = new Map() } = {}) {
   // blur, and a focused element taken out of the page leaves it on the body.
   let focused = null;
   proto.focus = function () {
-    if (focused === this || !this.matches('a[href], button, input, select, textarea, [tabindex]')) return;
+    if (focused === this || !this.matches('a[href], button, input, select, textarea, [tabindex], [contenteditable]')) return;
     const was = focused;
     focused = null;
     was?.dispatchEvent(new window.Event('blur'));

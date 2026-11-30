@@ -73,6 +73,17 @@ test('typing in place saves the html; the element stays under the caret, the Con
     tab.close();
   }));
 
+test('a click on a text scope is for the caret: focus goes to the text, not the directive; on a list, to the directive', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html');
+    tab.open('p');
+    assert.ok(tab.box(), 'the box opens, holding the directive until the pencil does');
+    assert.ok(tab.document.activeElement === tab.el('p'), 'the text takes focus, not the directive field');
+    tab.open('ul');
+    assert.ok(tab.document.activeElement === tab.field());
+    tab.close();
+  }));
+
 test('a click in the text keeps the box where it is; a link there goes nowhere', () =>
   withServer(async (s) => {
     s.write('link.html', '<p>see <a href="other.html">the other page</a> now</p><p>next</p>');
