@@ -139,7 +139,7 @@
             <td>Round-trip</td>
             <td><code>roundtrip-pages.test.mjs</code></td>
             <td>
-              Round-trip and reconcile on every scope under 4 KB of this repo's frozen pages and the fixtures. <a href="#roundtrip">Below.</a>
+              Round-trip and reconcile on every editable scope of this repo's frozen pages and the fixtures. <a href="#roundtrip">Below.</a>
             </td>
           </tr>
           <tr>
@@ -190,7 +190,7 @@
     <section id="roundtrip">
       <h2>What the round-trip files check</h2>
       <p>
-        Each property runs over every scope under 4 KB of every page it's given: no examples, no picking. A scope of 4 KB or more has no Content field, so it has no markdown to test.
+        Each property runs over every editable scope of every page it's given: no examples, no picking. A scope of 4 KB or more isn't editable and has no Content field, so it has no markdown to test.
       </p>
       <div class="tiles">
         <div class="tile">

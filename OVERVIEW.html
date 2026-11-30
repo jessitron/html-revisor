@@ -147,7 +147,7 @@
       <h2>What it does</h2>
       <div class="ba does">
         <div class="card">
-          <strong>Every scope edits as markdown</strong>
+          <strong>Every editable scope edits as markdown</strong>
           <div class="demo">
             <div class="target">
               <p>A paragraph with <strong>bold</strong> and <a href="#prose">a link</a>.</p>
@@ -197,7 +197,7 @@
         <polygon class="mtn ergonomics" points="330,330 450,150 475,165 510,95 650,330"></polygon>
         <polygon class="mtn performance" points="570,330 740,80 800,170 820,160 890,330"></polygon>
         <text x="200" y="30" text-anchor="middle" font-size="16" font-weight="600" class="peak fidelity">Fidelity</text>
-        <text x="200" y="47" text-anchor="middle" font-size="11" class="muted">every scope edits as markdown, nothing lost</text>
+        <text x="200" y="47" text-anchor="middle" font-size="11" class="muted">every block edits as markdown, nothing lost</text>
         <text x="510" y="65" text-anchor="middle" font-size="16" font-weight="600" class="peak ergonomics">Ergonomics</text>
         <text x="510" y="82" text-anchor="middle" font-size="11" class="muted">the box helps you</text>
         <text x="740" y="50" text-anchor="middle" font-size="16" font-weight="600" class="peak performance">Performance</text>
@@ -653,7 +653,7 @@ first.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;one&lt;/li&gt;&lt;li&gt;two&lt;/li&gt;&lt;/u
         <div class="step" id="d-ids">
           <div class="rail">
             <div class="node">assign IDs</div>
-            <div class="subnode">scopes · hr · SVG</div>
+            <div class="subnode">scopes · rows · fields</div>
             <div class="subnode">next ID on &lt;html&gt;</div>
           </div>
           <div class="body">
@@ -786,7 +786,7 @@ first.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;one&lt;/li&gt;&lt;li&gt;two&lt;/li&gt;&lt;/u
           </div>
           <div class="body">
             <div class="callout">
-              <span class="prop">Save unchanged: byte-identical</span> <span class="prop">Kept elements keep IDs</span> <span class="say">Any <a href="#prose">scope</a>. Refused: blank markdown, <code>body</code>, <code>hr</code>, SVG shapes.</span>
+              <span class="prop">Save unchanged: byte-identical</span> <span class="prop">Kept elements keep IDs</span> <span class="say">Any <a href="#prose">editable scope</a>. Refused: blank markdown, <code>body</code>, and scopes that aren't editable: <code>hr</code>, SVG shapes.</span>
             </div>
             <div id="d-prose">
               <pre>{id: "4", base, markdown: "Ship the **formatter** last."}
@@ -919,7 +919,11 @@ first.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;one&lt;/li&gt;&lt;li&gt;two&lt;/li&gt;&lt;/u
         </dd>
         <dt>scope</dt>
         <dd>
-          The unit of editing and directives: any block you pick, plus links, images, and spans, edited as markdown as a whole. Scopes nest.
+          What a directive is on: any element you click to direct. Every block, link, image, and span, every <code>hr</code>, and an svg with all inside it. Scopes nest.
+        </dd>
+        <dt>editable scope</dt>
+        <dd>
+          A scope whose whole content edits as markdown: a block, link, image, span, or svg label under 4 KB of HTML.
         </dd>
         <dt>notice</dt>
         <dd>
