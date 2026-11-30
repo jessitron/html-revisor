@@ -1876,11 +1876,184 @@
   });
 
   // plaintext-only gives Enter as insertLineBreak. A paragraph, heading, or item takes no new
-  // line for now; a pre takes a newline.
+  // line for now; a pre takes a newline. Formatting is ours (markText): formatBold and
+  // formatItalic, should a browser send them, mark the text, and every other format* is refused.
   document.addEventListener('beforeinput', function (e) {
-    if (!inText(e.target) || textEl.localName === 'pre') return;
+    if (!inText(e.target)) return;
+    if (/^format/.test(e.inputType)) {
+      e.preventDefault();
+      if (MARK_INPUTS[e.inputType]) markText(MARK_INPUTS[e.inputType]);
+      return;
+    }
+    if (textEl.localName === 'pre') return;
     if (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak') e.preventDefault();
   });
+
+  // ---- rich edits in place ----
+  // ⌘B and ⌘I mark the selected text strong or em; with it all marked so already, they take the
+  // mark off it. In a plaintext-only host Chrome formats nothing and sends no formatBold
+  // beforeinput, so the keys come here. The marks are made on a copy of the element; its new
+  // content goes in through execCommand('insertHTML'), so ⌘Z takes it back. insertHTML in a
+  // plaintext-only host inserts the text alone, so the host is contenteditable="true" for the
+  // call. With no execCommand (the test tab), the content is set and an input fires. The
+  // selection comes back on the text it marked.
+  var MARKS = { b: 'strong', i: 'em' };
+  var MARK_INPUTS = { formatBold: 'strong', formatItalic: 'em' };
+
+  function markKey(e) {
+    return (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && MARKS[e.key.toLowerCase()];
+  }
+
+  function markText(tag) {
+    var sel = window.getSelection && window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    var r = sel.getRangeAt(0);
+    if (!inText(r.startContainer) || !inText(r.endContainer)) return;
+    var copy = textEl.cloneNode(true);
+    var startNode = nodeAt(copy, pathTo(r.startContainer, textEl)), endNode = nodeAt(copy, pathTo(r.endContainer, textEl));
+    var end = cut(endNode, r.endOffset);   // the end first: cutting it leaves the start's place as it was
+    var start = cut(startNode, r.startOffset);
+    var texts = textsBetween(copy, start, end);
+    var marked = function (t) { return !!markOf(t, tag, copy); };
+    if (r.collapsed) {
+      // A caret in a mark takes the mark off its whole run.
+      var around = markOf(start.before || start.parent, tag, copy);
+      if (!around) return;
+      unwrap(around);
+    } else {
+      if (!texts.length) return;
+      var words = texts.filter(function (t) { return /\S/.test(t.data); });
+      if (words.length && words.every(marked)) unmark(texts, tag, copy);
+      else texts.forEach(function (t) { if (!marked(t)) wrapIn(t, tag); });
+      mergeMarks(copy, tag);
+    }
+    var first = texts[0] && pathTo(texts[0], copy), last = texts.length && pathTo(texts[texts.length - 1], copy);
+    putContent(copy.innerHTML);
+    if (first) selectTexts(nodeAt(textEl, first), nodeAt(textEl, last));
+  }
+
+  // The new content in place of the old, as one edit the browser's undo takes back.
+  function putContent(html) {
+    var sel = window.getSelection && window.getSelection();
+    var done = false;
+    if (sel && document.createRange) {
+      var all = document.createRange();
+      all.selectNodeContents(textEl);
+      sel.removeAllRanges();
+      sel.addRange(all);
+      textEl.setAttribute('contenteditable', 'true');
+      try { done = document.execCommand('insertHTML', false, html); } catch (err) { done = false; }
+      textEl.setAttribute('contenteditable', 'plaintext-only');
+    }
+    if (done) return;
+    textEl.innerHTML = html;
+    textEl.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function selectTexts(first, last) {
+    var sel = window.getSelection && window.getSelection();
+    if (!sel || !first || !last || first.nodeType !== 3 || last.nodeType !== 3) return;
+    var range = document.createRange();
+    range.setStart(first, 0);
+    range.setEnd(last, last.data.length);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function pathTo(node, root) {
+    var path = [];
+    for (var n = node; n && n !== root; n = n.parentNode) path.unshift(Array.prototype.indexOf.call(n.parentNode.childNodes, n));
+    return path;
+  }
+
+  function nodeAt(root, path) {
+    var n = root;
+    for (var i = 0; i < path.length && n; i++) n = n.childNodes[path[i]];
+    return n || null;
+  }
+
+  // A boundary as the place before a node: {parent, before}, before null at the parent's end.
+  // A text node cut in two at offset gives its second half the place.
+  function cut(node, offset) {
+    if (node.nodeType !== 3) return { parent: node, before: node.childNodes[offset] || null };
+    if (offset === 0) return { parent: node.parentNode, before: node };
+    if (offset >= node.data.length) return { parent: node.parentNode, before: node.nextSibling };
+    var tail = node.ownerDocument.createTextNode(node.data.slice(offset));
+    node.data = node.data.slice(0, offset);
+    node.parentNode.insertBefore(tail, node.nextSibling);
+    return { parent: node.parentNode, before: tail };
+  }
+
+  // The nodes of root in document order, each before what it holds.
+  function inOrder(root) {
+    var out = [];
+    (function walk(n) {
+      for (var c = n.firstChild; c; c = c.nextSibling) { out.push(c); walk(c); }
+    })(root);
+    return out;
+  }
+
+  // The text nodes from one boundary to the other.
+  function textsBetween(root, start, end) {
+    var nodes = inOrder(root);
+    var at = function (b) {
+      if (b.before) return nodes.indexOf(b.before);
+      var last = b.parent.lastChild ? inOrder(b.parent).pop() : b.parent;
+      return b.parent === root ? nodes.length : nodes.indexOf(last) + 1;
+    };
+    return nodes.slice(at(start), at(end)).filter(function (n) { return n.nodeType === 3 && n.data !== ''; });
+  }
+
+  // The mark around node, inside root: strong for b too, em for i.
+  function markOf(node, tag, root) {
+    for (var n = node; n && n !== root; n = n.parentNode) {
+      if (n.nodeType === 1 && (n.localName === tag || n.localName === (tag === 'strong' ? 'b' : 'i'))) return n;
+    }
+    return null;
+  }
+
+  function wrapIn(node, tag) {
+    var w = node.ownerDocument.createElement(tag);
+    node.parentNode.insertBefore(w, node);
+    w.appendChild(node);
+  }
+
+  function unwrap(el) {
+    while (el.firstChild) el.parentNode.insertBefore(el.firstChild, el);
+    el.remove();
+  }
+
+  // Take the mark off texts. A mark whose texts sit right inside it splits around them, and
+  // keeps its ID on the part before; any other gives up its tag.
+  function unmark(texts, tag, root) {
+    var marks = [];
+    texts.forEach(function (t) { var m = markOf(t, tag, root); if (m && marks.indexOf(m) < 0) marks.push(m); });
+    marks.forEach(function (m) {
+      var mine = texts.filter(function (t) { return t.parentNode === m; });
+      var all = texts.filter(function (t) { return m.contains(t); });
+      if (mine.length !== all.length) return unwrap(m);
+      var firstIn = mine[0], lastIn = mine[mine.length - 1];
+      var after = m.cloneNode(false);
+      after.removeAttribute('data-hrv');
+      while (lastIn.nextSibling) after.appendChild(lastIn.nextSibling);
+      var middle = [];
+      for (var n = firstIn; n; n = n.nextSibling) middle.push(n);
+      var next = m.nextSibling;
+      middle.forEach(function (n) { m.parentNode.insertBefore(n, next); });
+      if (after.firstChild) m.parentNode.insertBefore(after, next);
+      if (!m.firstChild) m.remove();
+    });
+  }
+
+  // Marks side by side, with nothing between, become one, keeping the first's attributes.
+  function mergeMarks(root, tag) {
+    Array.prototype.slice.call(root.querySelectorAll(tag)).forEach(function (m) {
+      var prev = m.previousSibling;
+      if (!m.parentNode || !prev || prev.nodeType !== 1 || prev.localName !== tag) return;
+      while (m.firstChild) prev.appendChild(m.firstChild);
+      m.remove();
+    });
+  }
 
   // Capture, so the page's own shortcuts don't hear keys typed in the text, as they don't hear
   // the box's.
@@ -1897,6 +2070,9 @@
     } else if (isStepKey(e)) {
       e.preventDefault();
       stepScope(e.key === 'ArrowUp' ? 1 : -1);
+    } else if (markKey(e)) {
+      e.preventDefault();
+      markText(markKey(e));
     } else if (e.key === 'Enter' && textEl.localName !== 'pre') {
       e.preventDefault();
     }

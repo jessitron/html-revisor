@@ -25,6 +25,7 @@ test('the allowlist: what a browser adds comes off, and what you typed stays', (
   const cases = [
     ['words only', 'words only'],
     ['a <b>bold</b> and <i>it</i>', 'a <strong>bold</strong> and <em>it</em>'],
+    ['<strong><em>both</em></strong> <a href="x.html">a link</a> <code>code</code>', '<strong><em>both</em></strong> <a href="x.html">a link</a> <code>code</code>'],
     ['trailing space&nbsp;', 'trailing space'],
     ['  spaces at the edges ', 'spaces at the edges'],
     ['&nbsp;leading', 'leading'],

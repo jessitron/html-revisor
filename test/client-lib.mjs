@@ -97,6 +97,33 @@ export async function openTab(s, name, { storage = new Map(), mode = 'directive'
   };
   Object.defineProperty(document, 'activeElement', { get: () => (focused?.isConnected ? focused : document.body) });
   document.execCommand = () => false;
+  // A selection, as a browser keeps one: one range, its ends a node and an offset. linkedom's
+  // Range has no ends, so the tab gives it some, once: tabs share linkedom's prototype.
+  const Range = document.createRange().constructor.prototype;
+  const selectContents = Range.selectNodeContents;
+  if (!Range.setStart) Object.assign(Range, {
+    setStart(node, offset) { Object.assign(this, { startContainer: node, startOffset: offset }); },
+    setEnd(node, offset) { Object.assign(this, { endContainer: node, endOffset: offset }); },
+    collapse(toStart) {
+      if (toStart) this.setEnd(this.startContainer, this.startOffset);
+      else this.setStart(this.endContainer, this.endOffset);
+    },
+    selectNodeContents(node) {
+      selectContents.call(this, node);
+      this.setStart(node, 0);
+      this.setEnd(node, node.nodeType === 3 ? node.data.length : node.childNodes.length);
+    },
+  });
+  if (!('collapsed' in Range)) Object.defineProperty(Range, 'collapsed', {
+    get() { return this.startContainer === this.endContainer && this.startOffset === this.endOffset; },
+  });
+  let range = null;
+  window.getSelection = () => ({
+    get rangeCount() { return range ? 1 : 0; },
+    getRangeAt: () => range,
+    removeAllRanges() { range = null; },
+    addRange(r) { range = r; },
+  });
   Object.assign(window.Node, { DOCUMENT_POSITION_PRECEDING: 2, DOCUMENT_POSITION_FOLLOWING: 4 });
   const streams = [];
   const beacons = [];
@@ -159,6 +186,21 @@ export async function openTab(s, name, { storage = new Map(), mode = 'directive'
     type(text, field = tab.field()) {
       field.value = text;
       field.dispatchEvent(new window.Event('input', { bubbles: true }));
+    },
+    // Select from one text offset to another, as a drag would; end defaults to a caret.
+    select(startNode, startOffset, endNode = startNode, endOffset = startOffset) {
+      const r = document.createRange();
+      r.setStart(startNode, startOffset);
+      r.setEnd(endNode, endOffset);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(r);
+    },
+    // The selected text, as the tab's range holds it.
+    selected() {
+      const r = window.getSelection().getRangeAt(0);
+      if (!r || r.startContainer.nodeType !== 3 || r.endContainer.nodeType !== 3) return null;
+      if (r.startContainer === r.endContainer) return r.startContainer.data.slice(r.startOffset, r.endOffset);
+      return r.startContainer.data.slice(r.startOffset) + '…' + r.endContainer.data.slice(0, r.endOffset);
     },
     button(text) { return [...layer.querySelectorAll('.hrv-box button')].find((b) => b.textContent === text); },
     done() { tab.click(tab.button('Done')); },
