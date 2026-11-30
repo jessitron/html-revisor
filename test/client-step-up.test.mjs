@@ -94,7 +94,7 @@ test('a directive you write in the box goes with it on a step; the one its eleme
     tab.close();
   }));
 
-test('a step with the Content field in the page renders the one you leave and puts the new one\'s markdown in the page', () =>
+test('a step with the markdown in the page renders the one you leave and puts the new one\'s markdown in the page', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
     tab.open('li');

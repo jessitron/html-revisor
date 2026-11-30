@@ -162,7 +162,7 @@ test('Escape in the image popover changes nothing; an empty src is no change', (
     tab.close();
   }));
 
-test('the pencil saves what the popover holds and shows the box, Content following', () =>
+test('the pencil saves what the popover holds and shows the box, the markdown following', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html', { mode: 'edit' });
     tab.open('img');

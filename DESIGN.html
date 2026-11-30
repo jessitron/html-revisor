@@ -86,9 +86,11 @@
             <strong>Markers sit where they don't cover what they mark,</strong> in SVG diagrams too. Hovering one shows crop marks on its element and the directive in our own tooltip.
           </li>
           <li>
-            <strong>The box's words are true:</strong> Done, not Save, since typing saves; "saved" in the box's footer; Clear on the Directive label's line and Revert on the Content label's line (<a href="#revert">Revert and Clear</a>); a header with the icon and the element.
+            <strong>The box's words are true:</strong> Done, not Save, since typing saves; "saved" in the box's footer; Clear on the Directive label's line, and Revert on the editing tag (<a href="#revert">Revert and Clear</a>); a header with the icon and the element.
           </li>
-          <li>The Content field holds the element's markdown, in monospace like the directive.</li>
+          <li>
+            <strong>The box holds the directive alone.</strong> Editing happens on the page: text in place, or markdown in the element's place. The editing tag over the pencil says which, and the key that switches (<a href="#in-page">Markdown in the page</a>).
+          </li>
           <li>
             <strong>The docket:</strong> bottom right, in the tool's material, with the icon. It counts the directives, steps through them, and holds the stale-file warning. It names the mode, edit or directive, and clicking it switches.
           </li>
@@ -383,7 +385,7 @@
     </div>
     <h2>Directive box</h2>
     <p class="note">
-      Opens beside its element: below, above, right, or left, the first side with room in the viewport. It keeps that side while it fits, so it doesn't flip as the element grows under typing. With no room on any side (a tall element, a phone), it pins to the viewport edge farthest from what shows of the element. Along the other axis it shifts to stay in view, and the notch slides along its edge to point at the element. 320px wide or the viewport less 16px. The header names the element: its tag and the start of its text, or its alt. Saves 0.4 s after typing stops, and the footer says so: "saving…", then "saved" for 2 s, or "not saved" when the file changed on disk. Done, ⌘↵ and esc close it. Each field has a label line; its action sits at the right and shows only when it has something to do: Revert on Content, Clear on Directive. Clear empties the directive and leaves the box open, so work in the Content field goes on; ⌥⌘⌫ does the same, and ⌘Z brings the directive back. Fields grow with their text up to 240px, then scroll. The grip in the bottom-right corner (<code>.hrv-grip</code>) resizes the box: drag across for width, down for field height, and Content then holds that height even when short. The size holds for every box and across reloads; a double-click on the grip goes back to the usual size. The Content field holds markdown, syntax and all, in monospace; in the page (below) it wears the element's font.
+      Opens beside its element: below, above, right, or left, the first side with room in the viewport. It keeps that side while it fits, so it doesn't flip as the element grows under typing. With no room on any side (a tall element, a phone), it pins to the viewport edge farthest from what shows of the element. Along the other axis it shifts to stay in view, and the notch slides along its edge to point at the element. 320px wide or the viewport less 16px. The header names the element: its tag and the start of its text, or its alt. Saves 0.4 s after typing stops, and the footer says so: "saving…", then "saved" for 2 s, or "not saved" when the file changed on disk. Done, ⌘↵ and esc close it. The directive has a label line; its action, Clear, sits at the right and shows only when there is a directive. Clear empties the directive and leaves the box open, so the edit goes on; ⌥⌘⌫ does the same, and ⌘Z brings the directive back. Fields grow with their text up to 240px, then scroll. The grip in the bottom-right corner (<code>.hrv-grip</code>) resizes the box: drag across for width, down for field height, and the directive then holds that height even when short. The size holds for every box and across reloads; a double-click on the grip goes back to the usual size. The Content field holds markdown, syntax and all, in monospace; in the page (below) it wears the element's font.
     </p>
     <div class="row">
       <div>
@@ -416,8 +418,6 @@
               <div class="hrv-head">
                 <span class="hrv-icon"></span> <span class="hrv-what">h3 · Where it's headed</span>
               </div>
-              <div class="hrv-label">Content</div>
-              <textarea class="hrv-text">Where it's **headed**</textarea>
               <div class="hrv-label">Directive</div>
               <textarea class="hrv-directive" placeholder="Directive for this element"></textarea>
               <div class="hrv-row">
@@ -426,16 +426,19 @@
               </div>
               <span class="hrv-grip" title="Drag to resize the box. Double-click for the usual size."></span>
             </div>
+            <div class="hrv-editing" style="left: 4px; top: 306px;">
+              <span class="hrv-editing-mode">Text</span> <button type="button" class="hrv-btn hrv-quiet hrv-switch" title="Edit its markdown in the page">⌘/ markdown</button>
+            </div>
           </div>
         </div>
         <p class="note">
-          A directive box with editor, for an editable scope: its field holds the scope's markdown. Above it, the notch below.
+          The box on an editable scope holds the directive alone: the scope's text edits in place, and its tag says so. Above it, the notch below.
         </p>
       </div>
     </div>
     <h2 id="thread">Thread</h2>
     <p class="note">
-      Once the agent replies, <code>.hrv-thread</code> shows the turns between Content and your field, one <code>.hrv-turn</code> each. A rule at the left and a word say whose: magenta you, green agent (<code>.hrv-agent</code>). The turns stay as written. Your field becomes You, and what you type is your next turn. Resolve, beside Done, ends the thread: the directive and its replies go. The thread grows to 240px, then scrolls, and opens scrolled to the end. A reply that comes in while the box is open joins the thread there: the turn it answers goes up into the thread, and your field keeps what you typed past it, as your next turn.
+      Once the agent replies, <code>.hrv-thread</code> shows the turns above your field, one <code>.hrv-turn</code> each. A rule at the left and a word say whose: magenta you, green agent (<code>.hrv-agent</code>). The turns stay as written. Your field becomes You, and what you type is your next turn. Resolve, beside Done, ends the thread: the directive and its replies go. The thread grows to 240px, then scrolls, and opens scrolled to the end. A reply that comes in while the box is open joins the thread there: the turn it answers goes up into the thread, and your field keeps what you typed past it, as your next turn.
     </p>
     <div class="row">
       <div>
@@ -446,8 +449,6 @@
               <div class="hrv-head">
                 <span class="hrv-icon"></span> <span class="hrv-what">p · Where it's headed</span>
               </div>
-              <div class="hrv-label">Content</div>
-              <textarea class="hrv-text">Where it's headed</textarea>
               <div class="hrv-thread">
                 <div class="hrv-turn">
                   <span class="hrv-who">you</span> <span class="hrv-says">Add a diagram of the PUT flow here</span>
@@ -505,7 +506,10 @@
     </div>
     <h2 id="in-page">Markdown in the page</h2>
     <p class="note">
-      ⌘/ (Ctrl+/ elsewhere), or In page on the Content line, moves the Content field out of the box and into the page, where its element sits. The element hides; the field takes its width, its height as the least, its margins and padding, and its font, and grows as you type, pushing what follows down. One editable scope at a time: the rest of the page stays. A dashed accent rule says the field is the tool's, solid while you type, and the element's heavier crop marks go around it. It is the same field: it saves as you type, Revert and "not saved" work as in the box. The box stays open beside it for the directive, its Content line reading Render. ⌘/ again, esc in the field, or Render puts the markdown back in the box and shows the element as the last save made it. ⌘↵ closes the box from the field. A table cell and an SVG label keep their markdown in the box: no field can take their place.
+      A scope's markdown edits in the page, where its element sits; the box holds no field for it. The element hides; the field takes its width, its height as the least, its margins and padding, and its font, and grows as you type, pushing what follows down. One editable scope at a time: the rest of the page stays. A dashed accent rule says the field is the tool's, solid while you type, and the element's heavier crop marks go around it. It saves as you type, and "not saved" works as in the box. ⌘↵ or esc in the field ends the edit and shows the element as the last save made it. A table cell and an SVG label can't hold the field: a cell's text edits in place, a label's in a field over it.
+    </p>
+    <p class="note">
+      <strong>The editing tag</strong>, <code>.hrv-editing</code>, sits above the top-left corner of the scope you edit, over its pencil, in the material: how you edit it, Text or Markdown, in the label's small capitals; then the key that switches, ⌘/ markdown or ⌘/ text (Ctrl+/ off a Mac), when it can; then Revert, once the scope differs from its last commit. The key and Revert are quiet buttons, and a click on the key switches as ⌘/ does. Switching keeps the edit going: the caret lands at the end of the markdown, or of the text. A scope that holds blocks edits as markdown alone, and its tag shows no key. In directive mode, a scope whose markdown isn't in the page yet shows the key alone. A part with nothing to say takes no space.
     </p>
     <div class="row">
       <div>
@@ -518,9 +522,6 @@
               <div class="hrv-head">
                 <span class="hrv-icon"></span> <span class="hrv-what">p · Three mountains: fidelity, ergonomics, perfo</span>
               </div>
-              <div class="hrv-label">
-                Content <span class="hrv-actions"><button type="button" class="hrv-btn hrv-quiet hrv-field-action" title="Show it rendered, and its markdown back here (⌘/)"> Render </button> <button type="button" class="hrv-btn hrv-quiet hrv-field-action" title="Put back the content this had at the last commit" hidden> Revert </button></span>
-              </div>
               <div class="hrv-label">Directive</div>
               <textarea class="hrv-directive" placeholder="Directive for this element"></textarea>
               <div class="hrv-row">
@@ -529,16 +530,36 @@
               </div>
               <span class="hrv-grip" title="Drag to resize the box. Double-click for the usual size."></span>
             </div>
+            <div class="hrv-editing" style="left: 4px; top: 34px;">
+              <span class="hrv-editing-mode">Markdown</span> <button type="button" class="hrv-btn hrv-quiet hrv-switch" title="Edit its text in place">⌘/ text</button> <button type="button" class="hrv-btn hrv-quiet" title="Put back the content this had at the last commit">Revert</button>
+            </div>
           </div>
         </div>
         <p class="note">
-          A paragraph's markdown in its place, in the page's type. The box keeps the directive.
+          A paragraph's markdown in its place, in the page's type, changed since the commit: its tag says Markdown, the key back to its text, and Revert. The box keeps the directive.
+        </p>
+      </div>
+      <div>
+        <div class="stage" style="height: 200px;">
+          <h3>Where it's headed</h3>
+          <textarea id="hrv-in-page" class="hrv-text" data-mark="selected" style="display: block; width: 100%; min-height: 80px; font: inherit; color: inherit; margin: 0 0 0 28px;">- fidelity
+- ergonomics
+- performance</textarea>
+          <div class="hrv-layer">
+            <div class="hrv-marker" title="Leave a directive" style="left: 6px; top: 56px;"></div>
+            <div class="hrv-editing" style="left: 6px; top: 34px;">
+              <span class="hrv-editing-mode">Markdown</span>
+            </div>
+          </div>
+        </div>
+        <p class="note">
+          Edit mode, a list: it holds blocks, so it edits as markdown alone, and its tag shows no key. The tag sits over the pencil.
         </p>
       </div>
     </div>
     <h2 id="in-place">Text in place</h2>
     <p class="note">
-      A text scope, a paragraph, heading, item, cell, or pre holding only text and inline markup, edits where it sits. The element wears the same dashed accent rule as the field in the page, solid while you type, and a text cursor. In edit mode a click on it, or on a link in it, puts the caret where you clicked, and no box shows: the pencil marker sits at its edge, the same one that shows a directive, and a click on it opens the box beside the text. In directive mode the click opens the box, and the text is in place too. Another click in the text moves the caret, and the box stays. The browser keeps the inline markup, undo, and spellcheck, and pastes plain text. ⌘B and ⌘I make the selection bold or italic, or take it off; ⌘K shows <code>.hrv-link-ask</code> under the text, one field in the material, its edge in the accent, that takes a link's address. The Content field in the box shows the markdown and follows the text. ⌘/ in the text puts its markdown in its place; ⌘/ again brings the text back. Esc and ⌘↵ close the box, and the rule goes.
+      A text scope, a paragraph, heading, item, cell, or pre holding only text and inline markup, edits where it sits. The element wears the same dashed accent rule as the field in the page, solid while you type, and a text cursor. In edit mode a click on it, or on a link in it, puts the caret where you clicked, and no box shows: the pencil marker sits at its edge, the same one that shows a directive, and a click on it opens the box beside the text. In directive mode the click opens the box, and the text is in place too. Another click in the text moves the caret, and the box stays. The browser keeps the inline markup, undo, and spellcheck, and pastes plain text. ⌘B and ⌘I make the selection bold or italic, or take it off; ⌘K shows <code>.hrv-link-ask</code> under the text, one field in the material, its edge in the accent, that takes a link's address. Its editing tag says Text, and ⌘/ markdown: ⌘/ in the text puts its markdown in its place, and ⌘/ again brings the text back, the caret at its end. A table cell's tag shows no key. Esc and ⌘↵ close the box, and the rule goes.
     </p>
     <div class="row">
       <div>
@@ -553,10 +574,6 @@
               <div class="hrv-head">
                 <span class="hrv-icon"></span> <span class="hrv-what">p · Three mountains: fidelity, ergonomics, perfo</span>
               </div>
-              <div class="hrv-label">
-                Content <span class="hrv-actions"><button type="button" class="hrv-btn hrv-quiet hrv-field-action" title="Edit the markdown where it sits on the page (⌘/)"> In page </button> <button type="button" class="hrv-btn hrv-quiet hrv-field-action" title="Put back the content this had at the last commit" hidden> Revert </button></span>
-              </div>
-              <textarea class="hrv-text">Three mountains: **fidelity**, **ergonomics**, **performance**.</textarea>
               <div class="hrv-label">Directive</div>
               <textarea class="hrv-directive" placeholder="Directive for this element"></textarea>
               <div class="hrv-row">
@@ -568,7 +585,7 @@
           </div>
         </div>
         <p class="note">
-          A paragraph's text in place, its bold kept. The box holds its markdown and the directive.
+          A paragraph's text in place, its bold kept. The box holds the directive.
         </p>
       </div>
       <div>
@@ -580,10 +597,13 @@
           <p>The rest of the page stays as it is.</p>
           <div class="hrv-layer">
             <div class="hrv-marker" title="Leave a directive" style="left: 22px; top: 62px;"></div>
+            <div class="hrv-editing" style="left: 22px; top: 40px;">
+              <span class="hrv-editing-mode">Text</span> <button type="button" class="hrv-btn hrv-quiet hrv-switch" title="Edit its markdown in the page">⌘/ markdown</button>
+            </div>
           </div>
         </div>
         <p class="note">
-          Edit mode: the same paragraph, the caret in it, and its pencil. The box waits behind the pencil.
+          Edit mode: the same paragraph, the caret in it, its pencil, and its tag over the pencil. The box waits behind the pencil.
         </p>
       </div>
       <div>
@@ -617,11 +637,14 @@
           </svg>
           <div class="hrv-layer">
             <div class="hrv-marker" title="Leave a directive" style="left: 66px; top: 32px;"></div>
+            <div class="hrv-editing" style="left: 66px; top: 10px;">
+              <span class="hrv-editing-mode">Text</span>
+            </div>
             <input type="text" class="hrv-label-ask" aria-label="Label" value="Ingest and stor" style="font: 21px Georgia, serif; color: #1d3557; text-align: center; width: 170px; height: 26px; left: 85px; top: 59px;">
           </div>
         </div>
         <p class="note">
-          A centered label, its field over it at the size the drawing scales it to. The label stays hidden until the field goes.
+          A centered label, its field over it at the size the drawing scales it to. The label stays hidden until the field goes. Its tag says Text, with no key: a label has no markdown to switch to. An image's popover wears no tag.
         </p>
       </div>
       <div>
@@ -630,19 +653,16 @@
           <div class="hrv-layer">
             <div class="hrv-marker" title="Leave a directive" style="left: 6px; top: 16px;"></div>
             <div class="hrv-image-ask" style="left: 28px; top: 100px;">
-              <label><span>Alt text</span><input type="text" name="alt" placeholder="What the image shows" value="a cat on a table" data-focus></label>
-              <label><span>Source</span><input type="text" name="src" placeholder="picture.png or https://…" value="design/cat-on-table.png"></label>
+              <label><span>Alt text</span><input type="text" name="alt" placeholder="What the image shows" value="a cat on a table" data-focus></label> <label><span>Source</span><input type="text" name="src" placeholder="picture.png or https://…" value="design/cat-on-table.png"></label>
             </div>
           </div>
         </div>
-        <p class="note">
-          An image's popover: its alt text and its source.
-        </p>
+        <p class="note">An image's popover: its alt text and its source.</p>
       </div>
     </div>
     <h2 id="step-up">Stepping up</h2>
     <p class="note">
-      A click opens the box on the innermost scope you hit. Under the header, <code>.hrv-up</code> names it, then each scope that holds it, out to the one under body; a table row is no scope, so it isn't there. Each tag is a step (<code>.hrv-up-step</code>): hovered, its element wears hover's crop marks; clicked, the box moves to it, Done on the one you leave. The box's own wears the accent rule. ⌥⌘↑ (Ctrl+Alt+↑ elsewhere) steps out, ⌥⌘↓ back in; the bar keeps what you hit, so you can. A directive you wrote in this box goes with it, and the element you leave keeps what it had. With the Content field in the page, the new scope's goes in the page too, where it can. The steps take no Tab stop, and with nothing to step to, the bar hides.
+      A click opens the box on the innermost scope you hit. Under the header, <code>.hrv-up</code> names it, then each scope that holds it, out to the one under body; a table row is no scope, so it isn't there. Each tag is a step (<code>.hrv-up-step</code>): hovered, its element wears hover's crop marks; clicked, the box moves to it, Done on the one you leave. The box's own wears the accent rule. ⌥⌘↑ (Ctrl+Alt+↑ elsewhere) steps out, ⌥⌘↓ back in; the bar keeps what you hit, so you can. A directive you wrote in this box goes with it, and the element you leave keeps what it had. With the markdown in the page, the new scope's goes in the page too, where it can. The steps take no Tab stop, and with nothing to step to, the bar hides.
     </p>
     <div class="row">
       <div>
@@ -692,12 +712,6 @@
                 <span class="hrv-icon"></span> <span class="hrv-what">section · Where it's headed</span>
               </div>
               <div class="hrv-label">
-                Content <button type="button" class="hrv-btn hrv-quiet hrv-field-action" title="Put back the content this had at the last commit"> Revert </button>
-              </div>
-              <textarea class="hrv-text">## Where it's headed
-
-Three mountains: fidelity, ergonomics, performance.</textarea>
-              <div class="hrv-label">
                 Directive <button type="button" class="hrv-btn hrv-quiet hrv-field-action" title="Clear the directive (⌥⌘⌫)"> Clear </button>
               </div>
               <textarea class="hrv-directive" placeholder="Directive for this element">Draw the three mountains</textarea>
@@ -707,10 +721,13 @@ Three mountains: fidelity, ergonomics, performance.</textarea>
               </div>
               <span class="hrv-grip" title="Drag to resize the box. Double-click for the usual size."></span>
             </div>
+            <div class="hrv-editing" style="left: 4px; top: 306px;">
+              <span class="hrv-editing-mode">Markdown</span> <button type="button" class="hrv-btn hrv-quiet" title="Put back the content this had at the last commit">Revert</button>
+            </div>
           </div>
         </div>
         <p class="note">
-          A section whose second paragraph was just deleted. Revert sits on the Content label's line, at the right: it names what it puts back, and it stays away from Done. Each field's action sits on its label's line, and shows only when it has something to do: Revert when the content changed, Clear when there is a directive. Clear, not ×: an × reads as closing the box. Labels are small capitals in the muted gray; the actions are quiet text. The footer holds what belongs to the whole box: "saved", which covers both fields, and Done.
+          A section whose second paragraph was just deleted, its markdown in the page. Revert sits at the end of its editing tag, on the scope it puts back, away from Done. It shows only when the content changed; Clear, on the Directive label's line, only when there is a directive. Clear, not ×: an × reads as closing the box. Labels are small capitals in the muted gray; the actions are quiet text. The footer holds what belongs to the whole box: "saved", which covers both fields, and Done.
         </p>
       </div>
       <div>
@@ -719,7 +736,7 @@ Three mountains: fidelity, ergonomics, performance.</textarea>
             <strong>Shows only when the content differs from the last commit.</strong> Its presence says "you changed this."
           </li>
           <li>
-            <strong>It types for you.</strong> Revert puts the committed markdown into the Content field as if typed: it saves like typing, and ⌘Z undoes the revert.
+            <strong>It types for you.</strong> With the markdown in the page, Revert puts the committed markdown into the field as if typed: it saves like typing, and ⌘Z undoes the revert. With the text in place, it saves the committed markdown, and the text shows it, still in place; there ⌘Z can't take it back.
           </li>
           <li>
             <strong>A deleted element comes back from the scope around it.</strong> Deleting a paragraph means editing its parent's markdown; that parent's box has the Revert. Reverting a bigger scope also undoes the other edits inside it.
@@ -770,7 +787,7 @@ Three mountains: fidelity, ergonomics, performance.</textarea>
     </div>
     <h2 id="keyboard">Keyboard</h2>
     <p class="note">
-      Tab goes round the box in reading order: Revert, Content, Clear, Directive, Done, then back to the start. Shift-Tab goes the other way. An action that's hidden takes no stop. Esc is the way out; Tab never leaves the box, and never types a tab into a field. Enter or Space presses the button Tab is on.
+      Tab goes round the box in reading order: Clear, Directive, Done, then back to the start. Shift-Tab goes the other way. An action that's hidden takes no stop. Esc is the way out; Tab never leaves the box, and never types a tab into a field. Enter or Space presses the button Tab is on.
     </p>
     <div class="row">
       <div>
@@ -782,13 +799,7 @@ Three mountains: fidelity, ergonomics, performance.</textarea>
                 <span class="hrv-icon"></span> <span class="hrv-what">section · Where it's headed</span>
               </div>
               <div class="hrv-label">
-                Content <button type="button" class="hrv-btn hrv-quiet hrv-field-action" data-focus title="Put back the content this had at the last commit"> Revert </button>
-              </div>
-              <textarea class="hrv-text">## Where it's headed
-
-Three mountains: fidelity, ergonomics, performance.</textarea>
-              <div class="hrv-label">
-                Directive <button type="button" class="hrv-btn hrv-quiet hrv-field-action" title="Clear the directive (⌥⌘⌫)"> Clear </button>
+                Directive <button type="button" class="hrv-btn hrv-quiet hrv-field-action" data-focus title="Clear the directive (⌥⌘⌫)"> Clear </button>
               </div>
               <textarea class="hrv-directive" placeholder="Directive for this element">Draw the three mountains</textarea>
               <div class="hrv-row">
@@ -800,7 +811,7 @@ Three mountains: fidelity, ergonomics, performance.</textarea>
           </div>
         </div>
         <p class="note">
-          Tabbed to Revert. The ring is an outline, 2px out, so the label line doesn't move.
+          Tabbed to Clear. The ring is an outline, 2px out, so the label line doesn't move.
         </p>
       </div>
       <div>
@@ -1022,7 +1033,7 @@ Three mountains: fidelity, ergonomics, performance.</textarea>
     </div>
     <h2>Type</h2>
     <p class="note">
-      One size, 13px at line height 1.4, everywhere in the layer. <code>--hrv-font</code> is system-ui. The directive field is <code>--hrv-mono</code>, monospace, since a directive is an instruction headed into an HTML comment. Labels and the hint differ by color alone: muted; the save status that replaces the hint takes the text color. The Content field: the element's own font.
+      One size, 13px at line height 1.4, everywhere in the layer. <code>--hrv-font</code> is system-ui. The directive field is prose type, like the thread. Labels and the hint differ by color alone: muted; the save status that replaces the hint takes the text color. The markdown in the page: the element's own font.
     </p>
     <script>
   for (const s of document.querySelectorAll('.swatch')) {
