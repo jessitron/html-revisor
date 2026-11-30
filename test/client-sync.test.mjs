@@ -4,18 +4,9 @@
 // the line of README's "Manual client checklist" it stands for.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { withServer, openTab, until } from './client-lib.mjs';
+import { withServer, openTab, until, commitAll } from './client-lib.mjs';
 
 const HELD = 'this element changed; close the box to see it';
-
-// Make the server's root a repository and commit everything in it, as it stands.
-function commitAll(dir) {
-  const run = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, stdio: 'ignore' });
-  run('init', '-q');
-  run('add', '.');
-  run('commit', '-q', '-m', 'turn');
-}
 
 // Checklist: "Typing in the Content field changes the file within about half a second, and the
 // page when the save answers."

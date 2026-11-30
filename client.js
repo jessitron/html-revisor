@@ -484,7 +484,7 @@
   var NOTCH_END = 12;   // the notch stays this far from the box's corners
 
   // The box is 320px wide and its fields grow to 240px, until you drag the grip in its corner:
-  // across for width, down for field height. Content then holds that height even when short.
+  // across for width, down for field height. The directive then holds that height even when short.
   // The dragged size holds for every box, across reloads; a double-click on the grip goes back.
   var BOX_WIDTH = 320, FIELD_MAX = 240;
   var SIZE_KEY = 'hrv-box-size';
@@ -609,6 +609,7 @@
     positionMarkers();
     positionNotices();
     positionBox();
+    positionEditing();
     positionCrop(selectedCrop, box ? shownAs(boxId) : null);
     positionHover();
   }
@@ -1117,7 +1118,7 @@
 
   // An html save answers as a markdown save does, but the page you type in can't change under
   // the caret: while its text is in place, the answer waits (heldHtml), and the page takes it
-  // when the text leaves place (seatText). The markdown comes now, and the box's Content field
+  // when the text leaves place (seatText). The markdown comes now, and the markdown field
   // follows the page until you type in the field.
   function tookHtml(id, data) {
     for (var k in data.markdowns) markdowns[k] = data.markdowns[k];
@@ -1654,9 +1655,9 @@
   // Clear's hotkey: Option-Command-Backspace (Ctrl+Alt+Backspace elsewhere). In a textarea,
   // ⌘⌫ and ⌥⌫ delete text, and the browser takes ⌘⇧⌫; nothing claims this one.
   var CLEAR_KEY = MAC ? '⌥⌘⌫' : 'Ctrl+Alt+Backspace';
-  // The Content field's place: ⌘/ (Ctrl+/ elsewhere) moves it into the page and back.
+  // ⌘/ (Ctrl+/ elsewhere) switches a scope between its text in place and its markdown in the page.
   var PLACE_KEY = MAC ? '⌘/' : 'Ctrl+/';
-  var IN_PAGE = 'In page', RENDER = 'Render';
+  var TEXT = 'Text', MARKDOWN = 'Markdown';
   // Stepping the box out to the scope that holds its element, and back in: ⌥⌘↑ and ⌥⌘↓
   // (Ctrl+Alt+↑ and ↓ elsewhere). A textarea gives ⌘↑ and ⌥↑ to the caret; nothing claims these.
   var UP_KEY = MAC ? '⌥⌘↑' : 'Ctrl+Alt+↑', DOWN_KEY = MAC ? '⌥⌘↓' : 'Ctrl+Alt+↓';
@@ -1747,6 +1748,7 @@
     if (inPage) leavePage();
     dropAsk();
     var id = boxId, tucked = boxTucked;
+    box.hrvEditing.remove();
     box.remove();
     box = null;
     boxId = null;
@@ -1760,14 +1762,16 @@
   }
 
   // ---- markdown in the page ----
-  // ⌘/ or the In page button moves the open box's Content field into the page, where its
-  // element sits: the element hides, and the field takes its place, its size, and its font, and
-  // grows with the text. It is the same field, so it saves as it does in the box, Revert and a
-  // refusal included. ⌘/ again, Escape, or Render puts it back in the box, and the element
-  // shows again, as the last save's answer made it. The box stays open for the directive.
-  // One editable scope at a time: the rest of the page doesn't change. A table cell and an svg
-  // <text> label stay in the box: a field can't sit in their place.
-  var inPage = false;       // the open box's Content field is in the page
+  // A scope's markdown edits in the page, where its element sits: ⌘/, or the key on the editing
+  // tag, puts the open box's markdown field there. The element hides, and the field takes its
+  // place, its size, and its font, and grows with the text. The box holds no field for it: out
+  // of the page, the field is out of the document, and follows the text edited in place. ⌘/
+  // again brings a text scope's text back in place, and the edit goes on; a scope that holds
+  // blocks edits as markdown alone, so ⌘/ leaves it. Escape, ⌘↵, or a click away ends the
+  // edit, and the element shows again, as the last save's answer made it. One editable scope
+  // at a time: the rest of the page doesn't change. A table cell and an svg <text> can't hold
+  // the field: a cell's text edits in place, a label's in a field over it (askLabel).
+  var inPage = false;       // the open box's markdown field is in the page
   var HIDDEN = 'data-hrv-in-markdown';   // on the element the field stands in for; client.css hides it
 
   function isPlaceKey(e) {
@@ -1787,6 +1791,7 @@
     if (!box || !box.hrvContent) return;
     var field = box.hrvContent.field;
     if (inPage) {
+      if (!isTextScope(boxId)) return;   // its blocks have no text to edit in place
       leavePage();
     } else {
       var el = elementFor(boxId);
@@ -1839,16 +1844,105 @@
     if (typing && document.activeElement !== field) field.focus({ preventScroll: true });
   }
 
-  // The field goes back under its label in the box, and the element shows again.
+  // The field leaves the document, and the element shows again.
   function leavePage() {
     var c = box.hrvContent;
     inPage = false;
     c.field.removeAttribute('id');
     c.field.removeAttribute('style');
-    c.label.parentNode.insertBefore(c.field, c.label.nextSibling);
+    c.field.remove();
     Array.prototype.forEach.call(document.querySelectorAll('[' + HIDDEN + ']'), function (el) {
       el.removeAttribute(HIDDEN);
     });
+  }
+
+  // ---- the editing tag ----
+  // The scope the open box is for wears a tag above its top-left corner, over its pencil: how
+  // you edit it, "Text" (in place, or an svg label's field) or "Markdown" (in the page), then
+  // the key that switches, "⌘/ markdown" or "⌘/ text", when it can. A click on the key switches
+  // too. A scope not in its editing state yet (directive mode, a scope that holds blocks) shows
+  // the key alone. Revert sits at its end, once the scope differs from its last commit. An
+  // image in its popover, a cell or an svg <text> that can't hold the field, show no tag.
+  function editingTag() {
+    var tag = document.createElement('div');
+    tag.className = 'hrv-editing';
+    var mode = document.createElement('span');
+    mode.className = 'hrv-editing-mode';
+    var key = button();
+    key.className = 'hrv-btn hrv-quiet hrv-switch';
+    key.addEventListener('click', function (e) {
+      e.stopPropagation();
+      switchPlace();
+    });
+    var revertButton = button();
+    revertButton.className = 'hrv-btn hrv-quiet';
+    revertButton.textContent = 'Revert';
+    revertButton.title = 'Put back the content this had at the last commit';
+    revertButton.addEventListener('click', function (e) {
+      e.stopPropagation();
+      revertScope();
+    });
+    // Focus stays in what you edit: the text in place keeps its caret through a click here.
+    [key, revertButton].forEach(function (b) {
+      b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    });
+    tag.appendChild(mode);
+    tag.appendChild(key);
+    tag.appendChild(revertButton);
+    tag.hrvMode = mode;
+    tag.hrvKey = key;
+    tag.hrvRevert = revertButton;
+    return tag;
+  }
+
+  function syncEditing() {
+    var tag = box && box.hrvEditing;
+    if (!tag) return;
+    var c = box.hrvContent;
+    var el = elementFor(boxId);
+    var label = !!ask && isLabel(boxId);
+    var mode = inPage ? MARKDOWN : textEl || label ? TEXT : '';
+    var canSwitch = !!c && (inPage ? isTextScope(boxId) : !ask && canGoInPage(el));
+    tag.setAttribute('data-for', boxId);
+    tag.hidden = !mode && !canSwitch;
+    tag.hrvMode.textContent = mode;
+    tag.hrvMode.hidden = !mode;
+    tag.hrvKey.hidden = !canSwitch;
+    tag.hrvKey.textContent = PLACE_KEY + ' ' + (inPage ? 'text' : 'markdown');
+    tag.hrvKey.title = inPage ? 'Edit its text in place' : 'Edit its markdown in the page';
+    tag.hrvRevert.hidden = tag.hidden || !c || typeof committed[boxId] !== 'string' || c.field.value === committed[boxId];
+    schedulePosition();
+  }
+
+  // Put back the scope's markdown at its last commit. In the page, it types over the field, so
+  // ⌘Z takes it back; with the text in place, the field out of the document saves it, and the
+  // text shows it when the save answers.
+  function revertScope() {
+    if (!box || !box.hrvContent) return;
+    var field = box.hrvContent.field;
+    if (inPage) revert(field, boxId);
+    else {
+      setField(field, committed[boxId]);
+      markReverted(boxId);
+    }
+  }
+
+  // Above the scope's top-left corner, its left edge on the pencil's; right of the pencil when
+  // the pencil sits above the corner; below the scope at the top of the page.
+  function positionEditing() {
+    var tag = box && box.hrvEditing;
+    if (!tag || tag.hidden) return;
+    var el = shownAs(boxId);
+    var rect = el && el.getBoundingClientRect();
+    if (!rect || isHidden(rect)) { tag.style.display = 'none'; return; }
+    tag.style.display = '';
+    var o = layerOrigin();
+    var left = rect.left + window.scrollX, top = rect.top + window.scrollY;
+    var x = left - TILE >= 2 ? left - TILE : left + TILE / 2 + 2;
+    var y = top - tag.offsetHeight - 2;
+    if (y < 2) y = rect.bottom + window.scrollY + 2;
+    tag.style.left = x - o.x + 'px';
+    tag.style.top = y - o.y + 'px';
   }
 
   // ---- text in place ----
@@ -1863,7 +1957,7 @@
   // Escape and ⌘↵ close the box. One element at a time: the rest of the page doesn't change.
   var textEl = null;        // the element whose text is in place
   var heldHtml = {};        // id -> the answer to an html save, for the page once its text leaves place
-  var fieldTyped = false;   // you typed in the box's Content field since the text was edited in place
+  var fieldTyped = false;   // you typed in the markdown field since the text was edited in place
 
   // The box's element is in place when it is a text scope and its markdown isn't in the page.
   // An element that leaves place takes the answer its last save held.
@@ -1876,6 +1970,7 @@
     textEl = want;
     if (want && want.getAttribute('contenteditable') !== 'plaintext-only') want.setAttribute('contenteditable', 'plaintext-only');
     takeHeld();
+    syncEditing();
   }
 
   function takeHeld() {
@@ -2139,6 +2234,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('[' + RELABEL + ']'), function (el) {
       el.removeAttribute(RELABEL);
     });
+    syncEditing();
   }
 
   // A field's keys stay away from the page. Focus leaving the holder for the page is a click away.
@@ -2207,6 +2303,7 @@
     holder.style.left = rect.left + window.scrollX - o.x + 'px';
     holder.style.top = rect.bottom + window.scrollY - o.y + 4 + 'px';
     inputs.alt.focus();
+    syncEditing();
   }
 
   function askLabel() {
@@ -2234,6 +2331,7 @@
     el.setAttribute(RELABEL, '');
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
+    syncEditing();
   }
 
   // The field takes the label's drawn type: its font at the size the drawing scales it to, and
@@ -2451,8 +2549,8 @@
   // under body; a table row is no scope, so it isn't there. A click on one, or ⌥⌘↑ and ⌥⌘↓,
   // moves the box to it: Done on the one you leave, a new box on the one you pick. The bar keeps
   // what you hit, so you can step back in. A directive you write in the box goes with it; the
-  // directive its element had stays. With the Content field in the page, the field goes in the
-  // page for the new scope too, where it can.
+  // directive its element had stays. With the markdown in the page, the new scope's markdown
+  // goes in the page too, where it can.
   var boxHit = null;        // ID of the element the open box's bar starts from: the one you hit
 
   function isStepKey(e) {
@@ -2561,7 +2659,7 @@
     }
   }
 
-  // Empty the directive and leave the box open, so work in the Content field goes on.
+  // Empty the directive and leave the box open, so the edit goes on.
   function clearDirective(ta) {
     typeOver(ta, '');
   }
@@ -2653,18 +2751,15 @@
     box.appendChild(bar);
     box.hrvBar = bar;
 
-    // A scope gets a field for its markdown above the directive. The page shows each edit when
-    // the server answers the save; blank markdown is not applied. A save can give the scope a
-    // new ID, so the handlers read boxId, not id.
-    // Each field's action sits on its label's line and shows only when it has something to do:
-    // Revert when the content differs from the last commit, Clear when there is a directive.
+    // An editable scope's markdown field, which edits in the page (switchPlace); the box holds
+    // none. The page shows each edit when the server answers the save; blank markdown is not
+    // applied. A save can give the scope a new ID, so the handlers read boxId, not id.
+    // Clear sits on the directive's label line and shows only when there is a directive.
     var textArea = null;
-    var revertButton = null;
-    var placeButton = null;   // In page, or Render: where the Content field sits (switchPlace)
     if (isScope(id)) {
       textArea = document.createElement('textarea');
       textArea.className = 'hrv-text';
-      textArea.setAttribute('aria-label', 'Content');
+      textArea.setAttribute('aria-label', 'Markdown');
       textArea.value = markdowns[id];
       textArea.addEventListener('input', function () {
         fit(textArea);
@@ -2676,28 +2771,18 @@
         if (boxRefused && boxRefused.markdown) return boxStatus('not saved');
         scheduleSave('markdown', boxId);
       });
-      revertButton = fieldAction('Revert', 'Put back the content this had at the last commit', function () {
-        revert(textArea, boxId);
-      });
-      placeButton = fieldAction(IN_PAGE, '', function () { switchPlace(); });
-      var contentLabel = label('Content', placeButton, revertButton);
-      box.appendChild(contentLabel);
-      box.appendChild(textArea);
-      box.hrvContent = { field: textArea, label: contentLabel, place: placeButton };
-      // In the page, the field is outside the box, so it takes the keys the box would: ⌘/ and
-      // Escape put it back, ⌘↵ closes the box. Its keys stay away from the page's shortcuts too.
-      // With the box tucked, the markdown is the scope's editing state: a text scope's goes back
-      // to its text in place, and any other scope's closes the box, as there's no box to go back to.
+      box.hrvContent = { field: textArea };
+      // The field is outside the box, so it takes the keys the box would: ⌘/ switches to the
+      // text in place, Escape and ⌘↵ end the edit. Its keys stay away from the page's shortcuts.
       ['keydown', 'keyup', 'keypress'].forEach(function (type) {
         textArea.addEventListener(type, function (e) {
           if (!inPage) return;
           e.stopPropagation();
           if (type !== 'keydown') return;
-          if (e.key === 'Escape' || isPlaceKey(e)) {
+          if (isPlaceKey(e)) {
             e.preventDefault();
-            if (boxTucked && !isTextScope(boxId)) closeBox('key');
-            else switchPlace();
-          } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+            switchPlace();
+          } else if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) {
             e.preventDefault();
             closeBox('key');
           } else if (isStepKey(e)) {
@@ -2751,15 +2836,12 @@
     });
 
     function syncActions() {
-      if (revertButton) revertButton.hidden = typeof committed[boxId] !== 'string' || textArea.value === committed[boxId];
-      if (placeButton) {
-        placeButton.hidden = !inPage && !canGoInPage(elementFor(boxId));
-        placeButton.textContent = inPage ? RENDER : IN_PAGE;
-        placeButton.title = (inPage ? 'Show it rendered, and its markdown back here' : 'Edit the markdown where it sits on the page') + ' (' + PLACE_KEY + ')';
-      }
       clearButton.hidden = ta.value.trim() === '';
+      syncEditing();
     }
     box.hrvSyncActions = syncActions;
+    box.hrvEditing = editingTag();
+    layer.appendChild(box.hrvEditing);
     syncActions();
     syncBar();
 
@@ -2839,7 +2921,7 @@
   // The pencil on the scope you edit brings its box into sight, beside it. What you edit stays
   // where it is: the text in place, or the markdown in the page.
   function showTucked() {
-    if (ask) ask.commit();   // an image's or a label's field saves and goes: the box has its Content
+    if (ask) ask.commit();   // an image's or a label's field saves and goes as the box shows
     boxTucked = false;
     box.classList.remove('hrv-tucked');
     syncMarker(boxId);
@@ -2879,7 +2961,7 @@
     return b;
   }
 
-  // Tab and Shift-Tab go round the box's fields and buttons in order, Revert, Content, Clear,
+  // Tab and Shift-Tab go round the box's fields and buttons in order, Clear,
   // Directive (You, in a thread), Resolve in a thread, Done, and wrap at the ends. Esc is the way out. A hidden action takes no stop.
   function wrapTab(e) {
     if (e.key !== 'Tab' || e.altKey || e.metaKey || e.ctrlKey) return;

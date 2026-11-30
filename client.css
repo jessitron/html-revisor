@@ -50,7 +50,7 @@
 html:not([data-hrv-mode="edit"]) [data-hrv]:not(html, body):not([data-no-revise], [data-no-revise] *, input, textarea, select, label:has(input, textarea, select)) { cursor: copy !important; }
 :where(html:not([data-hrv-mode="edit"]) [data-no-revise]:not(:any-link)) { cursor: auto; }
 
-/* Markdown in the page (⌘/): the box's Content field moves into the page in place of its
+/* Markdown in the page (⌘/): the scope's markdown field goes into the page in place of its
    element, which hides. The field wears the element's font, size, margins and padding (the
    client sets them on it); these rules take away what the page's own textarea styles would add.
    A dashed accent rule says it's the tool's field, solid while you type. */
@@ -195,15 +195,15 @@ textarea#hrv-in-page:focus { outline-style: solid; }
 :is(#hrv-layer, .hrv-layer) .hrv-up-step:hover { color: var(--hrv-text); }
 :is(#hrv-layer, .hrv-layer) .hrv-up-step[aria-current] { color: var(--hrv-text); border-bottom-color: var(--hrv-accent); cursor: default; }
 /* Fields grow with their text (the client sets the height) up to --hrv-field-max, then scroll.
-   Dragging the grip sets it; a box so sized (.hrv-sized) holds Content at that height. */
+   Dragging the grip sets it; a box so sized (.hrv-sized) holds the directive at that height. */
 :is(#hrv-layer, .hrv-layer) .hrv-box textarea {
   display: block; width: 100%; height: 56px; min-height: 56px; max-height: var(--hrv-field-max, 240px); padding: 6px;
   border: 1px solid var(--hrv-line); background: var(--hrv-field); color: var(--hrv-text);
   resize: none; overflow: auto; white-space: pre-wrap; cursor: text;
 }
-/* The directive is what you say: prose type, like the thread. Only Content is monospace. */
+/* The directive is what you say: prose type, like the thread. */
 :is(#hrv-layer, .hrv-layer) .hrv-box textarea.hrv-directive { font: var(--hrv-font); }
-/* The thread, once the agent replies: one turn per block, between Content and your field.
+/* The thread, once the agent replies: one turn per block, above your field.
    A rule at the left says whose turn it is, magenta yours, green the agent's, and so does the
    word above it. It grows to 240px, then scrolls; it opens scrolled to the end. */
 :is(#hrv-layer, .hrv-layer) .hrv-thread { display: block; max-height: 240px; overflow: auto; margin-top: 6px; }
@@ -212,9 +212,7 @@ textarea#hrv-in-page:focus { outline-style: solid; }
 :is(#hrv-layer, .hrv-layer) .hrv-turn.hrv-agent { border-left-color: var(--hrv-reply); }
 :is(#hrv-layer, .hrv-layer) .hrv-who { display: block; color: var(--hrv-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
 :is(#hrv-layer, .hrv-layer) .hrv-says { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
-/* The Text field holds the element's markdown, syntax and all: monospace too. */
-:is(#hrv-layer, .hrv-layer) .hrv-box textarea.hrv-text { font: var(--hrv-mono); height: 32px; min-height: 32px; }
-:is(#hrv-layer, .hrv-layer) .hrv-box.hrv-sized textarea.hrv-text { min-height: var(--hrv-field-max); }
+:is(#hrv-layer, .hrv-layer) .hrv-box.hrv-sized textarea.hrv-directive { min-height: var(--hrv-field-max); }
 /* The grip: three diagonal ticks in the box's bottom-right corner, on a 20px target that
    overhangs the corner so it's easy to catch. Drag it either way to resize the box. */
 :is(#hrv-layer, .hrv-layer) .hrv-grip {
@@ -223,7 +221,7 @@ textarea#hrv-in-page:focus { outline-style: solid; }
 }
 :is(#hrv-layer, .hrv-layer) .hrv-grip:hover { --hrv-muted: var(--hrv-accent); }
 :is(#hrv-layer, .hrv-layer) .hrv-box textarea::placeholder { color: var(--hrv-muted); }
-/* Each field's label: small muted capitals, with the field's action (Revert, Clear) at the right. */
+/* Each field's label: small muted capitals, with the field's action (Clear) at the right. */
 :is(#hrv-layer, .hrv-layer) .hrv-label {
   display: flex; justify-content: space-between; align-items: center; margin: 6px 0 2px; color: var(--hrv-muted);
   font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
@@ -280,8 +278,21 @@ textarea#hrv-in-page:focus { outline-style: solid; }
    Hidden, it keeps its space, so the box doesn't change size when it appears. */
 :is(#hrv-layer, .hrv-layer) .hrv-btn.hrv-field-action { padding: 0; font-size: 12px; text-transform: none; letter-spacing: 0; }
 :is(#hrv-layer, .hrv-layer) .hrv-btn.hrv-field-action[hidden] { visibility: hidden; }
-/* Two actions on one line (In page and Revert on Content) sit together at the right. */
+/* Two actions on one line sit together at the right. */
 :is(#hrv-layer, .hrv-layer) .hrv-actions { display: flex; gap: 12px; }
+
+/* The editing tag: a strip of the material above the top-left corner of the scope you edit,
+   over its pencil. It says how you edit it, "Text" or "Markdown", in the label's small
+   capitals; then the key that switches, "⌘/ markdown" or "⌘/ text", and Revert, quiet buttons.
+   A part with nothing to say takes no space. */
+:is(#hrv-layer, .hrv-layer) .hrv-editing {
+  position: absolute; display: flex; align-items: center; gap: 10px; height: 20px; padding: 0 6px;
+  background: var(--hrv-surface); box-shadow: var(--hrv-material); white-space: nowrap; z-index: 1;
+}
+:is(#hrv-layer, .hrv-layer) .hrv-editing[hidden],
+:is(#hrv-layer, .hrv-layer) .hrv-editing [hidden] { display: none; }
+:is(#hrv-layer, .hrv-layer) .hrv-editing-mode { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+:is(#hrv-layer, .hrv-layer) .hrv-editing .hrv-btn { padding: 0; font-size: 12px; }
 
 /* The docket: bottom right of the window. Icon, count, and mode switch the mode; the arrows step through
    the directives. A save error or the stale-file warning sits on top, in the error color. */

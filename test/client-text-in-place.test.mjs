@@ -35,7 +35,7 @@ test('the box open on a text scope puts its text in place; a list, an image, or 
     tab.open('p');
     const p = tab.el('p');
     assert.equal(p.getAttribute(EDITABLE), 'plaintext-only');
-    assert.ok(tab.content(), 'the Content field stays in the box, as markdown');
+    assert.ok(!tab.box().querySelector('textarea.hrv-text'), 'the box holds no markdown field');
     tab.open('ul');
     assert.equal(p.hasAttribute(EDITABLE), false, 'one element at a time');
     assert.equal(tab.el('ul').hasAttribute(EDITABLE), false, 'a list holds blocks: it edits as markdown');
@@ -50,7 +50,7 @@ test('the box open on a text scope puts its text in place; a list, an image, or 
     tab.close();
   }));
 
-test('typing in place saves the html; the element stays under the caret, the Content field follows, and the page takes the file\'s HTML on close', () =>
+test('typing in place saves the html; the element stays under the caret, the markdown field follows, and the page takes the file\'s HTML on close', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
     tab.open('p:nth-of-type(2)');
@@ -62,7 +62,7 @@ test('typing in place saves the html; the element stays under the caret, the Con
     assert.match(s.read('page.html'), /Second <strong>bold<\/strong> <strong>new<\/strong> paragraph<\/p>/);
     assert.ok(tab.el(`[data-hrv="${id}"]`) === p, 'the same element: the caret stays where it is');
     assert.equal(p.getAttribute(EDITABLE), 'plaintext-only');
-    assert.equal(tab.content().value, 'Second **bold** **new** paragraph', 'the box\'s field follows the page');
+    assert.equal(tab.content().value, 'Second **bold** **new** paragraph', 'the markdown, at ⌘/, follows the page');
     tab.done();
     await until(() => tab.el(`[data-hrv="${id}"]`) !== p);
     const now = tab.el(`[data-hrv="${id}"]`);
@@ -133,14 +133,16 @@ test('keys in the text: Escape closes the box; ⌘/ swaps text and markdown', ()
     tab.close();
   }));
 
-test('a markdown edit in the box swaps the element in, and the new one is in place', () =>
+test('a markdown edit in the page swaps the element in, and at ⌘/ the new one is in place', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
     tab.open('p');
     const id = tab.idOf('p');
     const old = tab.el('p');
-    tab.type('First *paragraph*', tab.content());
+    const field = tab.content();
+    tab.type('First *paragraph*', field);
     await until(() => tab.el(`[data-hrv="${id}"]`) !== old);
+    press(tab, field, '/', { metaKey: true });
     const now = tab.el(`[data-hrv="${id}"]`);
     assert.equal(now.innerHTML, 'First <em>paragraph</em>');
     assert.equal(now.getAttribute(EDITABLE), 'plaintext-only');

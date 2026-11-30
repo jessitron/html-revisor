@@ -3,6 +3,7 @@
 // the docket say and what reaches the file, not where anything sits.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -166,7 +167,14 @@ export async function openTab(s, name, { storage = new Map(), mode = 'directive'
     box: () => layer.querySelector('.hrv-box:not(.hrv-tucked)'),   // in sight
     tucked: () => layer.querySelector('.hrv-box.hrv-tucked'),       // open out of sight, in edit mode
     field: () => layer.querySelector('.hrv-box textarea.hrv-directive'),
-    content: () => layer.querySelector('.hrv-box textarea.hrv-text'),
+    // The open box's markdown field, in the page, where it edits: ⌘/ puts it there when it
+    // isn't. Null with no box open, or when the scope's markdown can't stand in the page.
+    content() {
+      const box = layer.querySelector('.hrv-box');
+      if (!box) return null;
+      if (!document.getElementById('hrv-in-page')) tab.key('/', { metaKey: true }, box);
+      return document.getElementById('hrv-in-page');
+    },
     marker: (selector) => layer.querySelector(`.hrv-marker[data-for="${tab.idOf(selector)}"]`),
     turns: () => [...layer.querySelectorAll('.hrv-box .hrv-turn')].map((t) => [t.querySelector('.hrv-who').textContent, t.querySelector('.hrv-says').textContent]),
     docket: () => layer.querySelector('.hrv-docket'),
@@ -203,7 +211,8 @@ export async function openTab(s, name, { storage = new Map(), mode = 'directive'
       if (r.startContainer === r.endContainer) return r.startContainer.data.slice(r.startOffset, r.endOffset);
       return r.startContainer.data.slice(r.startOffset) + '…' + r.endContainer.data.slice(0, r.endOffset);
     },
-    button(text) { return [...layer.querySelectorAll('.hrv-box button')].find((b) => b.textContent === text); },
+    // A button in the box, or on the editing tag (Revert).
+    button(text) { return [...layer.querySelectorAll('.hrv-box button, .hrv-editing button')].find((b) => b.textContent === text); },
     done() { tab.click(tab.button('Done')); },
     // The spans the tab has posted so far, oldest batch first.
     spans: async () => (await Promise.all(beacons.map((b) => b.text()))).flatMap((body) => JSON.parse(body)),
@@ -215,6 +224,14 @@ export async function openTab(s, name, { storage = new Map(), mode = 'directive'
   await tab.connected();
   if (mode === 'directive') tab.key('m');
   return tab;
+}
+
+// Make the server's root a repository and commit everything in it, as it stands: Revert's ground.
+export function commitAll(dir) {
+  const run = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, stdio: 'ignore' });
+  run('init', '-q');
+  run('add', '.');
+  run('commit', '-q', '-m', 'turn');
 }
 
 // ms is how long to wait. A message there would make the wait endless, so it is refused.
