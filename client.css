@@ -230,6 +230,16 @@ textarea#hrv-in-page:focus { outline-style: solid; }
 }
 :is(#hrv-layer, .hrv-layer) .hrv-label:first-child { margin-top: 0; }
 :is(#hrv-layer, .hrv-layer) .hrv-box textarea:focus { outline: 1px solid var(--hrv-accent); outline-offset: -1px; border-color: var(--hrv-accent); }
+/* ⌘K in text edited in place: one field under the text, in the box's material, for a link's address. */
+:is(#hrv-layer, .hrv-layer) .hrv-link-ask {
+  position: absolute; width: 320px; padding: 6px; background: var(--hrv-surface); box-shadow: var(--hrv-material); z-index: 4;
+}
+:is(#hrv-layer, .hrv-layer) .hrv-link-ask input {
+  display: block; width: 100%; box-sizing: border-box; padding: 4px 6px; font: var(--hrv-font);
+  border: 1px solid var(--hrv-accent); outline: 1px solid var(--hrv-accent); outline-offset: -1px;
+  background: var(--hrv-field); color: var(--hrv-text);
+}
+:is(#hrv-layer, .hrv-layer) .hrv-link-ask input::placeholder { color: var(--hrv-muted); }
 :is(#hrv-layer, .hrv-layer) .hrv-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 :is(#hrv-layer, .hrv-layer) .hrv-hint { flex: 1; color: var(--hrv-muted); }
 /* The save status takes the hint's place: "saving…", "saved", "not saved". */

@@ -1840,7 +1840,10 @@
   // An element that leaves place takes the answer its last save held.
   function seatText() {
     var want = box && !inPage && isTextScope(boxId) ? elementFor(boxId) : null;
-    if (textEl && textEl !== want) textEl.removeAttribute('contenteditable');
+    if (textEl && textEl !== want) {
+      textEl.removeAttribute('contenteditable');
+      dropLinkAsk();
+    }
     textEl = want;
     if (want && want.getAttribute('contenteditable') !== 'plaintext-only') want.setAttribute('contenteditable', 'plaintext-only');
     takeHeld();
@@ -1905,31 +1908,137 @@
   }
 
   function markText(tag) {
-    var sel = window.getSelection && window.getSelection();
-    if (!sel || !sel.rangeCount) return;
-    var r = sel.getRangeAt(0);
-    if (!inText(r.startContainer) || !inText(r.endContainer)) return;
-    var copy = textEl.cloneNode(true);
-    var startNode = nodeAt(copy, pathTo(r.startContainer, textEl)), endNode = nodeAt(copy, pathTo(r.endContainer, textEl));
-    var end = cut(endNode, r.endOffset);   // the end first: cutting it leaves the start's place as it was
-    var start = cut(startNode, r.startOffset);
-    var texts = textsBetween(copy, start, end);
-    var marked = function (t) { return !!markOf(t, tag, copy); };
-    if (r.collapsed) {
-      // A caret in a mark takes the mark off its whole run.
-      var around = markOf(start.before || start.parent, tag, copy);
-      if (!around) return;
-      unwrap(around);
-    } else {
-      if (!texts.length) return;
+    editSelection(function (copy, start, end, texts, collapsed) {
+      var marked = function (t) { return !!markOf(t, tag, copy); };
+      if (collapsed) {
+        // A caret in a mark takes the mark off its whole run.
+        var around = markOf(start.before || start.parent, tag, copy);
+        if (!around) return false;
+        unwrap(around);
+        return true;
+      }
+      if (!texts.length) return false;
       var words = texts.filter(function (t) { return /\S/.test(t.data); });
       if (words.length && words.every(marked)) unmark(texts, tag, copy);
       else texts.forEach(function (t) { if (!marked(t)) wrapIn(t, tag); });
       mergeMarks(copy, tag);
-    }
+      return true;
+    });
+  }
+
+  // The selection in the text, where a field outside it can keep it: paths from the element.
+  function selectionIn() {
+    var sel = window.getSelection && window.getSelection();
+    if (!textEl || !sel || !sel.rangeCount) return null;
+    var r = sel.getRangeAt(0);
+    if (!inText(r.startContainer) || !inText(r.endContainer)) return null;
+    return { start: pathTo(r.startContainer, textEl), startOffset: r.startOffset,
+      end: pathTo(r.endContainer, textEl), endOffset: r.endOffset, collapsed: r.collapsed };
+  }
+
+  // An edit to the selected text, made on a copy of the element: edit(copy, start, end, texts,
+  // collapsed) gets the selection's ends, cut to the places before nodes, and the text nodes
+  // between, and says whether it changed anything. The copy's content goes in (putContent),
+  // and the selection comes back on the same texts. at: a selection kept (selectionIn).
+  function editSelection(edit, at) {
+    at = at || selectionIn();
+    if (!at) return;
+    var copy = textEl.cloneNode(true);
+    var startNode = nodeAt(copy, at.start), endNode = nodeAt(copy, at.end);
+    if (!startNode || !endNode) return;
+    var end = cut(endNode, at.endOffset);   // the end first: cutting it leaves the start's place as it was
+    var start = cut(startNode, at.startOffset);
+    var texts = textsBetween(copy, start, end);
+    if (!edit(copy, start, end, texts, at.collapsed)) return;
     var first = texts[0] && pathTo(texts[0], copy), last = texts.length && pathTo(texts[texts.length - 1], copy);
     putContent(copy.innerHTML);
     if (first) selectTexts(nodeAt(textEl, first), nodeAt(textEl, last));
+  }
+
+  // ⌘K links the selected text: a field under the text asks for the address. Enter wraps the
+  // selection in <a href>; in a link already, the field holds its address, Enter changes it, and
+  // an empty one takes the link off. Escape, or a click away, leaves the text as it was. A link
+  // takes text from one parent: a selection across a mark's edge makes none.
+  var linkAsk = null;       // the field asking for a link's address, while it shows
+
+  function askLink() {
+    var at = selectionIn();
+    if (!at || at.collapsed) return;
+    var link = linkAround(at);
+    dropLinkAsk();
+    var holder = document.createElement('div');
+    holder.className = 'hrv-link-ask';
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = 'Link to: https://… or page.html#id';
+    input.setAttribute('aria-label', 'Link address');
+    input.value = link ? link.getAttribute('href') || '' : '';
+    holder.appendChild(input);
+    var el = textEl;
+    var back = function () {
+      dropLinkAsk();
+      if (textEl !== el) return;
+      el.focus({ preventScroll: true });
+      var start = nodeAt(el, at.start), end = nodeAt(el, at.end);
+      if (!start || !end || !document.createRange) return;
+      var range = document.createRange();
+      range.setStart(start, at.startOffset);
+      range.setEnd(end, at.endOffset);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    };
+    input.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      if (e.isComposing) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        back();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        var href = input.value.trim();
+        back();
+        if (textEl === el) linkText(href, at);
+      }
+    });
+    input.addEventListener('blur', function () { if (linkAsk === holder) dropLinkAsk(); });
+    layer.appendChild(holder);
+    linkAsk = holder;
+    var rect = el.getBoundingClientRect(), o = layerOrigin();
+    holder.style.left = rect.left + window.scrollX - o.x + 'px';
+    holder.style.top = rect.bottom + window.scrollY - o.y + 4 + 'px';
+    input.focus();
+  }
+
+  function dropLinkAsk() {
+    if (!linkAsk) return;
+    var was = linkAsk;
+    linkAsk = null;
+    was.remove();
+  }
+
+  // The link the kept selection sits in, both ends, in the text as it is.
+  function linkAround(at) {
+    var a = markOf(nodeAt(textEl, at.start), 'a', textEl);
+    return a && a === markOf(nodeAt(textEl, at.end), 'a', textEl) ? a : null;
+  }
+
+  function linkText(href, at) {
+    editSelection(function (copy, start, end, texts) {
+      var around = markOf(start.before || start.parent, 'a', copy);
+      if (around && around === markOf(end.before || end.parent, 'a', copy)) {
+        if (href) around.setAttribute('href', href);
+        else unwrap(around);
+        return true;
+      }
+      if (!href || !texts.length || start.parent !== end.parent) return false;
+      var a = copy.ownerDocument.createElement('a');
+      a.setAttribute('href', href);
+      start.parent.insertBefore(a, start.before);
+      while (a.nextSibling && a.nextSibling !== end.before) a.appendChild(a.nextSibling);
+      Array.prototype.slice.call(a.querySelectorAll('a')).forEach(unwrap);   // no link in a link
+      return true;
+    }, at);
   }
 
   // The new content in place of the old, as one edit the browser's undo takes back.
@@ -2073,6 +2182,9 @@
     } else if (markKey(e)) {
       e.preventDefault();
       markText(markKey(e));
+    } else if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
+      e.preventDefault();
+      askLink();
     } else if (e.key === 'Enter' && textEl.localName !== 'pre') {
       e.preventDefault();
     }

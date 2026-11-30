@@ -130,3 +130,74 @@ test('with execCommand, the marks go in through insertHTML in a host made richly
     await until(() => s.read('page.html').includes('<strong>First</strong> paragraph</p>'));
     tab.close();
   }));
+
+const ask = (tab) => tab.layer.querySelector('.hrv-link-ask input');
+
+function answer(tab, value, key = 'Enter') {
+  const input = ask(tab);
+  input.value = value;
+  const e = new tab.window.Event('keydown', { bubbles: true, cancelable: true });
+  e.key = key;
+  input.dispatchEvent(e);
+}
+
+test('⌘K asks for an address under the text; Enter links the selection, and it saves', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html', { mode: 'edit' });
+    tab.open('p');
+    const p = tab.el('p');
+    tab.select(p.firstChild, 6, p.firstChild, 15);
+    assert.ok(press(tab, p, 'k'));
+    assert.ok(ask(tab), 'the field');
+    assert.ok(tab.document.activeElement === ask(tab), 'focus in it');
+    assert.ok(tab.tucked(), 'the box stays open');
+    answer(tab, ' other.html#top ');
+    assert.equal(ask(tab), null);
+    assert.ok(tab.document.activeElement === p, 'focus back in the text');
+    assert.equal(bare(p), 'First <a href="other.html#top">paragraph</a>');
+    assert.equal(tab.selected(), 'paragraph');
+    await until(() => /First <a data-hrv="[^"]+" href="other\.html#top">paragraph<\/a><\/p>/.test(s.read('page.html')));
+    tab.close();
+  }));
+
+test('⌘K in a link shows its address; Enter changes it, and an empty one takes the link off', () =>
+  withServer(async (s) => {
+    s.write('link.html', '<p>see <a href="old.html">the page</a> now</p>');
+    const tab = await openTab(s, 'link.html', { mode: 'edit' });
+    tab.open('p');
+    const p = tab.el('p');
+    const text = () => p.querySelector('a').firstChild;
+    tab.select(text(), 0, text(), 3);
+    press(tab, p, 'k');
+    assert.equal(ask(tab).value, 'old.html');
+    answer(tab, 'new.html');
+    assert.equal(bare(p), 'see <a href="new.html">the page</a> now');
+    tab.select(text(), 4, text(), 8);
+    press(tab, p, 'k');
+    answer(tab, '');
+    assert.equal(bare(p), 'see the page now');
+    await until(() => s.read('link.html').includes('see the page now'));
+    tab.close();
+  }));
+
+test('⌘K: Escape leaves the text as it was; a caret, or a selection across a mark\'s edge, makes no link', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html', { mode: 'edit' });
+    tab.open('p:nth-of-type(2)');
+    const p = tab.el('p:nth-of-type(2)');
+    const before = bare(p);
+    tab.select(p.firstChild, 0, p.firstChild, 6);
+    press(tab, p, 'k');
+    answer(tab, 'x.html', 'Escape');
+    assert.equal(ask(tab), null);
+    assert.equal(bare(p), before);
+    assert.ok(tab.tucked(), 'Escape in the field leaves the box open');
+    tab.select(p.firstChild, 2);
+    press(tab, p, 'k');
+    assert.equal(ask(tab), null, 'a caret asks nothing');
+    tab.select(p.firstChild, 0, p.querySelector('strong').firstChild, 2);
+    press(tab, p, 'k');
+    answer(tab, 'x.html');
+    assert.equal(bare(p), before);
+    tab.close();
+  }));
