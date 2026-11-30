@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html data-hrv-next="1460">
   <head>
     <meta charset="utf-8">
     <title>Scopes design: html-revisor</title>
@@ -29,510 +29,544 @@
   details.scope-report { font-size: 0.75rem; margin: 0.5rem 0; }
 </style>
   </head>
-  <body>
-    <h1>Project overview</h1>
-    <p>This page exercises html-revisor. Click anything to leave a directive on it.</p>
-    <section id="decided" class="part">
-      <h2>Decided: editing as markdown</h2>
-      <p>
+  <body data-hrv="1">
+    <h1 data-hrv="2">Project overview</h1>
+    <p data-hrv="3">
+      This page exercises html-revisor. Click anything to leave a directive on it.
+    </p>
+    <section data-hrv="4" id="decided" class="part">
+      <h2 data-hrv="5">Decided: editing as markdown</h2>
+      <p data-hrv="6">
         The design decisions for scopes and markdown editing. Each links to the cases below that show it.
       </p>
-      <table>
+      <table data-hrv="7">
         <thead>
-          <tr>
-            <th>question</th>
-            <th>answer</th>
-            <th>see</th>
+          <tr data-hrv="8">
+            <th data-hrv="9">question</th>
+            <th data-hrv="10">answer</th>
+            <th data-hrv="11">see</th>
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td>Editing notation</td>
-            <td>Markdown.</td>
-            <td data-no-revise><a href="#a1">A1</a></td>
+          <tr data-hrv="12">
+            <td data-hrv="13">Editing notation</td>
+            <td data-hrv="14">Markdown.</td>
+            <td data-hrv="15" data-no-revise><a data-hrv="16" href="#a1">A1</a></td>
           </tr>
-          <tr>
-            <td>What is a scope?</td>
-            <td>
+          <tr data-hrv="17">
+            <td data-hrv="18">What is a scope?</td>
+            <td data-hrv="19">
               Any element you can click to leave a directive on: every block, link, image, and span, every <code>hr</code>, and an <code>svg</code> with every element inside it. A directive has a scope. Body, a table row, and a field carry IDs and take no directive: a click on a row picks its cell or its table, and a click in a field types into it.
             </td>
-            <td data-no-revise><a href="#d6">D6</a>, <a href="#c6">C6</a></td>
+            <td data-hrv="20" data-no-revise>
+              <a data-hrv="21" href="#d6">D6</a>, <a data-hrv="22" href="#c6">C6</a>
+            </td>
           </tr>
-          <tr>
-            <td>What is an editable scope?</td>
-            <td>
+          <tr data-hrv="23">
+            <td data-hrv="24">What is an editable scope?</td>
+            <td data-hrv="25">
               A scope whose whole content edits as markdown: any block, link, image, span, or svg text label, such as a section, a list, one item, a table, or one cell. An <code>hr</code>, an <code>svg</code>, and its shapes are scopes that aren't editable: their box holds a directive and no Content field.
             </td>
-            <td data-no-revise>
-              <a href="#a1">A1</a>, <a href="#c1">C1</a>, <a href="#c6">C6</a>, <a href="#d6">D6</a>
+            <td data-hrv="26" data-no-revise>
+              <a data-hrv="27" href="#a1">A1</a>, <a data-hrv="28" href="#c1">C1</a>, <a data-hrv="29" href="#c6">C6</a>, <a data-hrv="30" href="#d6">D6</a>
             </td>
           </tr>
-          <tr>
-            <td>What is a text scope?</td>
-            <td>
+          <tr data-hrv="31">
+            <td data-hrv="32">What is a text scope?</td>
+            <td data-hrv="33">
               An editable scope whose text edits where it sits on the page: a <code>p</code>, <code>h1</code>–<code>h6</code>, <code>li</code>, <code>dt</code>, <code>dd</code>, <code>td</code>, <code>th</code>, <code>pre</code>, <code>figcaption</code>, or <code>caption</code> holding phrasing content only: text, inline markup, <code>br</code>, <code>img</code>; or such a link that no text scope holds, as in a nav, whose <code>⌘K</code> edits its own <code>href</code>. A link in a paragraph edits with the paragraph. A list item holding a list, a cell holding a table, and a block holding an <code>svg</code> or a field edit as markdown alone. <code>textScope</code> in <code>domain/scopes.mjs</code> holds the rule, and <code>client.js</code> the same one.
             </td>
-            <td data-no-revise>
-              <a href="#a1">A1</a>, <a href="#b2">B2</a>, <a href="#c1">C1</a>, <a href="#c6">C6</a>, <a href="#c11">C11</a>
+            <td data-hrv="34" data-no-revise>
+              <a data-hrv="35" href="#a1">A1</a>, <a data-hrv="36" href="#b2">B2</a>, <a data-hrv="37" href="#c1">C1</a>, <a data-hrv="38" href="#c6">C6</a>, <a data-hrv="39" href="#c11">C11</a>
             </td>
           </tr>
-          <tr>
-            <td>Editing text in place</td>
-            <td>
+          <tr data-hrv="40">
+            <td data-hrv="41">Editing text in place</td>
+            <td data-hrv="42">
               With the box open on a text scope, the element is <code>contenteditable="plaintext-only"</code>: the browser keeps the caret, undo, spellcheck, and IME, pastes plain text, and leaves inline markup alone. In edit mode a click on it, or on a link or span in it, puts the caret where you clicked; its box opens out of sight, and its pencil marker opens the box. In edit mode a click on an editable scope that holds blocks puts its markdown in the page, as <code>⌘/</code> shows it. In directive mode a click opens the box, and the text is in place too. Enter adds no line, but in a <code>pre</code>. The box's Content field holds the markdown and follows the text; <code>⌘/</code> puts the markdown in the page in the text's place, and back.
             </td>
-            <td data-no-revise><code>test/client-text-in-place.test.mjs</code></td>
+            <td data-hrv="43" data-no-revise><code>test/client-text-in-place.test.mjs</code></td>
           </tr>
-          <tr>
-            <td>What an edit in place saves</td>
-            <td>
+          <tr data-hrv="44">
+            <td data-hrv="45">What an edit in place saves</td>
+            <td data-hrv="46">
               The element's inner HTML, through an allowlist on the server (<code>cleanEdit</code> in <code>domain/html-edits.mjs</code>): <code>b</code> and <code>i</code> become <code>strong</code> and <code>em</code>; a block the browser made gives up its tag, and a <code>&lt;br&gt;</code> stands where it began; on an element without an ID, <code>style</code> comes off, and a bare <code>span</code> or a <code>font</code> gives up its tag; trailing <code>&lt;br&gt;</code>s and edge whitespace go; an <code>&amp;nbsp;</code> beside whitespace or at a line's edge becomes a space, and one between two words stays. In a <code>pre</code>, a <code>&lt;br&gt;</code> is a newline and <code>&amp;nbsp;</code> stays. The scope keeps its tag, attributes, ID, and directive, and an element inside that keeps its ID keeps the file's attributes. Blank text saves nothing.
             </td>
-            <td data-no-revise><code>test/html-edits.test.mjs</code></td>
+            <td data-hrv="47" data-no-revise><code>test/html-edits.test.mjs</code></td>
           </tr>
-          <tr>
-            <td>Editing an svg label</td>
-            <td>
+          <tr data-hrv="48">
+            <td data-hrv="49">Editing an svg label</td>
+            <td data-hrv="50">
               In edit mode a click on a <code>&lt;text&gt;</code> holding only text lays a field over it, in its font at its drawn size, its fill, aligned and growing from its <code>text-anchor</code>; the label hides under it. Enter, a click away, or the pencil saves; <code>Esc</code> leaves it. It saves as an edit in place does, its text escaped, so the label keeps its tag, attributes, ID, and directive (<code>svgLabel</code> in <code>domain/scopes.mjs</code>). A label holding a <code>&lt;tspan&gt;</code> edits as markdown in the box.
             </td>
-            <td data-no-revise><code>test/client-scope-fields.test.mjs</code>, <code>test/attributes-save.test.mjs</code></td>
+            <td data-hrv="51" data-no-revise>
+              <code>test/client-scope-fields.test.mjs</code>, <code>test/attributes-save.test.mjs</code>
+            </td>
           </tr>
-          <tr>
-            <td>Editing an image</td>
-            <td>
+          <tr data-hrv="52">
+            <td data-hrv="53">Editing an image</td>
+            <td data-hrv="54">
               In edit mode a click on an image, in a paragraph or not, opens a popover with its <code>alt</code> and <code>src</code>. They save as attributes, set in place, the rest of the tag as it was (<code>saveAttributes</code> in <code>domain/html-edits.mjs</code>). An empty <code>alt</code> saves; an empty <code>src</code> doesn't.
             </td>
-            <td data-no-revise><code>test/client-scope-fields.test.mjs</code>, <code>test/attributes-save.test.mjs</code></td>
+            <td data-hrv="55" data-no-revise>
+              <code>test/client-scope-fields.test.mjs</code>, <code>test/attributes-save.test.mjs</code>
+            </td>
           </tr>
-          <tr>
-            <td>What can't you pick?</td>
-            <td>
+          <tr data-hrv="56">
+            <td data-hrv="57">What can't you pick?</td>
+            <td data-hrv="58">
               An element an agent marks <code>data-no-revise</code>, and all inside it. No marks, no box, and clicks stay the page's. The rule is in the client: the element still gets an ID, and the tables below show its rows as not pickable.
             </td>
-            <td data-no-revise>
-              <a href="#d7">D7</a>, <a href="#d9">D9</a>, <a href="#d10">D10</a>
+            <td data-hrv="59" data-no-revise>
+              <a data-hrv="60" href="#d7">D7</a>, <a data-hrv="61" href="#d9">D9</a>, <a data-hrv="62" href="#d10">D10</a>
             </td>
           </tr>
-          <tr>
-            <td>Can editing a parent change a <code>data-no-revise</code> element?</td>
-            <td>
+          <tr data-hrv="63">
+            <td data-hrv="64">Can editing a parent change a <code>data-no-revise</code> element?</td>
+            <td data-hrv="65">
               Yes. The parent's markdown holds it, so editing the parent can change it. The mark limits what you pick, not what an edit reaches.
             </td>
-            <td data-no-revise><a href="#d9">D9</a>, <a href="#d10">D10</a></td>
+            <td data-hrv="66" data-no-revise>
+              <a data-hrv="67" href="#d9">D9</a>, <a data-hrv="68" href="#d10">D10</a>
+            </td>
           </tr>
-          <tr>
-            <td>How big is an editable scope?</td>
-            <td>
+          <tr data-hrv="69">
+            <td data-hrv="70">How big is an editable scope?</td>
+            <td data-hrv="71">
               Under 4 KB of HTML, not counting element IDs and directives. A bigger one, such as a wrapper around a whole page, is a scope that isn't editable: it takes directives and has no Content field.
             </td>
-            <td data-no-revise><code>test/scopes.test.mjs</code>, "Size"</td>
+            <td data-hrv="72" data-no-revise><code>test/scopes.test.mjs</code>, "Size"</td>
           </tr>
-          <tr>
-            <td>Inline elements: hover and directives?</td>
-            <td>
+          <tr data-hrv="73">
+            <td data-hrv="74">Inline elements: hover and directives?</td>
+            <td data-hrv="75">
               Per element. <code>a</code> and <code>img</code>: yes. <code>strong</code>: no, it belongs to its block. <code>span</code>: yes, edited as its content, its tag kept; not inside a <code>pre</code>, where spans are highlighting, and not one that fills its parent, which it would hide.
             </td>
-            <td data-no-revise>
-              <a href="#b2">B2</a>, <a href="#d2">D2</a>, <a href="#e1">E1</a>, <a href="#e2">E2</a>
+            <td data-hrv="76" data-no-revise>
+              <a data-hrv="77" href="#b2">B2</a>, <a data-hrv="78" href="#d2">D2</a>, <a data-hrv="79" href="#e1">E1</a>, <a data-hrv="80" href="#e2">E2</a>
             </td>
           </tr>
-          <tr>
-            <td>Headings</td>
-            <td><code>#</code> inside a bigger scope; picked alone, only the text.</td>
-            <td data-no-revise><a href="#a3">A3</a></td>
+          <tr data-hrv="81">
+            <td data-hrv="82">Headings</td>
+            <td data-hrv="83"><code>#</code> inside a bigger scope; picked alone, only the text.</td>
+            <td data-hrv="84" data-no-revise><a data-hrv="85" href="#a3">A3</a></td>
           </tr>
-          <tr>
-            <td>Line breaks and <code>&amp;nbsp;</code></td>
-            <td>A <code>&lt;br&gt;</code> is a newline. U+00A0 shows as the character.</td>
-            <td data-no-revise><a href="#a4">A4</a>, <a href="#a5">A5</a></td>
+          <tr data-hrv="86">
+            <td data-hrv="87">Line breaks and <code>&amp;nbsp;</code></td>
+            <td data-hrv="88">
+              A <code>&lt;br&gt;</code> is a newline. U+00A0 shows as the character.
+            </td>
+            <td data-hrv="89" data-no-revise>
+              <a data-hrv="90" href="#a4">A4</a>, <a data-hrv="91" href="#a5">A5</a>
+            </td>
           </tr>
-          <tr>
-            <td>Lists</td>
-            <td>
+          <tr data-hrv="92">
+            <td data-hrv="93">Lists</td>
+            <td data-hrv="94">
               Markdown <code>- </code> lines, nested lists indented. Add and delete items by editing. A list holding paragraphs or tables: pick the inner blocks too.
             </td>
-            <td data-no-revise><a href="#c1">C1</a>, <a href="#c2">C2</a>, <a href="#c3">C3</a></td>
+            <td data-hrv="95" data-no-revise>
+              <a data-hrv="96" href="#c1">C1</a>, <a data-hrv="97" href="#c2">C2</a>, <a data-hrv="98" href="#c3">C3</a>
+            </td>
           </tr>
-          <tr>
-            <td>Code blocks</td>
-            <td>
+          <tr data-hrv="99">
+            <td data-hrv="100">Code blocks</td>
+            <td data-hrv="101">
               A fenced block: backticks for <code>&lt;pre&gt;&lt;code&gt;</code>, tildes for a bare <code>&lt;pre&gt;</code>. A pre holding markup (highlighting) is HTML, so its spans survive.
             </td>
-            <td data-no-revise><a href="#c11">C11</a>, <a href="#d3">D3</a></td>
+            <td data-hrv="102" data-no-revise>
+              <a data-hrv="103" href="#c11">C11</a>, <a data-hrv="104" href="#d3">D3</a>
+            </td>
           </tr>
-          <tr>
-            <td>Text beside blocks</td>
-            <td>
+          <tr data-hrv="105">
+            <td data-hrv="106">Text beside blocks</td>
+            <td data-hrv="107">
               Paragraphs in the enclosing scope's markdown: text, list, text edits as one. Text saved unchanged stays bare. Where a block broke a <code>p</code>, the formatter puts the text after it in a <code>p</code> and drops the empty one the stray <code>&lt;/p&gt;</code> left.
             </td>
-            <td data-no-revise>
-              <a href="#c9">C9</a>, <a href="#c10">C10</a>, <a href="#f3">F3</a>
+            <td data-hrv="108" data-no-revise>
+              <a data-hrv="109" href="#c9">C9</a>, <a data-hrv="110" href="#c10">C10</a>, <a data-hrv="111" href="#f3">F3</a>
             </td>
           </tr>
-          <tr>
-            <td>Tables</td>
-            <td>
+          <tr data-hrv="112">
+            <td data-hrv="113">Tables</td>
+            <td data-hrv="114">
               A table with a header row of plain cells is a markdown table; otherwise HTML. Each cell is a scope too.
             </td>
-            <td data-no-revise><a href="#c6">C6</a>, <a href="#d4">D4</a></td>
+            <td data-hrv="115" data-no-revise>
+              <a data-hrv="116" href="#c6">C6</a>, <a data-hrv="117" href="#d4">D4</a>
+            </td>
           </tr>
-          <tr>
-            <td>What markdown can't say</td>
-            <td>
+          <tr data-hrv="118">
+            <td data-hrv="119">What markdown can't say</td>
+            <td data-hrv="120">
               Stays as inline HTML (<code>kbd</code>, <code>span class</code>). Inside a bigger scope, a block with attributes is HTML too, inner markup and all, since markdown isn't read inside an HTML block.
             </td>
-            <td data-no-revise>
-              <a href="#b1">B1</a>, <a href="#b2">B2</a>, <a href="#b3">B3</a>, <a href="#c4">C4</a>, <a href="#c8">C8</a>
+            <td data-hrv="121" data-no-revise>
+              <a data-hrv="122" href="#b1">B1</a>, <a data-hrv="123" href="#b2">B2</a>, <a data-hrv="124" href="#b3">B3</a>, <a data-hrv="125" href="#c4">C4</a>, <a data-hrv="126" href="#c8">C8</a>
             </td>
           </tr>
-          <tr>
-            <td>Images</td>
-            <td><code>![alt](src)</code>; saving takes the other attributes from the original.</td>
-            <td data-no-revise><a href="#d2">D2</a></td>
+          <tr data-hrv="127">
+            <td data-hrv="128">Images</td>
+            <td data-hrv="129">
+              <code>![alt](src)</code>; saving takes the other attributes from the original.
+            </td>
+            <td data-hrv="130" data-no-revise><a data-hrv="131" href="#d2">D2</a></td>
           </tr>
-          <tr>
-            <td>Links</td>
-            <td>
+          <tr data-hrv="132">
+            <td data-hrv="133">Links</td>
+            <td data-hrv="134">
               <code>[text](href "title")</code>, whatever other attributes the link has. Saving pairs each link with an original: the same href and text, then the same href, then the same text, each a pass over all the links. Markdown wins for href, title, and text; the original gives back the rest, <code>class</code> and <code>target</code> among them. A link or image written as HTML keeps what it says.
             </td>
-            <td data-no-revise><a href="#b2">B2</a>, <code>test/scopes.test.mjs</code></td>
-          </tr>
-          <tr>
-            <td>What isn't text</td>
-            <td>
-              A stand-in: <code>⟦svg⟧</code>, <code>⟦script⟧</code>, restored from the prior HTML (see <a href="#identity">identity</a>). A literal ⟦ is <code>\⟦</code>. Hidden elements get stand-ins too, so a save keeps them, and inside HTML the markdown writes, a style's blank lines can't end the HTML block. There, a literal ⟦ is <code>&amp;#x27E6;</code>, and a stand-in takes the next of its kind.
+            <td data-hrv="135" data-no-revise>
+              <a data-hrv="136" href="#b2">B2</a>, <code>test/scopes.test.mjs</code>
             </td>
-            <td data-no-revise><a href="#d1">D1</a>, <a href="#d5">D5</a>, <a href="#d7">D7</a></td>
           </tr>
-          <tr>
-            <td>Writing markdown</td>
-            <td>
+          <tr data-hrv="137">
+            <td data-hrv="138">What isn't text</td>
+            <td data-hrv="139">
+              A stand-in: <code>⟦svg⟧</code>, <code>⟦script⟧</code>, restored from the prior HTML (see <a data-hrv="140" href="#identity">identity</a>). A literal ⟦ is <code>\⟦</code>. Hidden elements get stand-ins too, so a save keeps them, and inside HTML the markdown writes, a style's blank lines can't end the HTML block. There, a literal ⟦ is <code>&amp;#x27E6;</code>, and a stand-in takes the next of its kind.
+            </td>
+            <td data-hrv="141" data-no-revise>
+              <a data-hrv="142" href="#d1">D1</a>, <a data-hrv="143" href="#d5">D5</a>, <a data-hrv="144" href="#d7">D7</a>
+            </td>
+          </tr>
+          <tr data-hrv="145">
+            <td data-hrv="146">Writing markdown</td>
+            <td data-hrv="147">
               Rules make it readable; each block and run of phrasing is checked against the parser, and written as HTML where it wouldn't come back the same. The round-trip holds by construction.
             </td>
-            <td data-no-revise><a href="#a2">A2</a>, <a href="#b4">B4</a></td>
+            <td data-hrv="148" data-no-revise>
+              <a data-hrv="149" href="#a2">A2</a>, <a data-hrv="150" href="#b4">B4</a>
+            </td>
           </tr>
-          <tr>
-            <td>
+          <tr data-hrv="151">
+            <td data-hrv="152">
               Unlikely shapes in HTML ⇄ markdown (empty paragraphs, <code>dl</code>, stat tiles)
             </td>
-            <td>May be ugly. Spend effort on the shapes agents write.</td>
-            <td data-no-revise><a href="#c4">C4</a>, <a href="#e1">E1</a>, <a href="#f1">F1</a></td>
+            <td data-hrv="153">May be ugly. Spend effort on the shapes agents write.</td>
+            <td data-hrv="154" data-no-revise>
+              <a data-hrv="155" href="#c4">C4</a>, <a data-hrv="156" href="#e1">E1</a>, <a data-hrv="157" href="#f1">F1</a>
+            </td>
           </tr>
-          <tr>
-            <td>Where markdown converts</td>
-            <td>
+          <tr data-hrv="158">
+            <td data-hrv="159">Where markdown converts</td>
+            <td data-hrv="160">
               On the server, where <code>to-markdown.mjs</code>, <code>from-markdown.mjs</code>, and linkedom run; the client stays small. No live preview.
             </td>
-            <td data-no-revise></td>
+            <td data-hrv="161" data-no-revise></td>
           </tr>
-          <tr>
-            <td>Parser and writer</td>
-            <td>
+          <tr data-hrv="162">
+            <td data-hrv="163">Parser and writer</td>
+            <td data-hrv="164">
               markdown-it parses. The writer is our own, in <code>to-markdown.mjs</code>, because it carries the rules in this table; a general HTML-to-markdown library would need each one overridden.
             </td>
-            <td data-no-revise></td>
+            <td data-hrv="165" data-no-revise></td>
           </tr>
         </tbody>
       </table>
     </section>
-    <section id="identity" class="part">
-      <h2>Decided: element identity</h2>
-      <p>
+    <section data-hrv="166" id="identity" class="part">
+      <h2 data-hrv="167">Decided: element identity</h2>
+      <p data-hrv="168">
         Directives, the open box, and the conflict check find elements by ID. A markdown save rebuilds the HTML of its scope, so a save has to say which new element is which old one.
       </p>
-      <table>
+      <table data-hrv="169">
         <thead>
-          <tr>
-            <th>question</th>
-            <th>answer</th>
-            <th>see</th>
+          <tr data-hrv="170">
+            <th data-hrv="171">question</th>
+            <th data-hrv="172">answer</th>
+            <th data-hrv="173">see</th>
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td>Where does an element's ID live?</td>
-            <td>
+          <tr data-hrv="174">
+            <td data-hrv="175">Where does an element's ID live?</td>
+            <td data-hrv="176">
               In the file, as <code>data-hrv</code>. An edit that adds or removes elements shifts a tree path or an index; an ID in the file stays put.
             </td>
-            <td data-no-revise></td>
+            <td data-hrv="177" data-no-revise></td>
           </tr>
-          <tr>
-            <td>What kind of ID?</td>
-            <td>
+          <tr data-hrv="178">
+            <td data-hrv="179">What kind of ID?</td>
+            <td data-hrv="180">
               A counter, for short IDs, with its high-water mark in <code>&lt;html data-hrv-next&gt;</code>. Never reused; an ID lasts as long as its element. Copies of one ID all get fresh ones.
             </td>
-            <td data-no-revise></td>
+            <td data-hrv="181" data-no-revise></td>
           </tr>
-          <tr>
-            <td>Who assigns them?</td>
-            <td>
+          <tr data-hrv="182">
+            <td data-hrv="183">Who assigns them?</td>
+            <td data-hrv="184">
               The formatter, on every GET and first thing on every PUT. Agents leave both attributes alone; an element they add gets its ID on the next load.
             </td>
-            <td data-no-revise></td>
+            <td data-hrv="185" data-no-revise></td>
           </tr>
-          <tr>
-            <td>Saves and conflicts</td>
-            <td>
+          <tr data-hrv="186">
+            <td data-hrv="187">Saves and conflicts</td>
+            <td data-hrv="188">
               One change per save, checked against the base of its own element. A change elsewhere in the file brings a notice and the save goes through. A conflict means turn-taking broke: the save fails with an error that suggests a reload.
             </td>
-            <td data-no-revise></td>
+            <td data-hrv="189" data-no-revise></td>
           </tr>
-          <tr>
-            <td>IDs after a markdown save</td>
-            <td>
+          <tr data-hrv="190">
+            <td data-hrv="191">IDs after a markdown save</td>
+            <td data-hrv="192">
               Reconciled against the prior HTML. Siblings pair the way a diff does: the ones that came back the same, then, between those, the most alike with the same tag. An edited element keeps its ID, a moved one keeps its own, and a new one gets a fresh ID from the formatter. A pair's children pair the same way.
             </td>
-            <td data-no-revise><a href="#c1">C1</a></td>
+            <td data-hrv="193" data-no-revise><a data-hrv="194" href="#c1">C1</a></td>
           </tr>
-          <tr>
-            <td>Stand-ins after a markdown save</td>
-            <td>
+          <tr data-hrv="195">
+            <td data-hrv="196">Stand-ins after a markdown save</td>
+            <td data-hrv="197">
               Each token takes the original of its kind whose enclosing elements, tag and text, are most like its own, nearest first; a tie goes to the next in order. A block you removed takes its stand-ins with it, and a block you moved keeps its own. The token carries no ID.
             </td>
-            <td data-no-revise><a href="#d8">D8</a></td>
+            <td data-hrv="198" data-no-revise><a data-hrv="199" href="#d8">D8</a></td>
           </tr>
-          <tr>
-            <td>Directives across a markdown save</td>
-            <td>Each rides to its element's partner, in order. The markdown doesn't show them.</td>
-            <td data-no-revise></td>
+          <tr data-hrv="200">
+            <td data-hrv="201">Directives across a markdown save</td>
+            <td data-hrv="202">
+              Each rides to its element's partner, in order. The markdown doesn't show them.
+            </td>
+            <td data-hrv="203" data-no-revise></td>
           </tr>
-          <tr>
-            <td>A directive whose element a markdown save deleted?</td>
-            <td>Goes with it.</td>
-            <td data-no-revise></td>
+          <tr data-hrv="204">
+            <td data-hrv="205">A directive whose element a markdown save deleted?</td>
+            <td data-hrv="206">Goes with it.</td>
+            <td data-hrv="207" data-no-revise></td>
           </tr>
-          <tr>
-            <td>IDs on a page leaving the tool</td>
-            <td>
+          <tr data-hrv="208">
+            <td data-hrv="209">IDs on a page leaving the tool</td>
+            <td data-hrv="210">
               A cleanup script strips them and the directives, the formatter in reverse, and the commits get squashed.
             </td>
-            <td data-no-revise></td>
+            <td data-hrv="211" data-no-revise></td>
           </tr>
         </tbody>
       </table>
     </section>
-    <section class="part">
-      <h2>Text you can edit</h2>
-      <p>Click any block to edit it: the box shows its content as markdown.</p>
-      <p>
+    <section data-hrv="212" class="part">
+      <h2 data-hrv="213">Text you can edit</h2>
+      <p data-hrv="214">Click any block to edit it: the box shows its content as markdown.</p>
+      <p data-hrv="215">
         This one has <strong>bold</strong> and <em>emphasis</em> inside; the box shows them as <code>**bold**</code> and <code>*emphasis*</code>. The bold word belongs to its paragraph: click it and you get the paragraph.
       </p>
-      <p>
+      <p data-hrv="216">
         Entities <strong>survive</strong> editing: Fish &amp; chips &lt;tasty&gt; cost&nbsp;$5.
       </p>
-      <p>
-        A <a href="test/fixtures/other.html">plain click on this link</a> opens the directive box; ⌘-click navigates.
+      <p data-hrv="217">
+        A <a data-hrv="218" href="test/fixtures/other.html">plain click on this link</a> opens the directive box; ⌘-click navigates.
       </p>
     </section>
-    <section class="part">
-      <h2>Lists</h2>
-      <ul>
-        <li>First item</li>
-        <li>Second item</li>
-        <li>Third item with <code>code</code> inside</li>
+    <section data-hrv="219" class="part">
+      <h2 data-hrv="220">Lists</h2>
+      <ul data-hrv="221">
+        <li data-hrv="222">First item</li>
+        <li data-hrv="223">Second item</li>
+        <li data-hrv="224">Third item with <code>code</code> inside</li>
       </ul>
     </section>
-    <section class="part">
-      <h2>A table</h2>
-      <p>A super-basic, well-formed table with no html attributes.</p>
-      <table>
+    <section data-hrv="225" class="part">
+      <h2 data-hrv="226">A table</h2>
+      <p data-hrv="227">A super-basic, well-formed table with no html attributes.</p>
+      <table data-hrv="228">
         <thead>
-          <tr>
-            <th>Component</th>
-            <th>Status</th>
+          <tr data-hrv="229">
+            <th data-hrv="230">Component</th>
+            <th data-hrv="231">Status</th>
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td>Server</td>
-            <td>Done</td>
+          <tr data-hrv="232">
+            <td data-hrv="233">Server</td>
+            <td data-hrv="234">Done</td>
           </tr>
-          <tr>
-            <td>Client</td>
-            <td>In progress</td>
+          <tr data-hrv="235">
+            <td data-hrv="236">Client</td>
+            <td data-hrv="237">In progress</td>
           </tr>
         </tbody>
       </table>
     </section>
-    <section class="part">
-      <h2>A diagram</h2>
-      <p>Click a label to edit its text. After the save, the drawing should still show it.</p>
-      <svg viewBox="0 0 520 150" width="520">
-        <defs>
-          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0 0 L10 5 L0 10 Z" fill="#555"></path>
+    <section data-hrv="238" class="part">
+      <h2 data-hrv="239">A diagram</h2>
+      <p data-hrv="240">
+        Click a label to edit its text. After the save, the drawing should still show it.
+      </p>
+      <svg data-hrv="241" viewBox="0 0 520 150" width="520">
+        <defs data-hrv="242">
+          <marker data-hrv="243" id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path data-hrv="244" d="M0 0 L10 5 L0 10 Z" fill="#555"></path>
           </marker>
         </defs>
-        <g>
-          <rect x="10" y="40" width="130" height="50" rx="8" fill="#ddf4ff" stroke="#0969da"></rect>
-          <text x="75" y="70" text-anchor="middle" font-size="14">Browser</text>
+        <g data-hrv="245">
+          <rect data-hrv="246" x="10" y="40" width="130" height="50" rx="8" fill="#ddf4ff" stroke="#0969da"></rect>
+          <text data-hrv="247" x="75" y="70" text-anchor="middle" font-size="14">Browser</text>
         </g>
-        <g>
-          <rect x="195" y="40" width="130" height="50" rx="8" fill="#fff8c5" stroke="#9a6700"></rect>
-          <text x="260" y="70" text-anchor="middle" font-size="14">Server</text>
+        <g data-hrv="248">
+          <rect data-hrv="249" x="195" y="40" width="130" height="50" rx="8" fill="#fff8c5" stroke="#9a6700"></rect>
+          <text data-hrv="250" x="260" y="70" text-anchor="middle" font-size="14">Server</text>
         </g>
-        <g>
-          <rect x="380" y="40" width="130" height="50" rx="8" fill="#dafbe1" stroke="#1a7f37"></rect>
-          <text x="445" y="70" text-anchor="middle" font-size="14">File on disk</text>
+        <g data-hrv="251">
+          <rect data-hrv="252" x="380" y="40" width="130" height="50" rx="8" fill="#dafbe1" stroke="#1a7f37"></rect>
+          <text data-hrv="253" x="445" y="70" text-anchor="middle" font-size="14">File on disk</text>
         </g>
-        <line x1="140" y1="55" x2="195" y2="55" stroke="#555" marker-end="url(#arrow)"></line>
-        <line x1="195" y1="75" x2="140" y2="75" stroke="#555" marker-end="url(#arrow)"></line>
-        <line x1="325" y1="65" x2="380" y2="65" stroke="#555" marker-end="url(#arrow)"></line>
-        <text x="167" y="30" text-anchor="middle" font-size="11" fill="#656d76">PUT a change</text>
-        <text x="167" y="110" text-anchor="middle" font-size="11" fill="#656d76">new HTML back</text>
-        <text x="352" y="30" text-anchor="middle" font-size="11" fill="#656d76">write</text>
-        <text x="260" y="140" text-anchor="middle" font-size="12">One change per PUT, one PUT at a time.</text>
+        <line data-hrv="254" x1="140" y1="55" x2="195" y2="55" stroke="#555" marker-end="url(#arrow)"></line>
+        <line data-hrv="255" x1="195" y1="75" x2="140" y2="75" stroke="#555" marker-end="url(#arrow)"></line>
+        <line data-hrv="256" x1="325" y1="65" x2="380" y2="65" stroke="#555" marker-end="url(#arrow)"></line>
+        <text data-hrv="257" x="167" y="30" text-anchor="middle" font-size="11" fill="#656d76">PUT a change</text>
+        <text data-hrv="258" x="167" y="110" text-anchor="middle" font-size="11" fill="#656d76">new HTML back</text>
+        <text data-hrv="259" x="352" y="30" text-anchor="middle" font-size="11" fill="#656d76">write</text>
+        <text data-hrv="260" x="260" y="140" text-anchor="middle" font-size="12">One change per PUT, one PUT at a time.</text>
       </svg>
     </section>
-    <section class="part">
-      <h2>Elements whose directives sit beside them</h2>
-      <hr>
-      <pre>  preformatted text
+    <section data-hrv="261" class="part">
+      <h2 data-hrv="262">Elements whose directives sit beside them</h2>
+      <hr data-hrv="263">
+      <pre data-hrv="264">  preformatted text
     keeps its   spacing</pre>
-      <div class="card">
-        <h3>A card</h3>
-        <p>
+      <div data-hrv="265" class="card">
+        <h3 data-hrv="266">A card</h3>
+        <p data-hrv="267">
           Cards are wrappers: clicking the margin inside the card opens the directive box for the card itself.
         </p>
       </div>
     </section>
-    <section id="scopes">
-      <h2>What is an editable scope?</h2>
-      <p>
+    <section data-hrv="268" id="scopes">
+      <h2 data-hrv="269">What is an editable scope?</h2>
+      <p data-hrv="270">
         A scope is anything you can pick to leave a directive on. An editable scope is one whose whole content you can also edit as markdown; these cases decide which those are. Each case has the same four parts: its name, the question it asks in grey, the example HTML in a dashed box, and a table of the editable scopes the example would make. Disagree with a row? Leave a directive on it.
       </p>
-      <p class="scope-report">
+      <p data-hrv="271" class="scope-report">
         Under each example: its HTML (click to open), then a row for each element you could pick, nested inside the element that holds it, and one marked not pickable for each element inside data-no-revise. The last column is the markdown you would edit if you picked that element. ⟦svg⟧ marks something that isn't text riding inside the markdown.
       </p>
-      <h3>A. Clear prose</h3>
-      <div id="a1" class="case">
-        <h4>A1. Plain paragraph</h4>
-        <p class="ask">The baseline: one scope, edits as plain text.</p>
-        <div class="ex">
-          <p>The formatter moves out of the server and runs on its own.</p>
+      <h3 data-hrv="272">A. Clear prose</h3>
+      <div data-hrv="273" id="a1" class="case">
+        <h4 data-hrv="274">A1. Plain paragraph</h4>
+        <p data-hrv="275" class="ask">The baseline: one scope, edits as plain text.</p>
+        <div data-hrv="276" class="ex">
+          <p data-hrv="277">The formatter moves out of the server and runs on its own.</p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;The formatter moves out of the server and runs on its own.&lt;/p&gt;</pre>
+        <details data-hrv="278" class="scope-report">
+          <summary data-hrv="279">HTML</summary>
+          <pre data-hrv="280">&lt;p&gt;The formatter moves out of the server and runs on its own.&lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="281" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="282">
+              <th data-hrv="283">element</th>
+              <th data-hrv="284">what markdown can say</th>
+              <th data-hrv="285">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>The formatter moves out of the server and runs on its own.</pre>
+            <tr data-hrv="286">
+              <td data-hrv="287">&lt;p&gt;</td>
+              <td data-hrv="288">all markdown</td>
+              <td data-hrv="289">
+                <pre data-hrv="290">The formatter moves out of the server and runs on its own.</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="a2" class="case">
-        <h4>A2. Paragraph with markdown-able markup</h4>
-        <p class="ask">
+      <div data-hrv="291" id="a2" class="case">
+        <h4 data-hrv="292">A2. Paragraph with markdown-able markup</h4>
+        <p data-hrv="293" class="ask">
           One scope. Markdown: <code>**bold**</code>, <code>*em*</code>, <code>`code`</code>, <code>[link](…)</code>.
         </p>
-        <div class="ex">
-          <p>
-            Run <code>npm test</code>, then read <strong>every</strong> failure, <em>especially</em> the <a href="#scopes">first one</a>.
+        <div data-hrv="294" class="ex">
+          <p data-hrv="295">
+            Run <code>npm test</code>, then read <strong>every</strong> failure, <em>especially</em> the <a data-hrv="296" href="#scopes">first one</a>.
           </p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;
+        <details data-hrv="297" class="scope-report">
+          <summary data-hrv="298">HTML</summary>
+          <pre data-hrv="299">&lt;p&gt;
   Run &lt;code&gt;npm test&lt;/code&gt;, then read &lt;strong&gt;every&lt;/strong&gt; failure, &lt;em&gt;especially&lt;/em&gt; the &lt;a href="#scopes"&gt;first one&lt;/a&gt;.
 &lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="300" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="301">
+              <th data-hrv="302">element</th>
+              <th data-hrv="303">what markdown can say</th>
+              <th data-hrv="304">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Run `npm test`, then read **every** failure, *especially* the [first one](#scopes).</pre>
+            <tr data-hrv="305">
+              <td data-hrv="306">&lt;p&gt;</td>
+              <td data-hrv="307">all markdown</td>
+              <td data-hrv="308">
+                <pre data-hrv="309">Run `npm test`, then read **every** failure, *especially* the [first one](#scopes).</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;a&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>[first one](#scopes)</pre>
+            <tr data-hrv="310">
+              <td data-hrv="311"> &lt;a&gt;</td>
+              <td data-hrv="312">all markdown</td>
+              <td data-hrv="313">
+                <pre data-hrv="314">[first one](#scopes)</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="a3" class="case">
-        <h4>A3. Heading with inline markup</h4>
-        <p class="ask">
+      <div data-hrv="315" id="a3" class="case">
+        <h4 data-hrv="316">A3. Heading with inline markup</h4>
+        <p data-hrv="317" class="ask">
           A heading is its own scope. Does the markdown include the <code>#</code>, or is that the element's business?
         </p>
-        <div class="ex">
-          <h3>Moving <code>normalize</code> into <em>formatter.mjs</em></h3>
+        <div data-hrv="318" class="ex">
+          <h3 data-hrv="319">Moving <code>normalize</code> into <em>formatter.mjs</em></h3>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;h3&gt;Moving &lt;code&gt;normalize&lt;/code&gt; into &lt;em&gt;formatter.mjs&lt;/em&gt;&lt;/h3&gt;</pre>
+        <details data-hrv="320" class="scope-report">
+          <summary data-hrv="321">HTML</summary>
+          <pre data-hrv="322">&lt;h3&gt;Moving &lt;code&gt;normalize&lt;/code&gt; into &lt;em&gt;formatter.mjs&lt;/em&gt;&lt;/h3&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="323" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="324">
+              <th data-hrv="325">element</th>
+              <th data-hrv="326">what markdown can say</th>
+              <th data-hrv="327">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;h3&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Moving `normalize` into *formatter.mjs*</pre>
+            <tr data-hrv="328">
+              <td data-hrv="329">&lt;h3&gt;</td>
+              <td data-hrv="330">all markdown</td>
+              <td data-hrv="331">
+                <pre data-hrv="332">Moving `normalize` into *formatter.mjs*</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="a4" class="case">
-        <h4>A4. Line breaks</h4>
-        <p class="ask">
+      <div data-hrv="333" id="a4" class="case">
+        <h4 data-hrv="334">A4. Line breaks</h4>
+        <p data-hrv="335" class="ask">
           A <code>&lt;br&gt;</code> becomes a trailing backslash or two spaces in markdown. Which round-trips?
         </p>
-        <div class="ex">
-          <p>Jess Kerr<br>html-revisor<br>October 2026</p>
+        <div data-hrv="336" class="ex">
+          <p data-hrv="337">Jess Kerr<br>html-revisor<br>October 2026</p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;Jess Kerr&lt;br&gt;html-revisor&lt;br&gt;October 2026&lt;/p&gt;</pre>
+        <details data-hrv="338" class="scope-report">
+          <summary data-hrv="339">HTML</summary>
+          <pre data-hrv="340">&lt;p&gt;Jess Kerr&lt;br&gt;html-revisor&lt;br&gt;October 2026&lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="341" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="342">
+              <th data-hrv="343">element</th>
+              <th data-hrv="344">what markdown can say</th>
+              <th data-hrv="345">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Jess Kerr
+            <tr data-hrv="346">
+              <td data-hrv="347">&lt;p&gt;</td>
+              <td data-hrv="348">all markdown</td>
+              <td data-hrv="349">
+                <pre data-hrv="350">Jess Kerr
 html-revisor
 October 2026</pre>
               </td>
@@ -540,323 +574,329 @@ October 2026</pre>
           </tbody>
         </table>
       </div>
-      <div id="a5" class="case">
-        <h4>A5. Entities and non-breaking spaces</h4>
-        <p class="ask">
+      <div data-hrv="351" id="a5" class="case">
+        <h4 data-hrv="352">A5. Entities and non-breaking spaces</h4>
+        <p data-hrv="353" class="ask">
           Markdown has no <code>&amp;nbsp;</code>. Does the field show a real U+00A0, or the entity?
         </p>
-        <div class="ex">
-          <p>Fish &amp; chips cost&nbsp;$5 &lt;each&gt; — “quoted” and 5&nbsp;×&nbsp;3.</p>
+        <div data-hrv="354" class="ex">
+          <p data-hrv="355">
+            Fish &amp; chips cost&nbsp;$5 &lt;each&gt; — “quoted” and 5&nbsp;×&nbsp;3.
+          </p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;Fish &amp;amp; chips cost&amp;nbsp;$5 &amp;lt;each&amp;gt; — “quoted” and 5&amp;nbsp;×&amp;nbsp;3.&lt;/p&gt;</pre>
+        <details data-hrv="356" class="scope-report">
+          <summary data-hrv="357">HTML</summary>
+          <pre data-hrv="358">&lt;p&gt;Fish &amp;amp; chips cost&amp;nbsp;$5 &amp;lt;each&amp;gt; — “quoted” and 5&amp;nbsp;×&amp;nbsp;3.&lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="359" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="360">
+              <th data-hrv="361">element</th>
+              <th data-hrv="362">what markdown can say</th>
+              <th data-hrv="363">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Fish &amp; chips cost&nbsp;$5 &amp;lt;each&gt; — “quoted” and 5&nbsp;×&nbsp;3.</pre>
+            <tr data-hrv="364">
+              <td data-hrv="365">&lt;p&gt;</td>
+              <td data-hrv="366">all markdown</td>
+              <td data-hrv="367">
+                <pre data-hrv="368">Fish &amp; chips cost&nbsp;$5 &amp;lt;each&gt; — “quoted” and 5&nbsp;×&nbsp;3.</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <h3>B. Inline markup markdown can't say</h3>
-      <div id="b1" class="case">
-        <h4>B1. Phrasing elements with no markdown syntax</h4>
-        <p class="ask">
+      <h3 data-hrv="369">B. Inline markup markdown can't say</h3>
+      <div data-hrv="370" id="b1" class="case">
+        <h4 data-hrv="371">B1. Phrasing elements with no markdown syntax</h4>
+        <p data-hrv="372" class="ask">
           These pass through as raw HTML in the markdown. Is that readable enough to edit?
         </p>
-        <div class="ex">
-          <p>
+        <div data-hrv="373" class="ex">
+          <p data-hrv="374">
             Press <kbd>⌘</kbd>+<kbd>↵</kbd> to save. H<sub>2</sub>O, x<sup>2</sup>, <mark>highlighted</mark>, <del>removed</del> <ins>added</ins>, <s>struck</s>, <abbr title="Domain-Driven Design">DDD</abbr>, <q>a quote</q>, <time datetime="2026-10-12">today</time>, <small>fine print</small>, <u>underlined</u>.
           </p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;
+        <details data-hrv="375" class="scope-report">
+          <summary data-hrv="376">HTML</summary>
+          <pre data-hrv="377">&lt;p&gt;
   Press &lt;kbd&gt;⌘&lt;/kbd&gt;+&lt;kbd&gt;↵&lt;/kbd&gt; to save. H&lt;sub&gt;2&lt;/sub&gt;O, x&lt;sup&gt;2&lt;/sup&gt;, &lt;mark&gt;highlighted&lt;/mark&gt;, &lt;del&gt;removed&lt;/del&gt; &lt;ins&gt;added&lt;/ins&gt;, &lt;s&gt;struck&lt;/s&gt;, &lt;abbr title="Domain-Driven Design"&gt;DDD&lt;/abbr&gt;, &lt;q&gt;a quote&lt;/q&gt;, &lt;time datetime="2026-10-12"&gt;today&lt;/time&gt;, &lt;small&gt;fine print&lt;/small&gt;, &lt;u&gt;underlined&lt;/u&gt;.
 &lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="378" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="379">
+              <th data-hrv="380">element</th>
+              <th data-hrv="381">what markdown can say</th>
+              <th data-hrv="382">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>Press &lt;kbd&gt;⌘&lt;/kbd&gt;+&lt;kbd&gt;↵&lt;/kbd&gt; to save. H&lt;sub&gt;2&lt;/sub&gt;O, x&lt;sup&gt;2&lt;/sup&gt;, &lt;mark&gt;highlighted&lt;/mark&gt;, &lt;del&gt;removed&lt;/del&gt; &lt;ins&gt;added&lt;/ins&gt;, &lt;s&gt;struck&lt;/s&gt;, &lt;abbr title="Domain-Driven Design"&gt;DDD&lt;/abbr&gt;, &lt;q&gt;a quote&lt;/q&gt;, &lt;time datetime="2026-10-12"&gt;today&lt;/time&gt;, &lt;small&gt;fine print&lt;/small&gt;, &lt;u&gt;underlined&lt;/u&gt;.</pre>
+            <tr data-hrv="383">
+              <td data-hrv="384">&lt;p&gt;</td>
+              <td data-hrv="385">markdown with HTML</td>
+              <td data-hrv="386">
+                <pre data-hrv="387">Press &lt;kbd&gt;⌘&lt;/kbd&gt;+&lt;kbd&gt;↵&lt;/kbd&gt; to save. H&lt;sub&gt;2&lt;/sub&gt;O, x&lt;sup&gt;2&lt;/sup&gt;, &lt;mark&gt;highlighted&lt;/mark&gt;, &lt;del&gt;removed&lt;/del&gt; &lt;ins&gt;added&lt;/ins&gt;, &lt;s&gt;struck&lt;/s&gt;, &lt;abbr title="Domain-Driven Design"&gt;DDD&lt;/abbr&gt;, &lt;q&gt;a quote&lt;/q&gt;, &lt;time datetime="2026-10-12"&gt;today&lt;/time&gt;, &lt;small&gt;fine print&lt;/small&gt;, &lt;u&gt;underlined&lt;/u&gt;.</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="b2" class="case">
-        <h4>B2. Attributes on inline elements</h4>
-        <p class="ask">
+      <div data-hrv="388" id="b2" class="case">
+        <h4 data-hrv="389">B2. Attributes on inline elements</h4>
+        <p data-hrv="390" class="ask">
           Markdown links carry href and title only. Where do <code>class</code>, <code>target</code>, <code>style</code> go?
         </p>
-        <div class="ex">
-          <p>
-            See <a href="#scopes" title="this section" target="_blank" class="ref">the section</a> and a <span style="color: #bc4c00">warning-colored</span> word.
+        <div data-hrv="391" class="ex">
+          <p data-hrv="392">
+            See <a data-hrv="393" href="#scopes" title="this section" target="_blank" class="ref">the section</a> and a <span data-hrv="394" style="color: #bc4c00">warning-colored</span> word.
           </p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;
+        <details data-hrv="395" class="scope-report">
+          <summary data-hrv="396">HTML</summary>
+          <pre data-hrv="397">&lt;p&gt;
   See &lt;a href="#scopes" title="this section" target="_blank" class="ref"&gt;the section&lt;/a&gt; and a &lt;span style="color: #bc4c00"&gt;warning-colored&lt;/span&gt; word.
 &lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="398" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="399">
+              <th data-hrv="400">element</th>
+              <th data-hrv="401">what markdown can say</th>
+              <th data-hrv="402">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>See [the section](#scopes "this section") and a &lt;span style="color: #bc4c00"&gt;warning-colored&lt;/span&gt; word.</pre>
+            <tr data-hrv="403">
+              <td data-hrv="404">&lt;p&gt;</td>
+              <td data-hrv="405">markdown with HTML</td>
+              <td data-hrv="406">
+                <pre data-hrv="407">See [the section](#scopes "this section") and a &lt;span style="color: #bc4c00"&gt;warning-colored&lt;/span&gt; word.</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;a.ref&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>[the section](#scopes "this section")</pre>
+            <tr data-hrv="408">
+              <td data-hrv="409"> &lt;a.ref&gt;</td>
+              <td data-hrv="410">all markdown</td>
+              <td data-hrv="411">
+                <pre data-hrv="412">[the section](#scopes "this section")</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;span&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>warning-colored</pre>
+            <tr data-hrv="413">
+              <td data-hrv="414"> &lt;span&gt;</td>
+              <td data-hrv="415">all markdown</td>
+              <td data-hrv="416">
+                <pre data-hrv="417">warning-colored</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="b3" class="case">
-        <h4>B3. Styled span as a component</h4>
-        <p class="ask">
+      <div data-hrv="418" id="b3" class="case">
+        <h4 data-hrv="419">B3. Styled span as a component</h4>
+        <p data-hrv="420" class="ask">
           A page that cites yak ids does this. Raw HTML in the markdown, or a token the editor protects?
         </p>
-        <div class="ex">
-          <p>
-            Split out the formatter <span class="pill">stez</span>, then decide scopes <span class="pill">a17m</span>.
+        <div data-hrv="421" class="ex">
+          <p data-hrv="422">
+            Split out the formatter <span data-hrv="423" class="pill">stez</span>, then decide scopes <span data-hrv="424" class="pill">a17m</span>.
           </p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;
+        <details data-hrv="425" class="scope-report">
+          <summary data-hrv="426">HTML</summary>
+          <pre data-hrv="427">&lt;p&gt;
   Split out the formatter &lt;span class="pill"&gt;stez&lt;/span&gt;, then decide scopes &lt;span class="pill"&gt;a17m&lt;/span&gt;.
 &lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="428" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="429">
+              <th data-hrv="430">element</th>
+              <th data-hrv="431">what markdown can say</th>
+              <th data-hrv="432">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>Split out the formatter &lt;span class="pill"&gt;stez&lt;/span&gt;, then decide scopes &lt;span class="pill"&gt;a17m&lt;/span&gt;.</pre>
+            <tr data-hrv="433">
+              <td data-hrv="434">&lt;p&gt;</td>
+              <td data-hrv="435">markdown with HTML</td>
+              <td data-hrv="436">
+                <pre data-hrv="437">Split out the formatter &lt;span class="pill"&gt;stez&lt;/span&gt;, then decide scopes &lt;span class="pill"&gt;a17m&lt;/span&gt;.</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;span.pill&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>stez</pre>
+            <tr data-hrv="438">
+              <td data-hrv="439"> &lt;span.pill&gt;</td>
+              <td data-hrv="440">all markdown</td>
+              <td data-hrv="441">
+                <pre data-hrv="442">stez</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;span.pill&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>a17m</pre>
+            <tr data-hrv="443">
+              <td data-hrv="444"> &lt;span.pill&gt;</td>
+              <td data-hrv="445">all markdown</td>
+              <td data-hrv="446">
+                <pre data-hrv="447">a17m</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="b4" class="case">
-        <h4>B4. b vs strong, i vs em</h4>
-        <p class="ask">
+      <div data-hrv="448" id="b4" class="case">
+        <h4 data-hrv="449">B4. b vs strong, i vs em</h4>
+        <p data-hrv="450" class="ask">
           Markdown has one syntax for each pair. The formatter makes them canonical; does anyone mind?
         </p>
-        <div class="ex">
-          <p><strong>b</strong> and <strong>strong</strong>; <em>i</em> and <em>em</em>.</p>
+        <div data-hrv="451" class="ex">
+          <p data-hrv="452">
+            <strong>b</strong> and <strong>strong</strong>; <em>i</em> and <em>em</em>.
+          </p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;&lt;strong&gt;b&lt;/strong&gt; and &lt;strong&gt;strong&lt;/strong&gt;; &lt;em&gt;i&lt;/em&gt; and &lt;em&gt;em&lt;/em&gt;.&lt;/p&gt;</pre>
+        <details data-hrv="453" class="scope-report">
+          <summary data-hrv="454">HTML</summary>
+          <pre data-hrv="455">&lt;p&gt;&lt;strong&gt;b&lt;/strong&gt; and &lt;strong&gt;strong&lt;/strong&gt;; &lt;em&gt;i&lt;/em&gt; and &lt;em&gt;em&lt;/em&gt;.&lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="456" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="457">
+              <th data-hrv="458">element</th>
+              <th data-hrv="459">what markdown can say</th>
+              <th data-hrv="460">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>**b** and **strong**; *i* and *em*.</pre>
+            <tr data-hrv="461">
+              <td data-hrv="462">&lt;p&gt;</td>
+              <td data-hrv="463">all markdown</td>
+              <td data-hrv="464">
+                <pre data-hrv="465">**b** and **strong**; *i* and *em*.</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="b5" class="case">
-        <h4>B5. Footnote reference</h4>
-        <p class="ask">
+      <div data-hrv="466" id="b5" class="case">
+        <h4 data-hrv="467">B5. Footnote reference</h4>
+        <p data-hrv="468" class="ask">
           A <code>sup</code> around a link: two nested raw tags, or one markdown link inside raw <code>sup</code>?
         </p>
-        <div class="ex">
-          <p>Linkedom skips the skeleton.<sup><a href="#fn1">1</a></sup></p>
+        <div data-hrv="469" class="ex">
+          <p data-hrv="470">
+            Linkedom skips the skeleton.<sup><a data-hrv="471" href="#fn1">1</a></sup>
+          </p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;Linkedom skips the skeleton.&lt;sup&gt;&lt;a href="#fn1"&gt;1&lt;/a&gt;&lt;/sup&gt;&lt;/p&gt;</pre>
+        <details data-hrv="472" class="scope-report">
+          <summary data-hrv="473">HTML</summary>
+          <pre data-hrv="474">&lt;p&gt;Linkedom skips the skeleton.&lt;sup&gt;&lt;a href="#fn1"&gt;1&lt;/a&gt;&lt;/sup&gt;&lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="475" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="476">
+              <th data-hrv="477">element</th>
+              <th data-hrv="478">what markdown can say</th>
+              <th data-hrv="479">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>Linkedom skips the skeleton.&lt;sup&gt;[1](#fn1)&lt;/sup&gt;</pre>
+            <tr data-hrv="480">
+              <td data-hrv="481">&lt;p&gt;</td>
+              <td data-hrv="482">markdown with HTML</td>
+              <td data-hrv="483">
+                <pre data-hrv="484">Linkedom skips the skeleton.&lt;sup&gt;[1](#fn1)&lt;/sup&gt;</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;a&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>[1](#fn1)</pre>
+            <tr data-hrv="485">
+              <td data-hrv="486"> &lt;a&gt;</td>
+              <td data-hrv="487">all markdown</td>
+              <td data-hrv="488">
+                <pre data-hrv="489">[1](#fn1)</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <h3>C. Containers: one scope or many?</h3>
-      <div id="c1" class="case">
-        <h4>C1. Simple list</h4>
-        <p class="ask">
+      <h3 data-hrv="490">C. Containers: one scope or many?</h3>
+      <div data-hrv="491" id="c1" class="case">
+        <h4 data-hrv="492">C1. Simple list</h4>
+        <p data-hrv="493" class="ask">
           One scope (edit as <code>- item</code> lines, add and remove items) or one per <code>&lt;li&gt;</code>?
         </p>
-        <div class="ex">
-          <ul>
-            <li>Formatter</li>
-            <li>Scopes with <strong>bold</strong></li>
-            <li>Round-trip</li>
+        <div data-hrv="494" class="ex">
+          <ul data-hrv="495">
+            <li data-hrv="496">Formatter</li>
+            <li data-hrv="497">Scopes with <strong>bold</strong></li>
+            <li data-hrv="498">Round-trip</li>
           </ul>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;ul&gt;
+        <details data-hrv="499" class="scope-report">
+          <summary data-hrv="500">HTML</summary>
+          <pre data-hrv="501">&lt;ul&gt;
   &lt;li&gt;Formatter&lt;/li&gt;
   &lt;li&gt;Scopes with &lt;strong&gt;bold&lt;/strong&gt;&lt;/li&gt;
   &lt;li&gt;Round-trip&lt;/li&gt;
 &lt;/ul&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="502" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="503">
+              <th data-hrv="504">element</th>
+              <th data-hrv="505">what markdown can say</th>
+              <th data-hrv="506">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;ul&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>- Formatter
+            <tr data-hrv="507">
+              <td data-hrv="508">&lt;ul&gt;</td>
+              <td data-hrv="509">all markdown</td>
+              <td data-hrv="510">
+                <pre data-hrv="511">- Formatter
 - Scopes with **bold**
 - Round-trip</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;li&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Formatter</pre>
+            <tr data-hrv="512">
+              <td data-hrv="513"> &lt;li&gt;</td>
+              <td data-hrv="514">all markdown</td>
+              <td data-hrv="515">
+                <pre data-hrv="516">Formatter</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;li&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Scopes with **bold**</pre>
+            <tr data-hrv="517">
+              <td data-hrv="518"> &lt;li&gt;</td>
+              <td data-hrv="519">all markdown</td>
+              <td data-hrv="520">
+                <pre data-hrv="521">Scopes with **bold**</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;li&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Round-trip</pre>
+            <tr data-hrv="522">
+              <td data-hrv="523"> &lt;li&gt;</td>
+              <td data-hrv="524">all markdown</td>
+              <td data-hrv="525">
+                <pre data-hrv="526">Round-trip</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="c2" class="case">
-        <h4>C2. Nested list</h4>
-        <p class="ask">
+      <div data-hrv="527" id="c2" class="case">
+        <h4 data-hrv="528">C2. Nested list</h4>
+        <p data-hrv="529" class="ask">
           The inner list sits inside the first item's text. Where's the boundary?
         </p>
-        <div class="ex">
-          <ul>
-            <li>
+        <div data-hrv="530" class="ex">
+          <ul data-hrv="531">
+            <li data-hrv="532">
               Stage 1
-              <ul>
-                <li>move the code</li>
-                <li>add a CLI</li>
+              <ul data-hrv="533">
+                <li data-hrv="534">move the code</li>
+                <li data-hrv="535">add a CLI</li>
               </ul>
             </li>
-            <li>Stage 2</li>
+            <li data-hrv="536">Stage 2</li>
           </ul>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;ul&gt;
+        <details data-hrv="537" class="scope-report">
+          <summary data-hrv="538">HTML</summary>
+          <pre data-hrv="539">&lt;ul&gt;
   &lt;li&gt;
     Stage 1
     &lt;ul&gt;
@@ -867,85 +907,85 @@ October 2026</pre>
   &lt;li&gt;Stage 2&lt;/li&gt;
 &lt;/ul&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="540" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="541">
+              <th data-hrv="542">element</th>
+              <th data-hrv="543">what markdown can say</th>
+              <th data-hrv="544">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;ul&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>- Stage 1
+            <tr data-hrv="545">
+              <td data-hrv="546">&lt;ul&gt;</td>
+              <td data-hrv="547">all markdown</td>
+              <td data-hrv="548">
+                <pre data-hrv="549">- Stage 1
   - move the code
   - add a CLI
 - Stage 2</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;li&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Stage 1
+            <tr data-hrv="550">
+              <td data-hrv="551"> &lt;li&gt;</td>
+              <td data-hrv="552">all markdown</td>
+              <td data-hrv="553">
+                <pre data-hrv="554">Stage 1
 - move the code
 - add a CLI</pre>
               </td>
             </tr>
-            <tr>
-              <td>  &lt;ul&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>- move the code
+            <tr data-hrv="555">
+              <td data-hrv="556">  &lt;ul&gt;</td>
+              <td data-hrv="557">all markdown</td>
+              <td data-hrv="558">
+                <pre data-hrv="559">- move the code
 - add a CLI</pre>
               </td>
             </tr>
-            <tr>
-              <td>   &lt;li&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>move the code</pre>
+            <tr data-hrv="560">
+              <td data-hrv="561">   &lt;li&gt;</td>
+              <td data-hrv="562">all markdown</td>
+              <td data-hrv="563">
+                <pre data-hrv="564">move the code</pre>
               </td>
             </tr>
-            <tr>
-              <td>   &lt;li&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>add a CLI</pre>
+            <tr data-hrv="565">
+              <td data-hrv="566">   &lt;li&gt;</td>
+              <td data-hrv="567">all markdown</td>
+              <td data-hrv="568">
+                <pre data-hrv="569">add a CLI</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;li&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Stage 2</pre>
+            <tr data-hrv="570">
+              <td data-hrv="571"> &lt;li&gt;</td>
+              <td data-hrv="572">all markdown</td>
+              <td data-hrv="573">
+                <pre data-hrv="574">Stage 2</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="c3" class="case">
-        <h4>C3. List item with paragraphs</h4>
-        <p class="ask">
+      <div data-hrv="575" id="c3" class="case">
+        <h4 data-hrv="576">C3. List item with paragraphs</h4>
+        <p data-hrv="577" class="ask">
           A loose list: the <code>li</code> holds blocks, not phrasing. Scopes are the <code>p</code>s, then?
         </p>
-        <div class="ex">
-          <ol start="3">
-            <li>
-              <p>Round-trip.</p>
-              <p>Opening and saving must change nothing.</p>
+        <div data-hrv="578" class="ex">
+          <ol data-hrv="579" start="3">
+            <li data-hrv="580">
+              <p data-hrv="581">Round-trip.</p>
+              <p data-hrv="582">Opening and saving must change nothing.</p>
             </li>
-            <li>
-              <p>Markdown in the box.</p>
+            <li data-hrv="583">
+              <p data-hrv="584">Markdown in the box.</p>
             </li>
           </ol>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;ol start="3"&gt;
+        <details data-hrv="585" class="scope-report">
+          <summary data-hrv="586">HTML</summary>
+          <pre data-hrv="587">&lt;ol start="3"&gt;
   &lt;li&gt;
     &lt;p&gt;Round-trip.&lt;/p&gt;
     &lt;p&gt;Opening and saving must change nothing.&lt;/p&gt;
@@ -955,102 +995,102 @@ October 2026</pre>
   &lt;/li&gt;
 &lt;/ol&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="588" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="589">
+              <th data-hrv="590">element</th>
+              <th data-hrv="591">what markdown can say</th>
+              <th data-hrv="592">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;ol&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>3. Round-trip.
+            <tr data-hrv="593">
+              <td data-hrv="594">&lt;ol&gt;</td>
+              <td data-hrv="595">all markdown</td>
+              <td data-hrv="596">
+                <pre data-hrv="597">3. Round-trip.
 
    Opening and saving must change nothing.
 
 4. Markdown in the box.</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;li&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Round-trip.
+            <tr data-hrv="598">
+              <td data-hrv="599"> &lt;li&gt;</td>
+              <td data-hrv="600">all markdown</td>
+              <td data-hrv="601">
+                <pre data-hrv="602">Round-trip.
 
 Opening and saving must change nothing.</pre>
               </td>
             </tr>
-            <tr>
-              <td>  &lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Round-trip.</pre>
+            <tr data-hrv="603">
+              <td data-hrv="604">  &lt;p&gt;</td>
+              <td data-hrv="605">all markdown</td>
+              <td data-hrv="606">
+                <pre data-hrv="607">Round-trip.</pre>
               </td>
             </tr>
-            <tr>
-              <td>  &lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Opening and saving must change nothing.</pre>
+            <tr data-hrv="608">
+              <td data-hrv="609">  &lt;p&gt;</td>
+              <td data-hrv="610">all markdown</td>
+              <td data-hrv="611">
+                <pre data-hrv="612">Opening and saving must change nothing.</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;li&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>&lt;p&gt;Markdown in the box.&lt;/p&gt;</pre>
+            <tr data-hrv="613">
+              <td data-hrv="614"> &lt;li&gt;</td>
+              <td data-hrv="615">markdown with HTML</td>
+              <td data-hrv="616">
+                <pre data-hrv="617">&lt;p&gt;Markdown in the box.&lt;/p&gt;</pre>
               </td>
             </tr>
-            <tr>
-              <td>  &lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Markdown in the box.</pre>
+            <tr data-hrv="618">
+              <td data-hrv="619">  &lt;p&gt;</td>
+              <td data-hrv="620">all markdown</td>
+              <td data-hrv="621">
+                <pre data-hrv="622">Markdown in the box.</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="c4" class="case">
-        <h4>C4. Definition list</h4>
-        <p class="ask">
+      <div data-hrv="623" id="c4" class="case">
+        <h4 data-hrv="624">C4. Definition list</h4>
+        <p data-hrv="625" class="ask">
           Markdown has no <code>dl</code>. Each <code>dt</code> and <code>dd</code> its own scope?
         </p>
-        <div class="ex">
-          <dl>
-            <dt>directive</dt>
-            <dd>An <code>@AI</code> request, stored as an HTML comment.</dd>
-            <dt>scope</dt>
-            <dd>The unit of editing and directives.</dd>
+        <div data-hrv="626" class="ex">
+          <dl data-hrv="627">
+            <dt data-hrv="628">directive</dt>
+            <dd data-hrv="629">An <code>@AI</code> request, stored as an HTML comment.</dd>
+            <dt data-hrv="630">scope</dt>
+            <dd data-hrv="631">The unit of editing and directives.</dd>
           </dl>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;dl&gt;
+        <details data-hrv="632" class="scope-report">
+          <summary data-hrv="633">HTML</summary>
+          <pre data-hrv="634">&lt;dl&gt;
   &lt;dt&gt;directive&lt;/dt&gt;
   &lt;dd&gt;An &lt;code&gt;@AI&lt;/code&gt; request, stored as an HTML comment.&lt;/dd&gt;
   &lt;dt&gt;scope&lt;/dt&gt;
   &lt;dd&gt;The unit of editing and directives.&lt;/dd&gt;
 &lt;/dl&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="635" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="636">
+              <th data-hrv="637">element</th>
+              <th data-hrv="638">what markdown can say</th>
+              <th data-hrv="639">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;dl&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>&lt;dt&gt;directive&lt;/dt&gt;
+            <tr data-hrv="640">
+              <td data-hrv="641">&lt;dl&gt;</td>
+              <td data-hrv="642">markdown with HTML</td>
+              <td data-hrv="643">
+                <pre data-hrv="644">&lt;dt&gt;directive&lt;/dt&gt;
 
 &lt;dd&gt;An &lt;code&gt;@AI&lt;/code&gt; request, stored as an HTML comment.&lt;/dd&gt;
 
@@ -1059,131 +1099,135 @@ Opening and saving must change nothing.</pre>
 &lt;dd&gt;The unit of editing and directives.&lt;/dd&gt;</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;dt&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>directive</pre>
+            <tr data-hrv="645">
+              <td data-hrv="646"> &lt;dt&gt;</td>
+              <td data-hrv="647">all markdown</td>
+              <td data-hrv="648">
+                <pre data-hrv="649">directive</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;dd&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>An `@AI` request, stored as an HTML comment.</pre>
+            <tr data-hrv="650">
+              <td data-hrv="651"> &lt;dd&gt;</td>
+              <td data-hrv="652">all markdown</td>
+              <td data-hrv="653">
+                <pre data-hrv="654">An `@AI` request, stored as an HTML comment.</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;dt&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>scope</pre>
+            <tr data-hrv="655">
+              <td data-hrv="656"> &lt;dt&gt;</td>
+              <td data-hrv="657">all markdown</td>
+              <td data-hrv="658">
+                <pre data-hrv="659">scope</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;dd&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>The unit of editing and directives.</pre>
+            <tr data-hrv="660">
+              <td data-hrv="661"> &lt;dd&gt;</td>
+              <td data-hrv="662">all markdown</td>
+              <td data-hrv="663">
+                <pre data-hrv="664">The unit of editing and directives.</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="c5" class="case">
-        <h4>C5. Blockquote</h4>
-        <p class="ask">
+      <div data-hrv="665" id="c5" class="case">
+        <h4 data-hrv="666">C5. Blockquote</h4>
+        <p data-hrv="667" class="ask">
           With paragraphs inside, the paragraphs are scopes. With bare text, the blockquote is.
         </p>
-        <div class="ex">
-          <blockquote>
-            <p>The curious mind over the inventive mind.</p>
-            <p>— Clausewitz</p>
+        <div data-hrv="668" class="ex">
+          <blockquote data-hrv="669">
+            <p data-hrv="670">The curious mind over the inventive mind.</p>
+            <p data-hrv="671">— Clausewitz</p>
           </blockquote>
-          <blockquote>A blockquote holding text directly.</blockquote>
+          <blockquote data-hrv="672">A blockquote holding text directly.</blockquote>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;blockquote&gt;
+        <details data-hrv="673" class="scope-report">
+          <summary data-hrv="674">HTML</summary>
+          <pre data-hrv="675">&lt;blockquote&gt;
   &lt;p&gt;The curious mind over the inventive mind.&lt;/p&gt;
   &lt;p&gt;— Clausewitz&lt;/p&gt;
 &lt;/blockquote&gt;
 &lt;blockquote&gt;A blockquote holding text directly.&lt;/blockquote&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="676" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="677">
+              <th data-hrv="678">element</th>
+              <th data-hrv="679">what markdown can say</th>
+              <th data-hrv="680">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;blockquote&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>The curious mind over the inventive mind.
+            <tr data-hrv="681">
+              <td data-hrv="682">&lt;blockquote&gt;</td>
+              <td data-hrv="683">all markdown</td>
+              <td data-hrv="684">
+                <pre data-hrv="685">The curious mind over the inventive mind.
 
 — Clausewitz</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>The curious mind over the inventive mind.</pre>
+            <tr data-hrv="686">
+              <td data-hrv="687"> &lt;p&gt;</td>
+              <td data-hrv="688">all markdown</td>
+              <td data-hrv="689">
+                <pre data-hrv="690">The curious mind over the inventive mind.</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>— Clausewitz</pre>
+            <tr data-hrv="691">
+              <td data-hrv="692"> &lt;p&gt;</td>
+              <td data-hrv="693">all markdown</td>
+              <td data-hrv="694">
+                <pre data-hrv="695">— Clausewitz</pre>
               </td>
             </tr>
-            <tr>
-              <td>&lt;blockquote&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>A blockquote holding text directly.</pre>
+            <tr data-hrv="696">
+              <td data-hrv="697">&lt;blockquote&gt;</td>
+              <td data-hrv="698">all markdown</td>
+              <td data-hrv="699">
+                <pre data-hrv="700">A blockquote holding text directly.</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="c6" class="case">
-        <h4>C6. Table cells</h4>
-        <p class="ask">Each cell a scope? The header row too? A cell holding a list?</p>
-        <div class="ex">
-          <table>
-            <caption>Stages</caption>
+      <div data-hrv="701" id="c6" class="case">
+        <h4 data-hrv="702">C6. Table cells</h4>
+        <p data-hrv="703" class="ask">
+          Each cell a scope? The header row too? A cell holding a list?
+        </p>
+        <div data-hrv="704" class="ex">
+          <table data-hrv="705">
+            <caption data-hrv="706">Stages</caption>
             <thead>
-              <tr>
-                <th>stage</th>
-                <th>status</th>
+              <tr data-hrv="707">
+                <th data-hrv="708">stage</th>
+                <th data-hrv="709">status</th>
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>Formatter</td>
-                <td><strong>in progress</strong>, see <a href="#scopes">OVERVIEW</a></td>
+              <tr data-hrv="710">
+                <td data-hrv="711">Formatter</td>
+                <td data-hrv="712">
+                  <strong>in progress</strong>, see <a data-hrv="713" href="#scopes">OVERVIEW</a>
+                </td>
               </tr>
-              <tr>
-                <td>Scopes</td>
-                <td>
-                  <ul>
-                    <li>decide</li>
-                    <li>build</li>
+              <tr data-hrv="714">
+                <td data-hrv="715">Scopes</td>
+                <td data-hrv="716">
+                  <ul data-hrv="717">
+                    <li data-hrv="718">decide</li>
+                    <li data-hrv="719">build</li>
                   </ul>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;table&gt;
+        <details data-hrv="720" class="scope-report">
+          <summary data-hrv="721">HTML</summary>
+          <pre data-hrv="722">&lt;table&gt;
   &lt;caption&gt;Stages&lt;/caption&gt;
   &lt;thead&gt;
     &lt;tr&gt;
@@ -1208,20 +1252,20 @@ Opening and saving must change nothing.</pre>
   &lt;/tbody&gt;
 &lt;/table&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="723" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="724">
+              <th data-hrv="725">element</th>
+              <th data-hrv="726">what markdown can say</th>
+              <th data-hrv="727">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;table&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>&lt;table&gt;
+            <tr data-hrv="728">
+              <td data-hrv="729">&lt;table&gt;</td>
+              <td data-hrv="730">markdown with HTML</td>
+              <td data-hrv="731">
+                <pre data-hrv="732">&lt;table&gt;
   &lt;caption&gt;Stages&lt;/caption&gt;
   &lt;thead&gt;
     &lt;tr&gt;
@@ -1247,105 +1291,105 @@ Opening and saving must change nothing.</pre>
 &lt;/table&gt;</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;caption&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Stages</pre>
+            <tr data-hrv="733">
+              <td data-hrv="734"> &lt;caption&gt;</td>
+              <td data-hrv="735">all markdown</td>
+              <td data-hrv="736">
+                <pre data-hrv="737">Stages</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;th&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>stage</pre>
+            <tr data-hrv="738">
+              <td data-hrv="739"> &lt;th&gt;</td>
+              <td data-hrv="740">all markdown</td>
+              <td data-hrv="741">
+                <pre data-hrv="742">stage</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;th&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>status</pre>
+            <tr data-hrv="743">
+              <td data-hrv="744"> &lt;th&gt;</td>
+              <td data-hrv="745">all markdown</td>
+              <td data-hrv="746">
+                <pre data-hrv="747">status</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;td&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Formatter</pre>
+            <tr data-hrv="748">
+              <td data-hrv="749"> &lt;td&gt;</td>
+              <td data-hrv="750">all markdown</td>
+              <td data-hrv="751">
+                <pre data-hrv="752">Formatter</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;td&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>**in progress**, see [OVERVIEW](#scopes)</pre>
+            <tr data-hrv="753">
+              <td data-hrv="754"> &lt;td&gt;</td>
+              <td data-hrv="755">all markdown</td>
+              <td data-hrv="756">
+                <pre data-hrv="757">**in progress**, see [OVERVIEW](#scopes)</pre>
               </td>
             </tr>
-            <tr>
-              <td>  &lt;a&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>[OVERVIEW](#scopes)</pre>
+            <tr data-hrv="758">
+              <td data-hrv="759">  &lt;a&gt;</td>
+              <td data-hrv="760">all markdown</td>
+              <td data-hrv="761">
+                <pre data-hrv="762">[OVERVIEW](#scopes)</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;td&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Scopes</pre>
+            <tr data-hrv="763">
+              <td data-hrv="764"> &lt;td&gt;</td>
+              <td data-hrv="765">all markdown</td>
+              <td data-hrv="766">
+                <pre data-hrv="767">Scopes</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;td&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>- decide
+            <tr data-hrv="768">
+              <td data-hrv="769"> &lt;td&gt;</td>
+              <td data-hrv="770">all markdown</td>
+              <td data-hrv="771">
+                <pre data-hrv="772">- decide
 - build</pre>
               </td>
             </tr>
-            <tr>
-              <td>  &lt;ul&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>- decide
+            <tr data-hrv="773">
+              <td data-hrv="774">  &lt;ul&gt;</td>
+              <td data-hrv="775">all markdown</td>
+              <td data-hrv="776">
+                <pre data-hrv="777">- decide
 - build</pre>
               </td>
             </tr>
-            <tr>
-              <td>   &lt;li&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>decide</pre>
+            <tr data-hrv="778">
+              <td data-hrv="779">   &lt;li&gt;</td>
+              <td data-hrv="780">all markdown</td>
+              <td data-hrv="781">
+                <pre data-hrv="782">decide</pre>
               </td>
             </tr>
-            <tr>
-              <td>   &lt;li&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>build</pre>
+            <tr data-hrv="783">
+              <td data-hrv="784">   &lt;li&gt;</td>
+              <td data-hrv="785">all markdown</td>
+              <td data-hrv="786">
+                <pre data-hrv="787">build</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="c7" class="case">
-        <h4>C7. Figure with caption</h4>
-        <p class="ask">
+      <div data-hrv="788" id="c7" class="case">
+        <h4 data-hrv="789">C7. Figure with caption</h4>
+        <p data-hrv="790" class="ask">
           The caption is prose; the figure is a container; the image is nonprose.
         </p>
-        <div class="ex">
-          <figure>
-            <svg viewBox="0 0 120 40" width="120">
-              <rect x="1" y="1" width="118" height="38" rx="6" fill="none" stroke="#8250df"></rect>
-              <text x="60" y="25" text-anchor="middle" font-size="12">diagram yo</text>
+        <div data-hrv="791" class="ex">
+          <figure data-hrv="792">
+            <svg data-hrv="793" viewBox="0 0 120 40" width="120">
+              <rect data-hrv="794" x="1" y="1" width="118" height="38" rx="6" fill="none" stroke="#8250df"></rect>
+              <text data-hrv="795" x="60" y="25" text-anchor="middle" font-size="12">diagram yo</text>
             </svg>
-            <figcaption>The <em>path</em>, as of today.</figcaption>
+            <figcaption data-hrv="796">The <em>path</em>, as of today.</figcaption>
           </figure>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;figure&gt;
+        <details data-hrv="797" class="scope-report">
+          <summary data-hrv="798">HTML</summary>
+          <pre data-hrv="799">&lt;figure&gt;
   &lt;svg viewBox="0 0 120 40" width="120"&gt;
     &lt;rect x="1" y="1" width="118" height="38" rx="6" fill="none" stroke="#8250df"&gt;&lt;/rect&gt;
     &lt;text x="60" y="25" text-anchor="middle" font-size="12"&gt;diagram yo&lt;/text&gt;
@@ -1353,140 +1397,140 @@ Opening and saving must change nothing.</pre>
   &lt;figcaption&gt;The &lt;em&gt;path&lt;/em&gt;, as of today.&lt;/figcaption&gt;
 &lt;/figure&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="800" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="801">
+              <th data-hrv="802">element</th>
+              <th data-hrv="803">what markdown can say</th>
+              <th data-hrv="804">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;figure&gt;</td>
-              <td>markdown with HTML and ⟦tokens⟧</td>
-              <td>
-                <pre>⟦svg⟧
+            <tr data-hrv="805">
+              <td data-hrv="806">&lt;figure&gt;</td>
+              <td data-hrv="807">markdown with HTML and ⟦tokens⟧</td>
+              <td data-hrv="808">
+                <pre data-hrv="809">⟦svg⟧
 
 &lt;figcaption&gt;The &lt;em&gt;path&lt;/em&gt;, as of today.&lt;/figcaption&gt;</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;text&gt;</td>
-              <td>svg text: markdown inside the label</td>
-              <td>
-                <pre>diagram yo</pre>
+            <tr data-hrv="810">
+              <td data-hrv="811"> &lt;text&gt;</td>
+              <td data-hrv="812">svg text: markdown inside the label</td>
+              <td data-hrv="813">
+                <pre data-hrv="814">diagram yo</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;figcaption&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>The *path*, as of today.</pre>
+            <tr data-hrv="815">
+              <td data-hrv="816"> &lt;figcaption&gt;</td>
+              <td data-hrv="817">all markdown</td>
+              <td data-hrv="818">
+                <pre data-hrv="819">The *path*, as of today.</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="c8" class="case">
-        <h4>C8. Details and summary</h4>
-        <p class="ask">Summary is phrasing; the body is flow. Two scopes?</p>
-        <div class="ex">
-          <details open>
-            <summary>Why <strong>formatter</strong> first?</summary>
-            <p>It can take validation steps.</p>
+      <div data-hrv="820" id="c8" class="case">
+        <h4 data-hrv="821">C8. Details and summary</h4>
+        <p data-hrv="822" class="ask">Summary is phrasing; the body is flow. Two scopes?</p>
+        <div data-hrv="823" class="ex">
+          <details data-hrv="824" open>
+            <summary data-hrv="825">Why <strong>formatter</strong> first?</summary>
+            <p data-hrv="826">It can take validation steps.</p>
           </details>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;details open&gt;
+        <details data-hrv="827" class="scope-report">
+          <summary data-hrv="828">HTML</summary>
+          <pre data-hrv="829">&lt;details open&gt;
   &lt;summary&gt;Why &lt;strong&gt;formatter&lt;/strong&gt; first?&lt;/summary&gt;
   &lt;p&gt;It can take validation steps.&lt;/p&gt;
 &lt;/details&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="830" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="831">
+              <th data-hrv="832">element</th>
+              <th data-hrv="833">what markdown can say</th>
+              <th data-hrv="834">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;details&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>&lt;summary&gt;Why &lt;strong&gt;formatter&lt;/strong&gt; first?&lt;/summary&gt;
+            <tr data-hrv="835">
+              <td data-hrv="836">&lt;details&gt;</td>
+              <td data-hrv="837">markdown with HTML</td>
+              <td data-hrv="838">
+                <pre data-hrv="839">&lt;summary&gt;Why &lt;strong&gt;formatter&lt;/strong&gt; first?&lt;/summary&gt;
 
 It can take validation steps.</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;summary&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Why **formatter** first?</pre>
+            <tr data-hrv="840">
+              <td data-hrv="841"> &lt;summary&gt;</td>
+              <td data-hrv="842">all markdown</td>
+              <td data-hrv="843">
+                <pre data-hrv="844">Why **formatter** first?</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>It can take validation steps.</pre>
+            <tr data-hrv="845">
+              <td data-hrv="846"> &lt;p&gt;</td>
+              <td data-hrv="847">all markdown</td>
+              <td data-hrv="848">
+                <pre data-hrv="849">It can take validation steps.</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="c9" class="case">
-        <h4>C9. Div holding text directly</h4>
-        <p class="ask">
+      <div data-hrv="850" id="c9" class="case">
+        <h4 data-hrv="851">C9. Div holding text directly</h4>
+        <p data-hrv="852" class="ask">
           No <code>p</code>, but it reads as a paragraph. Same as a <code>p</code>?
         </p>
-        <div class="ex">
-          <div>A div with <em>text</em> and no paragraph element.</div>
+        <div data-hrv="853" class="ex">
+          <div data-hrv="854">A div with <em>text</em> and no paragraph element.</div>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;div&gt;A div with &lt;em&gt;text&lt;/em&gt; and no paragraph element.&lt;/div&gt;</pre>
+        <details data-hrv="855" class="scope-report">
+          <summary data-hrv="856">HTML</summary>
+          <pre data-hrv="857">&lt;div&gt;A div with &lt;em&gt;text&lt;/em&gt; and no paragraph element.&lt;/div&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="858" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="859">
+              <th data-hrv="860">element</th>
+              <th data-hrv="861">what markdown can say</th>
+              <th data-hrv="862">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;div&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>A div with *text* and no paragraph element.</pre>
+            <tr data-hrv="863">
+              <td data-hrv="864">&lt;div&gt;</td>
+              <td data-hrv="865">all markdown</td>
+              <td data-hrv="866">
+                <pre data-hrv="867">A div with *text* and no paragraph element.</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="c10" class="case">
-        <h4>C10. Text and blocks mixed in one container</h4>
-        <p class="ask">
+      <div data-hrv="868" id="c10" class="case">
+        <h4 data-hrv="869">C10. Text and blocks mixed in one container</h4>
+        <p data-hrv="870" class="ask">
           Bare text, then a block, then more bare text. Each text run an anonymous scope? Or does the formatter wrap them in <code>p</code>?
         </p>
-        <div class="ex">
-          <div>
+        <div data-hrv="871" class="ex">
+          <div data-hrv="872">
             Text before the list, <strong>with bold</strong>.
-            <ul>
-              <li>an item</li>
+            <ul data-hrv="873">
+              <li data-hrv="874">an item</li>
             </ul>
             Text after the list.
           </div>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;div&gt;
+        <details data-hrv="875" class="scope-report">
+          <summary data-hrv="876">HTML</summary>
+          <pre data-hrv="877">&lt;div&gt;
   Text before the list, &lt;strong&gt;with bold&lt;/strong&gt;.
   &lt;ul&gt;
     &lt;li&gt;an item&lt;/li&gt;
@@ -1494,106 +1538,106 @@ It can take validation steps.</pre>
   Text after the list.
 &lt;/div&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="878" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="879">
+              <th data-hrv="880">element</th>
+              <th data-hrv="881">what markdown can say</th>
+              <th data-hrv="882">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;div&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Text before the list, **with bold**.
+            <tr data-hrv="883">
+              <td data-hrv="884">&lt;div&gt;</td>
+              <td data-hrv="885">all markdown</td>
+              <td data-hrv="886">
+                <pre data-hrv="887">Text before the list, **with bold**.
 
 - an item
 
 Text after the list.</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;ul&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>- an item</pre>
+            <tr data-hrv="888">
+              <td data-hrv="889"> &lt;ul&gt;</td>
+              <td data-hrv="890">all markdown</td>
+              <td data-hrv="891">
+                <pre data-hrv="892">- an item</pre>
               </td>
             </tr>
-            <tr>
-              <td>  &lt;li&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>an item</pre>
+            <tr data-hrv="893">
+              <td data-hrv="894">  &lt;li&gt;</td>
+              <td data-hrv="895">all markdown</td>
+              <td data-hrv="896">
+                <pre data-hrv="897">an item</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="c11" class="case">
-        <h4>C11. Code block</h4>
-        <p class="ask">
+      <div data-hrv="898" id="c11" class="case">
+        <h4 data-hrv="899">C11. Code block</h4>
+        <p data-hrv="900" class="ask">
           A scope edited as a fenced block? Spans from syntax highlighting can't survive markdown.
         </p>
-        <div class="ex">
-          <pre><code>node formatter.mjs OVERVIEW.html
+        <div data-hrv="901" class="ex">
+          <pre data-hrv="902"><code>node formatter.mjs OVERVIEW.html
 echo $?</code></pre>
-          <pre><code><span style="color: #cf222e; font-weight: 600">const</span> x = <span style="color: #0550ae">1</span>;</code></pre>
+          <pre data-hrv="903"><code><span style="color: #cf222e; font-weight: 600">const</span> x = <span style="color: #0550ae">1</span>;</code></pre>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;pre&gt;&lt;code&gt;node formatter.mjs OVERVIEW.html
+        <details data-hrv="904" class="scope-report">
+          <summary data-hrv="905">HTML</summary>
+          <pre data-hrv="906">&lt;pre&gt;&lt;code&gt;node formatter.mjs OVERVIEW.html
 echo $?&lt;/code&gt;&lt;/pre&gt;
 &lt;pre&gt;&lt;code&gt;&lt;span style="color: #cf222e; font-weight: 600"&gt;const&lt;/span&gt; x = &lt;span style="color: #0550ae"&gt;1&lt;/span&gt;;&lt;/code&gt;&lt;/pre&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="907" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="908">
+              <th data-hrv="909">element</th>
+              <th data-hrv="910">what markdown can say</th>
+              <th data-hrv="911">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;pre&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>```
+            <tr data-hrv="912">
+              <td data-hrv="913">&lt;pre&gt;</td>
+              <td data-hrv="914">all markdown</td>
+              <td data-hrv="915">
+                <pre data-hrv="916">```
 node formatter.mjs OVERVIEW.html
 echo $?
 ```</pre>
               </td>
             </tr>
-            <tr>
-              <td>&lt;pre&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>&lt;pre&gt;&lt;code&gt;&lt;span style="color: #cf222e; font-weight: 600"&gt;const&lt;/span&gt; x = &lt;span style="color: #0550ae"&gt;1&lt;/span&gt;;&lt;/code&gt;&lt;/pre&gt;</pre>
+            <tr data-hrv="917">
+              <td data-hrv="918">&lt;pre&gt;</td>
+              <td data-hrv="919">markdown with HTML</td>
+              <td data-hrv="920">
+                <pre data-hrv="921">&lt;pre&gt;&lt;code&gt;&lt;span style="color: #cf222e; font-weight: 600"&gt;const&lt;/span&gt; x = &lt;span style="color: #0550ae"&gt;1&lt;/span&gt;;&lt;/code&gt;&lt;/pre&gt;</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <h3>D. Nonprose inside prose</h3>
-      <div id="d1" class="case">
-        <h4>D1. Inline icon</h4>
-        <p class="ask">
+      <h3 data-hrv="922">D. Nonprose inside prose</h3>
+      <div data-hrv="923" id="d1" class="case">
+        <h4 data-hrv="924">D1. Inline icon</h4>
+        <p data-hrv="925" class="ask">
           An <code>svg</code> inside a sentence. A token in the markdown? Raw SVG would swamp the text.
         </p>
-        <div class="ex">
-          <p>
+        <div data-hrv="926" class="ex">
+          <p data-hrv="927">
             Click the
-            <svg viewBox="0 0 16 16" width="14" height="14">
-              <circle cx="8" cy="8" r="6" fill="#d6336c"></circle>
+            <svg data-hrv="928" viewBox="0 0 16 16" width="14" height="14">
+              <circle data-hrv="929" cx="8" cy="8" r="6" fill="#d6336c"></circle>
             </svg>
             marker to open the directive box.
           </p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;
+        <details data-hrv="930" class="scope-report">
+          <summary data-hrv="931">HTML</summary>
+          <pre data-hrv="932">&lt;p&gt;
   Click the
   &lt;svg viewBox="0 0 16 16" width="14" height="14"&gt;
     &lt;circle cx="8" cy="8" r="6" fill="#d6336c"&gt;&lt;/circle&gt;
@@ -1601,80 +1645,84 @@ echo $?
   marker to open the directive box.
 &lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="933" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="934">
+              <th data-hrv="935">element</th>
+              <th data-hrv="936">what markdown can say</th>
+              <th data-hrv="937">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>markdown with ⟦tokens⟧</td>
-              <td>
-                <pre>Click the ⟦svg⟧ marker to open the directive box.</pre>
+            <tr data-hrv="938">
+              <td data-hrv="939">&lt;p&gt;</td>
+              <td data-hrv="940">markdown with ⟦tokens⟧</td>
+              <td data-hrv="941">
+                <pre data-hrv="942">Click the ⟦svg⟧ marker to open the directive box.</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="d2" class="case">
-        <h4>D2. Inline image</h4>
-        <p class="ask">Markdown has <code>![alt](src)</code>, but not width or class.</p>
-        <div class="ex">
-          <p>
-            The armadillo <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='12'%3E%3Cellipse cx='10' cy='6' rx='9' ry='5' fill='%23998'/%3E%3C/svg%3E" alt="armadillo" width="20"> lives in DESIGN.html.
+      <div data-hrv="943" id="d2" class="case">
+        <h4 data-hrv="944">D2. Inline image</h4>
+        <p data-hrv="945" class="ask">
+          Markdown has <code>![alt](src)</code>, but not width or class.
+        </p>
+        <div data-hrv="946" class="ex">
+          <p data-hrv="947">
+            The armadillo <img data-hrv="948" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='12'%3E%3Cellipse cx='10' cy='6' rx='9' ry='5' fill='%23998'/%3E%3C/svg%3E" alt="armadillo" width="20"> lives in DESIGN.html.
           </p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;
+        <details data-hrv="949" class="scope-report">
+          <summary data-hrv="950">HTML</summary>
+          <pre data-hrv="951">&lt;p&gt;
   The armadillo &lt;img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='12'%3E%3Cellipse cx='10' cy='6' rx='9' ry='5' fill='%23998'/%3E%3C/svg%3E" alt="armadillo" width="20"&gt; lives in DESIGN.html.
 &lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="952" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="953">
+              <th data-hrv="954">element</th>
+              <th data-hrv="955">what markdown can say</th>
+              <th data-hrv="956">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>The armadillo ![armadillo](&lt;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='12'%3E%3Cellipse cx='10' cy='6' rx='9' ry='5' fill='%23998'/%3E%3C/svg%3E&gt;) lives in DESIGN.html.</pre>
+            <tr data-hrv="957">
+              <td data-hrv="958">&lt;p&gt;</td>
+              <td data-hrv="959">all markdown</td>
+              <td data-hrv="960">
+                <pre data-hrv="961">The armadillo ![armadillo](&lt;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='12'%3E%3Cellipse cx='10' cy='6' rx='9' ry='5' fill='%23998'/%3E%3C/svg%3E&gt;) lives in DESIGN.html.</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;img&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>![armadillo](&lt;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='12'%3E%3Cellipse cx='10' cy='6' rx='9' ry='5' fill='%23998'/%3E%3C/svg%3E&gt;)</pre>
+            <tr data-hrv="962">
+              <td data-hrv="963"> &lt;img&gt;</td>
+              <td data-hrv="964">all markdown</td>
+              <td data-hrv="965">
+                <pre data-hrv="966">![armadillo](&lt;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='12'%3E%3Cellipse cx='10' cy='6' rx='9' ry='5' fill='%23998'/%3E%3C/svg%3E&gt;)</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="d3" class="case">
-        <h4>D3. Code block in a list item</h4>
-        <p class="ask">Prose, then nonprose, then prose, all in one <code>li</code>.</p>
-        <div class="ex">
-          <ul>
-            <li>
+      <div data-hrv="967" id="d3" class="case">
+        <h4 data-hrv="968">D3. Code block in a list item</h4>
+        <p data-hrv="969" class="ask">
+          Prose, then nonprose, then prose, all in one <code>li</code>.
+        </p>
+        <div data-hrv="970" class="ex">
+          <ul data-hrv="971">
+            <li data-hrv="972">
               Run the formatter:
-              <pre><code>node formatter.mjs try-me.html</code></pre>
+              <pre data-hrv="973"><code>node formatter.mjs try-me.html</code></pre>
               then reload the page.
             </li>
           </ul>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;ul&gt;
+        <details data-hrv="974" class="scope-report">
+          <summary data-hrv="975">HTML</summary>
+          <pre data-hrv="976">&lt;ul&gt;
   &lt;li&gt;
     Run the formatter:
     &lt;pre&gt;&lt;code&gt;node formatter.mjs try-me.html&lt;/code&gt;&lt;/pre&gt;
@@ -1682,42 +1730,42 @@ echo $?
   &lt;/li&gt;
 &lt;/ul&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="977" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="978">
+              <th data-hrv="979">element</th>
+              <th data-hrv="980">what markdown can say</th>
+              <th data-hrv="981">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;ul&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>- Run the formatter:
+            <tr data-hrv="982">
+              <td data-hrv="983">&lt;ul&gt;</td>
+              <td data-hrv="984">all markdown</td>
+              <td data-hrv="985">
+                <pre data-hrv="986">- Run the formatter:
   ```
   node formatter.mjs try-me.html
   ```
   then reload the page.</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;li&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Run the formatter:
+            <tr data-hrv="987">
+              <td data-hrv="988"> &lt;li&gt;</td>
+              <td data-hrv="989">all markdown</td>
+              <td data-hrv="990">
+                <pre data-hrv="991">Run the formatter:
 ```
 node formatter.mjs try-me.html
 ```
 then reload the page.</pre>
               </td>
             </tr>
-            <tr>
-              <td>  &lt;pre&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>```
+            <tr data-hrv="992">
+              <td data-hrv="993">  &lt;pre&gt;</td>
+              <td data-hrv="994">all markdown</td>
+              <td data-hrv="995">
+                <pre data-hrv="996">```
 node formatter.mjs try-me.html
 ```</pre>
               </td>
@@ -1725,31 +1773,31 @@ node formatter.mjs try-me.html
           </tbody>
         </table>
       </div>
-      <div id="d4" class="case">
-        <h4>D4. Table in a list item</h4>
-        <p class="ask">Same shape as D3, with a bigger nonprose piece.</p>
-        <div class="ex">
-          <ul>
-            <li>
+      <div data-hrv="997" id="d4" class="case">
+        <h4 data-hrv="998">D4. Table in a list item</h4>
+        <p data-hrv="999" class="ask">Same shape as D3, with a bigger nonprose piece.</p>
+        <div data-hrv="1000" class="ex">
+          <ul data-hrv="1001">
+            <li data-hrv="1002">
               Exit codes:
-              <table>
+              <table data-hrv="1003">
                 <tbody>
-                  <tr>
-                    <td>0</td>
-                    <td>formatted</td>
+                  <tr data-hrv="1004">
+                    <td data-hrv="1005">0</td>
+                    <td data-hrv="1006">formatted</td>
                   </tr>
-                  <tr>
-                    <td>1</td>
-                    <td>can't fix</td>
+                  <tr data-hrv="1007">
+                    <td data-hrv="1008">1</td>
+                    <td data-hrv="1009">can't fix</td>
                   </tr>
                 </tbody>
               </table>
             </li>
           </ul>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;ul&gt;
+        <details data-hrv="1010" class="scope-report">
+          <summary data-hrv="1011">HTML</summary>
+          <pre data-hrv="1012">&lt;ul&gt;
   &lt;li&gt;
     Exit codes:
     &lt;table&gt;
@@ -1767,20 +1815,20 @@ node formatter.mjs try-me.html
   &lt;/li&gt;
 &lt;/ul&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="1013" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="1014">
+              <th data-hrv="1015">element</th>
+              <th data-hrv="1016">what markdown can say</th>
+              <th data-hrv="1017">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;ul&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>- Exit codes:
+            <tr data-hrv="1018">
+              <td data-hrv="1019">&lt;ul&gt;</td>
+              <td data-hrv="1020">markdown with HTML</td>
+              <td data-hrv="1021">
+                <pre data-hrv="1022">- Exit codes:
   &lt;table&gt;
     &lt;tbody&gt;
       &lt;tr&gt;
@@ -1795,11 +1843,11 @@ node formatter.mjs try-me.html
   &lt;/table&gt;</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;li&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>Exit codes:
+            <tr data-hrv="1023">
+              <td data-hrv="1024"> &lt;li&gt;</td>
+              <td data-hrv="1025">markdown with HTML</td>
+              <td data-hrv="1026">
+                <pre data-hrv="1027">Exit codes:
 &lt;table&gt;
   &lt;tbody&gt;
     &lt;tr&gt;
@@ -1814,11 +1862,11 @@ node formatter.mjs try-me.html
 &lt;/table&gt;</pre>
               </td>
             </tr>
-            <tr>
-              <td>  &lt;table&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>&lt;table&gt;
+            <tr data-hrv="1028">
+              <td data-hrv="1029">  &lt;table&gt;</td>
+              <td data-hrv="1030">markdown with HTML</td>
+              <td data-hrv="1031">
+                <pre data-hrv="1032">&lt;table&gt;
   &lt;tbody&gt;
     &lt;tr&gt;
       &lt;td&gt;0&lt;/td&gt;
@@ -1832,57 +1880,57 @@ node formatter.mjs try-me.html
 &lt;/table&gt;</pre>
               </td>
             </tr>
-            <tr>
-              <td>   &lt;td&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>0</pre>
+            <tr data-hrv="1033">
+              <td data-hrv="1034">   &lt;td&gt;</td>
+              <td data-hrv="1035">all markdown</td>
+              <td data-hrv="1036">
+                <pre data-hrv="1037">0</pre>
               </td>
             </tr>
-            <tr>
-              <td>   &lt;td&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>formatted</pre>
+            <tr data-hrv="1038">
+              <td data-hrv="1039">   &lt;td&gt;</td>
+              <td data-hrv="1040">all markdown</td>
+              <td data-hrv="1041">
+                <pre data-hrv="1042">formatted</pre>
               </td>
             </tr>
-            <tr>
-              <td>   &lt;td&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>1</pre>
+            <tr data-hrv="1043">
+              <td data-hrv="1044">   &lt;td&gt;</td>
+              <td data-hrv="1045">all markdown</td>
+              <td data-hrv="1046">
+                <pre data-hrv="1047">1</pre>
               </td>
             </tr>
-            <tr>
-              <td>   &lt;td&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>can't fix</pre>
+            <tr data-hrv="1048">
+              <td data-hrv="1049">   &lt;td&gt;</td>
+              <td data-hrv="1050">all markdown</td>
+              <td data-hrv="1051">
+                <pre data-hrv="1052">can't fix</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="d5" class="case">
-        <h4>D5. A diagram in a paragraph</h4>
-        <p class="ask">
+      <div data-hrv="1053" id="d5" class="case">
+        <h4 data-hrv="1054">D5. A diagram in a paragraph</h4>
+        <p data-hrv="1055" class="ask">
           A big <code>svg</code> between sentences. Does it split the paragraph into two scopes?
         </p>
-        <div class="ex">
-          <p>
+        <div data-hrv="1056" class="ex">
+          <p data-hrv="1057">
             Here is the path.
-            <svg viewBox="0 0 200 30" width="200">
-              <line x1="10" y1="15" x2="190" y2="15" stroke="#ccc" stroke-width="4"></line>
-              <circle cx="10" cy="15" r="6" fill="#1a7f37"></circle>
-              <circle cx="100" cy="15" r="6" fill="#0969da"></circle>
-              <circle cx="190" cy="15" r="6" fill="#0969da"></circle>
+            <svg data-hrv="1058" viewBox="0 0 200 30" width="200">
+              <line data-hrv="1059" x1="10" y1="15" x2="190" y2="15" stroke="#ccc" stroke-width="4"></line>
+              <circle data-hrv="1060" cx="10" cy="15" r="6" fill="#1a7f37"></circle>
+              <circle data-hrv="1061" cx="100" cy="15" r="6" fill="#0969da"></circle>
+              <circle data-hrv="1062" cx="190" cy="15" r="6" fill="#0969da"></circle>
             </svg>
             It has six stages.
           </p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;
+        <details data-hrv="1063" class="scope-report">
+          <summary data-hrv="1064">HTML</summary>
+          <pre data-hrv="1065">&lt;p&gt;
   Here is the path.
   &lt;svg viewBox="0 0 200 30" width="200"&gt;
     &lt;line x1="10" y1="15" x2="190" y2="15" stroke="#ccc" stroke-width="4"&gt;&lt;/line&gt;
@@ -1893,107 +1941,111 @@ node formatter.mjs try-me.html
   It has six stages.
 &lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="1066" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="1067">
+              <th data-hrv="1068">element</th>
+              <th data-hrv="1069">what markdown can say</th>
+              <th data-hrv="1070">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>markdown with ⟦tokens⟧</td>
-              <td>
-                <pre>Here is the path. ⟦svg⟧ It has six stages.</pre>
+            <tr data-hrv="1071">
+              <td data-hrv="1072">&lt;p&gt;</td>
+              <td data-hrv="1073">markdown with ⟦tokens⟧</td>
+              <td data-hrv="1074">
+                <pre data-hrv="1075">Here is the path. ⟦svg⟧ It has six stages.</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="d6" class="case">
-        <h4>D6. Text inside an SVG</h4>
-        <p class="ask">
+      <div data-hrv="1076" id="d6" class="case">
+        <h4 data-hrv="1077">D6. Text inside an SVG</h4>
+        <p data-hrv="1078" class="ask">
           SVG <code>text</code> is a scope, as every element of an svg is. Is it an editable scope too, its label edited as markdown?
         </p>
-        <div class="ex">
-          <svg viewBox="0 0 240 40" width="240">
-            <text x="10" y="25" font-size="14">Formatter <tspan font-weight="700">alone</tspan></text>
+        <div data-hrv="1079" class="ex">
+          <svg data-hrv="1080" viewBox="0 0 240 40" width="240">
+            <text data-hrv="1081" x="10" y="25" font-size="14">Formatter <tspan data-hrv="1082" font-weight="700">alone</tspan></text>
           </svg>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;svg viewBox="0 0 240 40" width="240"&gt;
+        <details data-hrv="1083" class="scope-report">
+          <summary data-hrv="1084">HTML</summary>
+          <pre data-hrv="1085">&lt;svg viewBox="0 0 240 40" width="240"&gt;
   &lt;text x="10" y="25" font-size="14"&gt;Formatter &lt;tspan font-weight="700"&gt;alone&lt;/tspan&gt;&lt;/text&gt;
 &lt;/svg&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="1086" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="1087">
+              <th data-hrv="1088">element</th>
+              <th data-hrv="1089">what markdown can say</th>
+              <th data-hrv="1090">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;text&gt;</td>
-              <td>svg text: markdown inside the label</td>
-              <td>
-                <pre>Formatter &lt;tspan font-weight="700"&gt;alone&lt;/tspan&gt;</pre>
+            <tr data-hrv="1091">
+              <td data-hrv="1092">&lt;text&gt;</td>
+              <td data-hrv="1093">svg text: markdown inside the label</td>
+              <td data-hrv="1094">
+                <pre data-hrv="1095">Formatter &lt;tspan font-weight="700"&gt;alone&lt;/tspan&gt;</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="d7" class="case">
-        <h4>D7. Form controls in text</h4>
-        <p class="ask">Unlikely in an overview page, but phrasing content. Nonprose token?</p>
-        <div class="ex">
-          <p>Show <input type="checkbox" checked> done stages, or <button>reset</button>.</p>
+      <div data-hrv="1096" id="d7" class="case">
+        <h4 data-hrv="1097">D7. Form controls in text</h4>
+        <p data-hrv="1098" class="ask">
+          Unlikely in an overview page, but phrasing content. Nonprose token?
+        </p>
+        <div data-hrv="1099" class="ex">
+          <p data-hrv="1100">
+            Show <input data-hrv="1101" type="checkbox" checked> done stages, or <button>reset</button>.
+          </p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;Show &lt;input type="checkbox" checked&gt; done stages, or &lt;button&gt;reset&lt;/button&gt;.&lt;/p&gt;</pre>
+        <details data-hrv="1102" class="scope-report">
+          <summary data-hrv="1103">HTML</summary>
+          <pre data-hrv="1104">&lt;p&gt;Show &lt;input type="checkbox" checked&gt; done stages, or &lt;button&gt;reset&lt;/button&gt;.&lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="1105" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="1106">
+              <th data-hrv="1107">element</th>
+              <th data-hrv="1108">what markdown can say</th>
+              <th data-hrv="1109">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>markdown with ⟦tokens⟧</td>
-              <td>
-                <pre>Show ⟦input⟧ done stages, or ⟦button⟧.</pre>
+            <tr data-hrv="1110">
+              <td data-hrv="1111">&lt;p&gt;</td>
+              <td data-hrv="1112">markdown with ⟦tokens⟧</td>
+              <td data-hrv="1113">
+                <pre data-hrv="1114">Show ⟦input⟧ done stages, or ⟦button⟧.</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="d8" class="case">
-        <h4>D8. Two blocks alike, each with stand-ins</h4>
-        <p class="ask">
+      <div data-hrv="1115" id="d8" class="case">
+        <h4 data-hrv="1116">D8. Two blocks alike, each with stand-ins</h4>
+        <p data-hrv="1117" class="ask">
           Delete the first card, or swap the two: each ⟦textarea⟧ is the same token. Which textarea does each one get back?
         </p>
-        <div class="ex">
-          <div class="card">
-            <h3>Alpha</h3>
-            <textarea class="text">Alpha text</textarea>
+        <div data-hrv="1118" class="ex">
+          <div data-hrv="1119" class="card">
+            <h3 data-hrv="1120">Alpha</h3>
+            <textarea data-hrv="1121" class="text">Alpha text</textarea>
           </div>
-          <div class="card">
-            <h3>Beta</h3>
-            <textarea class="text">Beta text</textarea>
+          <div data-hrv="1122" class="card">
+            <h3 data-hrv="1123">Beta</h3>
+            <textarea data-hrv="1124" class="text">Beta text</textarea>
           </div>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;div class="card"&gt;
+        <details data-hrv="1125" class="scope-report">
+          <summary data-hrv="1126">HTML</summary>
+          <pre data-hrv="1127">&lt;div class="card"&gt;
   &lt;h3&gt;Alpha&lt;/h3&gt;
   &lt;textarea class="text"&gt;Alpha text&lt;/textarea&gt;
 &lt;/div&gt;
@@ -2002,431 +2054,443 @@ node formatter.mjs try-me.html
   &lt;textarea class="text"&gt;Beta text&lt;/textarea&gt;
 &lt;/div&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="1128" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="1129">
+              <th data-hrv="1130">element</th>
+              <th data-hrv="1131">what markdown can say</th>
+              <th data-hrv="1132">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;div.card&gt;</td>
-              <td>markdown with ⟦tokens⟧</td>
-              <td>
-                <pre>### Alpha
+            <tr data-hrv="1133">
+              <td data-hrv="1134">&lt;div.card&gt;</td>
+              <td data-hrv="1135">markdown with ⟦tokens⟧</td>
+              <td data-hrv="1136">
+                <pre data-hrv="1137">### Alpha
 
 ⟦textarea⟧</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;h3&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Alpha</pre>
+            <tr data-hrv="1138">
+              <td data-hrv="1139"> &lt;h3&gt;</td>
+              <td data-hrv="1140">all markdown</td>
+              <td data-hrv="1141">
+                <pre data-hrv="1142">Alpha</pre>
               </td>
             </tr>
-            <tr>
-              <td>&lt;div.card&gt;</td>
-              <td>markdown with ⟦tokens⟧</td>
-              <td>
-                <pre>### Beta
+            <tr data-hrv="1143">
+              <td data-hrv="1144">&lt;div.card&gt;</td>
+              <td data-hrv="1145">markdown with ⟦tokens⟧</td>
+              <td data-hrv="1146">
+                <pre data-hrv="1147">### Beta
 
 ⟦textarea⟧</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;h3&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Beta</pre>
+            <tr data-hrv="1148">
+              <td data-hrv="1149"> &lt;h3&gt;</td>
+              <td data-hrv="1150">all markdown</td>
+              <td data-hrv="1151">
+                <pre data-hrv="1152">Beta</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="d9" class="case">
-        <h4>D9. Controls an agent marks data-no-revise</h4>
-        <p class="ask">
+      <div data-hrv="1153" id="d9" class="case">
+        <h4 data-hrv="1154">D9. Controls an agent marks data-no-revise</h4>
+        <p data-hrv="1155" class="ask">
           The page keeps these clicks. Try it: no marks on the controls, the input takes your typing, and the button runs its own onclick. What does the section's markdown hold?
         </p>
-        <div class="ex">
-          <section>
-            <p>Words you can pick.</p>
-            <div data-no-revise>
-              <label>Name <input type="text"></label> <button onclick="this.textContent = 'You clicked the button'">Go</button>
+        <div data-hrv="1156" class="ex">
+          <section data-hrv="1157">
+            <p data-hrv="1158">Words you can pick.</p>
+            <div data-hrv="1159" data-no-revise>
+              <label>Name <input data-hrv="1160" type="text"></label> <button onclick="this.textContent = 'You clicked the button'">Go</button>
             </div>
           </section>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;section&gt;
+        <details data-hrv="1161" class="scope-report">
+          <summary data-hrv="1162">HTML</summary>
+          <pre data-hrv="1163">&lt;section&gt;
   &lt;p&gt;Words you can pick.&lt;/p&gt;
   &lt;div data-no-revise&gt;
     &lt;label&gt;Name &lt;input type="text"&gt;&lt;/label&gt; &lt;button onclick="this.textContent = 'You clicked the button'"&gt;Go&lt;/button&gt;
   &lt;/div&gt;
 &lt;/section&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="1164" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="1165">
+              <th data-hrv="1166">element</th>
+              <th data-hrv="1167">what markdown can say</th>
+              <th data-hrv="1168">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;section&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>Words you can pick.
+            <tr data-hrv="1169">
+              <td data-hrv="1170">&lt;section&gt;</td>
+              <td data-hrv="1171">markdown with HTML</td>
+              <td data-hrv="1172">
+                <pre data-hrv="1173">Words you can pick.
 
 &lt;div data-no-revise&gt;
   &lt;label&gt;Name &lt;input type="text"&gt;&lt;/label&gt; &lt;button onclick="this.textContent = 'You clicked the button'"&gt;Go&lt;/button&gt;
 &lt;/div&gt;</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Words you can pick.</pre>
+            <tr data-hrv="1174">
+              <td data-hrv="1175"> &lt;p&gt;</td>
+              <td data-hrv="1176">all markdown</td>
+              <td data-hrv="1177">
+                <pre data-hrv="1178">Words you can pick.</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;div&gt;</td>
-              <td>not pickable: data-no-revise</td>
-              <td></td>
+            <tr data-hrv="1179">
+              <td data-hrv="1180"> &lt;div&gt;</td>
+              <td data-hrv="1181">not pickable: data-no-revise</td>
+              <td data-hrv="1182"></td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="d10" class="case">
-        <h4>D10. A marked link in a paragraph</h4>
-        <p class="ask">
+      <div data-hrv="1183" id="d10" class="case">
+        <h4 data-hrv="1184">D10. A marked link in a paragraph</h4>
+        <p data-hrv="1185" class="ask">
           The link goes where it goes, and the paragraph around it takes a box. Does a save of the paragraph keep the mark?
         </p>
-        <div class="ex">
-          <p>Pick this paragraph, not <a data-no-revise href="#d10">this link</a>.</p>
+        <div data-hrv="1186" class="ex">
+          <p data-hrv="1187">
+            Pick this paragraph, not <a data-hrv="1188" data-no-revise href="#d10">this link</a>.
+          </p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;Pick this paragraph, not &lt;a data-no-revise href="#d10"&gt;this link&lt;/a&gt;.&lt;/p&gt;</pre>
+        <details data-hrv="1189" class="scope-report">
+          <summary data-hrv="1190">HTML</summary>
+          <pre data-hrv="1191">&lt;p&gt;Pick this paragraph, not &lt;a data-no-revise href="#d10"&gt;this link&lt;/a&gt;.&lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="1192" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="1193">
+              <th data-hrv="1194">element</th>
+              <th data-hrv="1195">what markdown can say</th>
+              <th data-hrv="1196">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Pick this paragraph, not [this link](#d10).</pre>
+            <tr data-hrv="1197">
+              <td data-hrv="1198">&lt;p&gt;</td>
+              <td data-hrv="1199">all markdown</td>
+              <td data-hrv="1200">
+                <pre data-hrv="1201">Pick this paragraph, not [this link](#d10).</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;a&gt;</td>
-              <td>not pickable: data-no-revise</td>
-              <td></td>
+            <tr data-hrv="1202">
+              <td data-hrv="1203"> &lt;a&gt;</td>
+              <td data-hrv="1204">not pickable: data-no-revise</td>
+              <td data-hrv="1205"></td>
             </tr>
           </tbody>
         </table>
       </div>
-      <h3>E. Phrasing that isn't prose</h3>
-      <div id="e1" class="case">
-        <h4>E1. Stat tiles</h4>
-        <p class="ask">
+      <h3 data-hrv="1206">E. Phrasing that isn't prose</h3>
+      <div data-hrv="1207" id="e1" class="case">
+        <h4 data-hrv="1208">E1. Stat tiles</h4>
+        <p data-hrv="1209" class="ask">
           All spans, so phrasing by the spec. But it's layout. Scopes per tile, per span, or none?
         </p>
-        <div class="ex">
-          <div class="stats">
-            <div class="stat"><span class="big">6</span><span>stages</span></div>
-            <div class="stat"><span class="big">1</span><span>in progress</span></div>
+        <div data-hrv="1210" class="ex">
+          <div data-hrv="1211" class="stats">
+            <div data-hrv="1212" class="stat">
+              <span data-hrv="1213" class="big">6</span><span data-hrv="1214">stages</span>
+            </div>
+            <div data-hrv="1215" class="stat">
+              <span data-hrv="1216" class="big">1</span><span data-hrv="1217">in progress</span>
+            </div>
           </div>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;div class="stats"&gt;
+        <details data-hrv="1218" class="scope-report">
+          <summary data-hrv="1219">HTML</summary>
+          <pre data-hrv="1220">&lt;div class="stats"&gt;
   &lt;div class="stat"&gt;&lt;span class="big"&gt;6&lt;/span&gt;&lt;span&gt;stages&lt;/span&gt;&lt;/div&gt;
   &lt;div class="stat"&gt;&lt;span class="big"&gt;1&lt;/span&gt;&lt;span&gt;in progress&lt;/span&gt;&lt;/div&gt;
 &lt;/div&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="1221" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="1222">
+              <th data-hrv="1223">element</th>
+              <th data-hrv="1224">what markdown can say</th>
+              <th data-hrv="1225">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;div.stats&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>&lt;div class="stat"&gt;&lt;span class="big"&gt;6&lt;/span&gt;&lt;span&gt;stages&lt;/span&gt;&lt;/div&gt;
+            <tr data-hrv="1226">
+              <td data-hrv="1227">&lt;div.stats&gt;</td>
+              <td data-hrv="1228">markdown with HTML</td>
+              <td data-hrv="1229">
+                <pre data-hrv="1230">&lt;div class="stat"&gt;&lt;span class="big"&gt;6&lt;/span&gt;&lt;span&gt;stages&lt;/span&gt;&lt;/div&gt;
 
 &lt;div class="stat"&gt;&lt;span class="big"&gt;1&lt;/span&gt;&lt;span&gt;in progress&lt;/span&gt;&lt;/div&gt;</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;div.stat&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>&lt;span class="big"&gt;6&lt;/span&gt;&lt;span&gt;stages&lt;/span&gt;</pre>
+            <tr data-hrv="1231">
+              <td data-hrv="1232"> &lt;div.stat&gt;</td>
+              <td data-hrv="1233">markdown with HTML</td>
+              <td data-hrv="1234">
+                <pre data-hrv="1235">&lt;span class="big"&gt;6&lt;/span&gt;&lt;span&gt;stages&lt;/span&gt;</pre>
               </td>
             </tr>
-            <tr>
-              <td>  &lt;span.big&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>6</pre>
+            <tr data-hrv="1236">
+              <td data-hrv="1237">  &lt;span.big&gt;</td>
+              <td data-hrv="1238">all markdown</td>
+              <td data-hrv="1239">
+                <pre data-hrv="1240">6</pre>
               </td>
             </tr>
-            <tr>
-              <td>  &lt;span&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>stages</pre>
+            <tr data-hrv="1241">
+              <td data-hrv="1242">  &lt;span&gt;</td>
+              <td data-hrv="1243">all markdown</td>
+              <td data-hrv="1244">
+                <pre data-hrv="1245">stages</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;div.stat&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>&lt;span class="big"&gt;1&lt;/span&gt;&lt;span&gt;in progress&lt;/span&gt;</pre>
+            <tr data-hrv="1246">
+              <td data-hrv="1247"> &lt;div.stat&gt;</td>
+              <td data-hrv="1248">markdown with HTML</td>
+              <td data-hrv="1249">
+                <pre data-hrv="1250">&lt;span class="big"&gt;1&lt;/span&gt;&lt;span&gt;in progress&lt;/span&gt;</pre>
               </td>
             </tr>
-            <tr>
-              <td>  &lt;span.big&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>1</pre>
+            <tr data-hrv="1251">
+              <td data-hrv="1252">  &lt;span.big&gt;</td>
+              <td data-hrv="1253">all markdown</td>
+              <td data-hrv="1254">
+                <pre data-hrv="1255">1</pre>
               </td>
             </tr>
-            <tr>
-              <td>  &lt;span&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>in progress</pre>
+            <tr data-hrv="1256">
+              <td data-hrv="1257">  &lt;span&gt;</td>
+              <td data-hrv="1258">all markdown</td>
+              <td data-hrv="1259">
+                <pre data-hrv="1260">in progress</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="e2" class="case">
-        <h4>E2. A label row</h4>
-        <p class="ask">Spans side by side in a flex row. One sentence, or three labels?</p>
-        <div class="ex">
-          <div class="row">
-            <span class="pill">stage 1</span><span>Formatter</span><span>→ done</span>
+      <div data-hrv="1261" id="e2" class="case">
+        <h4 data-hrv="1262">E2. A label row</h4>
+        <p data-hrv="1263" class="ask">
+          Spans side by side in a flex row. One sentence, or three labels?
+        </p>
+        <div data-hrv="1264" class="ex">
+          <div data-hrv="1265" class="row">
+            <span data-hrv="1266" class="pill">stage 1</span><span data-hrv="1267">Formatter</span><span data-hrv="1268">→ done</span>
           </div>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;div class="row"&gt;
+        <details data-hrv="1269" class="scope-report">
+          <summary data-hrv="1270">HTML</summary>
+          <pre data-hrv="1271">&lt;div class="row"&gt;
   &lt;span class="pill"&gt;stage 1&lt;/span&gt;&lt;span&gt;Formatter&lt;/span&gt;&lt;span&gt;→ done&lt;/span&gt;
 &lt;/div&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="1272" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="1273">
+              <th data-hrv="1274">element</th>
+              <th data-hrv="1275">what markdown can say</th>
+              <th data-hrv="1276">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;div.row&gt;</td>
-              <td>markdown with HTML</td>
-              <td>
-                <pre>&lt;span class="pill"&gt;stage 1&lt;/span&gt;&lt;span&gt;Formatter&lt;/span&gt;&lt;span&gt;→ done&lt;/span&gt;</pre>
+            <tr data-hrv="1277">
+              <td data-hrv="1278">&lt;div.row&gt;</td>
+              <td data-hrv="1279">markdown with HTML</td>
+              <td data-hrv="1280">
+                <pre data-hrv="1281">&lt;span class="pill"&gt;stage 1&lt;/span&gt;&lt;span&gt;Formatter&lt;/span&gt;&lt;span&gt;→ done&lt;/span&gt;</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;span.pill&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>stage 1</pre>
+            <tr data-hrv="1282">
+              <td data-hrv="1283"> &lt;span.pill&gt;</td>
+              <td data-hrv="1284">all markdown</td>
+              <td data-hrv="1285">
+                <pre data-hrv="1286">stage 1</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;span&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Formatter</pre>
+            <tr data-hrv="1287">
+              <td data-hrv="1288"> &lt;span&gt;</td>
+              <td data-hrv="1289">all markdown</td>
+              <td data-hrv="1290">
+                <pre data-hrv="1291">Formatter</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;span&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>→ done</pre>
+            <tr data-hrv="1292">
+              <td data-hrv="1293"> &lt;span&gt;</td>
+              <td data-hrv="1294">all markdown</td>
+              <td data-hrv="1295">
+                <pre data-hrv="1296">→ done</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="e3" class="case">
-        <h4>E3. A link wrapping blocks</h4>
-        <p class="ask">
+      <div data-hrv="1297" id="e3" class="case">
+        <h4 data-hrv="1298">E3. A link wrapping blocks</h4>
+        <p data-hrv="1299" class="ask">
           A card that's one big link. The link is the container; its heading and paragraph are scopes?
         </p>
-        <div class="ex">
-          <a class="tile" href="#scopes">
-            <h4>DESIGN.html</h4>
-            <p>Everything the tool adds to a page.</p>
+        <div data-hrv="1300" class="ex">
+          <a data-hrv="1301" class="tile" href="#scopes">
+            <h4 data-hrv="1302">DESIGN.html</h4>
+            <p data-hrv="1303">Everything the tool adds to a page.</p>
           </a>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;a class="tile" href="#scopes"&gt;
+        <details data-hrv="1304" class="scope-report">
+          <summary data-hrv="1305">HTML</summary>
+          <pre data-hrv="1306">&lt;a class="tile" href="#scopes"&gt;
   &lt;h4&gt;DESIGN.html&lt;/h4&gt;
   &lt;p&gt;Everything the tool adds to a page.&lt;/p&gt;
 &lt;/a&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="1307" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="1308">
+              <th data-hrv="1309">element</th>
+              <th data-hrv="1310">what markdown can say</th>
+              <th data-hrv="1311">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;a.tile&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>#### DESIGN.html
+            <tr data-hrv="1312">
+              <td data-hrv="1313">&lt;a.tile&gt;</td>
+              <td data-hrv="1314">all markdown</td>
+              <td data-hrv="1315">
+                <pre data-hrv="1316">#### DESIGN.html
 
 Everything the tool adds to a page.</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;h4&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>DESIGN.html</pre>
+            <tr data-hrv="1317">
+              <td data-hrv="1318"> &lt;h4&gt;</td>
+              <td data-hrv="1319">all markdown</td>
+              <td data-hrv="1320">
+                <pre data-hrv="1321">DESIGN.html</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Everything the tool adds to a page.</pre>
+            <tr data-hrv="1322">
+              <td data-hrv="1323"> &lt;p&gt;</td>
+              <td data-hrv="1324">all markdown</td>
+              <td data-hrv="1325">
+                <pre data-hrv="1326">Everything the tool adds to a page.</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="e4" class="case">
-        <h4>E4. Paragraph that is all link</h4>
-        <p class="ask">Edit the link text, or the paragraph? Same scope either way?</p>
-        <div class="ex">
-          <p><a href="#scopes">Back to the top of the cases</a></p>
+      <div data-hrv="1327" id="e4" class="case">
+        <h4 data-hrv="1328">E4. Paragraph that is all link</h4>
+        <p data-hrv="1329" class="ask">
+          Edit the link text, or the paragraph? Same scope either way?
+        </p>
+        <div data-hrv="1330" class="ex">
+          <p data-hrv="1331"><a data-hrv="1332" href="#scopes">Back to the top of the cases</a></p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;&lt;a href="#scopes"&gt;Back to the top of the cases&lt;/a&gt;&lt;/p&gt;</pre>
+        <details data-hrv="1333" class="scope-report">
+          <summary data-hrv="1334">HTML</summary>
+          <pre data-hrv="1335">&lt;p&gt;&lt;a href="#scopes"&gt;Back to the top of the cases&lt;/a&gt;&lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="1336" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="1337">
+              <th data-hrv="1338">element</th>
+              <th data-hrv="1339">what markdown can say</th>
+              <th data-hrv="1340">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>[Back to the top of the cases](#scopes)</pre>
+            <tr data-hrv="1341">
+              <td data-hrv="1342">&lt;p&gt;</td>
+              <td data-hrv="1343">all markdown</td>
+              <td data-hrv="1344">
+                <pre data-hrv="1345">[Back to the top of the cases](#scopes)</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;a&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>[Back to the top of the cases](#scopes)</pre>
+            <tr data-hrv="1346">
+              <td data-hrv="1347"> &lt;a&gt;</td>
+              <td data-hrv="1348">all markdown</td>
+              <td data-hrv="1349">
+                <pre data-hrv="1350">[Back to the top of the cases](#scopes)</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <h3>F. Odd shapes</h3>
-      <div id="f1" class="case">
-        <h4>F1. Empty and blank paragraphs</h4>
-        <p class="ask">Scopes with nothing to edit. Skip them, or let you type into them?</p>
-        <div class="ex">
-          <p></p>
-          <p>&nbsp;</p>
-          <p>Between two empties.</p>
+      <h3 data-hrv="1351">F. Odd shapes</h3>
+      <div data-hrv="1352" id="f1" class="case">
+        <h4 data-hrv="1353">F1. Empty and blank paragraphs</h4>
+        <p data-hrv="1354" class="ask">
+          Scopes with nothing to edit. Skip them, or let you type into them?
+        </p>
+        <div data-hrv="1355" class="ex">
+          <p data-hrv="1356"></p>
+          <p data-hrv="1357">&nbsp;</p>
+          <p data-hrv="1358">Between two empties.</p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;&lt;/p&gt;
+        <details data-hrv="1359" class="scope-report">
+          <summary data-hrv="1360">HTML</summary>
+          <pre data-hrv="1361">&lt;p&gt;&lt;/p&gt;
 &lt;p&gt;&amp;nbsp;&lt;/p&gt;
 &lt;p&gt;Between two empties.&lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="1362" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="1363">
+              <th data-hrv="1364">element</th>
+              <th data-hrv="1365">what markdown can say</th>
+              <th data-hrv="1366">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>nothing to edit</td>
-              <td></td>
+            <tr data-hrv="1367">
+              <td data-hrv="1368">&lt;p&gt;</td>
+              <td data-hrv="1369">nothing to edit</td>
+              <td data-hrv="1370"></td>
             </tr>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>nothing to edit</td>
-              <td>
-                <pre>&nbsp;</pre>
+            <tr data-hrv="1371">
+              <td data-hrv="1372">&lt;p&gt;</td>
+              <td data-hrv="1373">nothing to edit</td>
+              <td data-hrv="1374">
+                <pre data-hrv="1375">&nbsp;</pre>
               </td>
             </tr>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Between two empties.</pre>
+            <tr data-hrv="1376">
+              <td data-hrv="1377">&lt;p&gt;</td>
+              <td data-hrv="1378">all markdown</td>
+              <td data-hrv="1379">
+                <pre data-hrv="1380">Between two empties.</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="f2" class="case">
-        <h4>F2. Sibling scopes with no wrapper</h4>
-        <p class="ask">
+      <div data-hrv="1381" id="f2" class="case">
+        <h4 data-hrv="1382">F2. Sibling scopes with no wrapper</h4>
+        <p data-hrv="1383" class="ask">
           A heading and paragraphs straight in a section. Each its own scope, or the section as one markdown doc?
         </p>
-        <div class="ex">
-          <section>
-            <h4>A section</h4>
-            <p>First paragraph.</p>
-            <p>Second paragraph.</p>
-            <hr>
-            <p>After a rule.</p>
+        <div data-hrv="1384" class="ex">
+          <section data-hrv="1385">
+            <h4 data-hrv="1386">A section</h4>
+            <p data-hrv="1387">First paragraph.</p>
+            <p data-hrv="1388">Second paragraph.</p>
+            <hr data-hrv="1389">
+            <p data-hrv="1390">After a rule.</p>
           </section>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;section&gt;
+        <details data-hrv="1391" class="scope-report">
+          <summary data-hrv="1392">HTML</summary>
+          <pre data-hrv="1393">&lt;section&gt;
   &lt;h4&gt;A section&lt;/h4&gt;
   &lt;p&gt;First paragraph.&lt;/p&gt;
   &lt;p&gt;Second paragraph.&lt;/p&gt;
@@ -2434,20 +2498,20 @@ Everything the tool adds to a page.</pre>
   &lt;p&gt;After a rule.&lt;/p&gt;
 &lt;/section&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="1394" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="1395">
+              <th data-hrv="1396">element</th>
+              <th data-hrv="1397">what markdown can say</th>
+              <th data-hrv="1398">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;section&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>#### A section
+            <tr data-hrv="1399">
+              <td data-hrv="1400">&lt;section&gt;</td>
+              <td data-hrv="1401">all markdown</td>
+              <td data-hrv="1402">
+                <pre data-hrv="1403">#### A section
 
 First paragraph.
 
@@ -2458,92 +2522,92 @@ Second paragraph.
 After a rule.</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;h4&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>A section</pre>
+            <tr data-hrv="1404">
+              <td data-hrv="1405"> &lt;h4&gt;</td>
+              <td data-hrv="1406">all markdown</td>
+              <td data-hrv="1407">
+                <pre data-hrv="1408">A section</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>First paragraph.</pre>
+            <tr data-hrv="1409">
+              <td data-hrv="1410"> &lt;p&gt;</td>
+              <td data-hrv="1411">all markdown</td>
+              <td data-hrv="1412">
+                <pre data-hrv="1413">First paragraph.</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Second paragraph.</pre>
+            <tr data-hrv="1414">
+              <td data-hrv="1415"> &lt;p&gt;</td>
+              <td data-hrv="1416">all markdown</td>
+              <td data-hrv="1417">
+                <pre data-hrv="1418">Second paragraph.</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>After a rule.</pre>
+            <tr data-hrv="1419">
+              <td data-hrv="1420"> &lt;p&gt;</td>
+              <td data-hrv="1421">all markdown</td>
+              <td data-hrv="1422">
+                <pre data-hrv="1423">After a rule.</pre>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div id="f3" class="case">
-        <h4>F3. A list inside a paragraph</h4>
-        <p class="ask">
+      <div data-hrv="1424" id="f3" class="case">
+        <h4 data-hrv="1425">F3. A list inside a paragraph</h4>
+        <p data-hrv="1426" class="ask">
           Written as <code>&lt;p&gt;Before the list&lt;ul&gt;…&lt;/ul&gt;after the list&lt;/p&gt;</code>. A browser closes the <code>p</code> at the <code>ul</code>, leaves the trailing text bare (C10), and turns the stray <code>&lt;/p&gt;</code> into an empty <code>p</code> (F1). The formatter goes on to say what the writer meant: the trailing text goes in its own <code>p</code>, and the empty <code>p</code> goes.
         </p>
-        <div class="ex">
-          <p>Before the list</p>
-          <ul>
-            <li>inside</li>
+        <div data-hrv="1427" class="ex">
+          <p data-hrv="1428">Before the list</p>
+          <ul data-hrv="1429">
+            <li data-hrv="1430">inside</li>
           </ul>
-          <p>after the list</p>
+          <p data-hrv="1431">after the list</p>
         </div>
-        <details class="scope-report">
-          <summary>HTML</summary>
-          <pre>&lt;p&gt;Before the list&lt;/p&gt;
+        <details data-hrv="1432" class="scope-report">
+          <summary data-hrv="1433">HTML</summary>
+          <pre data-hrv="1434">&lt;p&gt;Before the list&lt;/p&gt;
 &lt;ul&gt;
   &lt;li&gt;inside&lt;/li&gt;
 &lt;/ul&gt;
 &lt;p&gt;after the list&lt;/p&gt;</pre>
         </details>
-        <table class="scope-report">
+        <table data-hrv="1435" class="scope-report">
           <thead>
-            <tr>
-              <th>element</th>
-              <th>what markdown can say</th>
-              <th>what you would edit</th>
+            <tr data-hrv="1436">
+              <th data-hrv="1437">element</th>
+              <th data-hrv="1438">what markdown can say</th>
+              <th data-hrv="1439">what you would edit</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>Before the list</pre>
+            <tr data-hrv="1440">
+              <td data-hrv="1441">&lt;p&gt;</td>
+              <td data-hrv="1442">all markdown</td>
+              <td data-hrv="1443">
+                <pre data-hrv="1444">Before the list</pre>
               </td>
             </tr>
-            <tr>
-              <td>&lt;ul&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>- inside</pre>
+            <tr data-hrv="1445">
+              <td data-hrv="1446">&lt;ul&gt;</td>
+              <td data-hrv="1447">all markdown</td>
+              <td data-hrv="1448">
+                <pre data-hrv="1449">- inside</pre>
               </td>
             </tr>
-            <tr>
-              <td> &lt;li&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>inside</pre>
+            <tr data-hrv="1450">
+              <td data-hrv="1451"> &lt;li&gt;</td>
+              <td data-hrv="1452">all markdown</td>
+              <td data-hrv="1453">
+                <pre data-hrv="1454">inside</pre>
               </td>
             </tr>
-            <tr>
-              <td>&lt;p&gt;</td>
-              <td>all markdown</td>
-              <td>
-                <pre>after the list</pre>
+            <tr data-hrv="1455">
+              <td data-hrv="1456">&lt;p&gt;</td>
+              <td data-hrv="1457">all markdown</td>
+              <td data-hrv="1458">
+                <pre data-hrv="1459">after the list</pre>
               </td>
             </tr>
           </tbody>
