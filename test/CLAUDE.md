@@ -35,4 +35,4 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 
 The round-trip tests read `pages/`: frozen copies of OVERVIEW, DESIGN, and SCOPES-DESIGN, not the live pages (a live page is not test input). Refresh a copy on purpose, in its own commit, when you want its new shapes tested. `mintlify-animal-fables.html` there is a published docs page, anonymized, with divs nested ~12 deep: the test case for save performance.
 
-A seed picks a scope by its place among all scopes, editable or not, so changing that numbering moves every seed to another scope and can hide a bug a seed found. Guard a bug a seed found with an example test in `scopes.test.mjs`. Hand-written examples with one link or one stand-in each miss pairing bugs: put two alike side by side.
+A seed picks a scope by its place in `scopeElements`, under the 4 KB limit or not, so changing that numbering moves every seed to another scope and can hide a bug a seed found. Guard a bug a seed found with an example test in `scopes.test.mjs`. Hand-written examples with one link or one stand-in each miss pairing bugs: put two alike side by side.

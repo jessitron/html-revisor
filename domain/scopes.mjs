@@ -1,16 +1,19 @@
 // Scopes: what you can pick in a page. Tier II, pure functions over a DOM: the kinds of
-// element, which elements are scopes, and which scopes are small enough to edit as markdown.
+// element, which elements are editable scopes, and which are small enough to edit as markdown.
 //
-// A scope is any block element, plus links, images, and spans. You pick it to leave a directive or to
-// edit its whole content as markdown: a section, a list, one list item, a table, one cell (Jess,
-// 2026-10-12, F2 in SCOPES-DESIGN.html#scopes). Other inline elements, like strong, belong to their
-// block. to-markdown.mjs writes a scope as markdown and from-markdown.mjs reads it back;
-// scope-report.mjs shows both for each scope. test/scopes.test.mjs.
+// A scope is any element you can pick to leave a directive on: the ones here, plus every hr and
+// an svg with all inside it (identity.mjs gives those IDs). An editable scope also edits its whole
+// content as markdown: any block element, plus links, images, spans, and svg <text> labels, such as
+// a section, a list, one list item, a table, one cell (Jess, 2026-10-12, F2 in
+// SCOPES-DESIGN.html#scopes). Other inline elements, like strong, belong to their block.
+// scopeElements and pickable name the editable kind. to-markdown.mjs writes an editable scope as
+// markdown and from-markdown.mjs reads it back; scope-report.mjs shows both for each one.
+// test/scopes.test.mjs.
 import { trimAscii, IGNORED_ATTRS } from './canonical.mjs';
 
 // ---- Kinds of element ---------------------------------------------------
 
-// Not shown, so never a scope. In markdown it is a token like ⟦svg⟧, so saving keeps it.
+// Not shown, so never a scope of either kind. In markdown it is a token like ⟦svg⟧, so saving keeps it.
 export const HIDDEN = new Set('head script style template title meta link noscript'.split(' '));
 
 // Shown, but not text. Inside prose it is a token: ⟦svg⟧.
@@ -39,9 +42,10 @@ export const MARKDOWN_ITSELF = new Set(['ul', 'ol', 'table']);
 
 export const meaningful = (n) => n.nodeType === 1 || (n.nodeType === 3 && trimAscii(n.data) !== '');
 
-// ---- Scopes -------------------------------------------------------------
+// ---- Editable scopes ----------------------------------------------------
 
-// Every block element is a scope; so are links, images, spans, and svg <text> labels (D6).
+// Every block element is an editable scope; so are links, images, spans, and svg <text> labels (D6).
+// hr and the rest of an svg are scopes that don't edit, so they aren't here.
 const TABLE_ROWS = new Set(['thead', 'tbody', 'tfoot', 'tr']);
 // Inline elements you can pick, decided per element (Jess, 2026-10-12). strong: no. span: yes,
 // and it edits its content, like a block (Jess, 2026-10-13). Not inside a pre: those spans are
@@ -53,11 +57,11 @@ const pickableInline = (el) =>
   !isBlock(el) &&
   (el.localName !== 'span' || (!el.closest('pre') && [...el.parentNode.childNodes].filter(meaningful).length > 1));
 
-// An agent's mark: this element and all inside it can't be picked. It stays a scope here, with
-// an ID and its markdown in its parent's. The client holds the rule; the reports show it.
+// An agent's mark: this element and all inside it can't be picked. It stays an editable scope
+// here, with an ID and its markdown in its parent's. The client holds the rule; the reports show it.
 export const noRevise = (el) => el.closest('[data-no-revise]') !== null;
 
-// The elements of the scopes nested in el, nearest first. The rule behind scopesWithin
+// The elements of the editable scopes nested in el, nearest first. The rule behind scopesWithin
 // (scope-report.mjs) and scopeElements.
 export function pickable(el) {
   return [...el.children].flatMap((c) => {
@@ -71,8 +75,8 @@ export function pickable(el) {
   });
 }
 
-// Every scope element in the document, in document order: body, and every scope inside it.
-// The formatter gives each one an element ID.
+// Body and every editable scope inside it, in document order, 4 KB or not. The formatter gives
+// each one an element ID.
 export function scopeElements(document) {
   const walk = (el) => [el, ...pickable(el).flatMap(walk)];
   return walk(document.querySelector('body'));
@@ -80,9 +84,9 @@ export function scopeElements(document) {
 
 // ---- Size ---------------------------------------------------------------
 
-// A scope of 4 KB of HTML or more doesn't edit as markdown (Jess, 2026-10-17): nobody edits a
-// page's worth of text in a box, and rendering it is what made saves slow. It is still a scope:
-// it keeps its ID and takes directives. Its size leaves out element IDs and comments, so a
+// An element of 4 KB of HTML or more doesn't edit as markdown (Jess, 2026-10-17): nobody edits a
+// page's worth of text in a box, and rendering it is what made saves slow. It is a scope and not
+// an editable one: it keeps its ID and takes directives. Its size leaves out element IDs and comments, so a
 // directive can't push it over.
 export const EDIT_LIMIT = 4096;
 export const editable = (el) => htmlSize(el, EDIT_LIMIT) < EDIT_LIMIT;

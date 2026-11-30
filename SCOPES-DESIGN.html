@@ -52,9 +52,16 @@
             <td data-no-revise><a href="#a1">A1</a></td>
           </tr>
           <tr>
-            <td>What can you pick to edit or direct?</td>
+            <td>What is a scope?</td>
             <td>
-              Any block: a section, a list, one item, a table, one cell, an svg text label. Each edits its whole content as markdown.
+              Any element you can click to leave a directive on: every block, link, image, and span, every <code>hr</code>, and an <code>svg</code> with every element inside it. A directive has a scope. Body, a table row, and a field carry IDs and take no directive: a click on a row picks its cell or its table, and a click in a field types into it.
+            </td>
+            <td data-no-revise><a href="#d6">D6</a>, <a href="#c6">C6</a></td>
+          </tr>
+          <tr>
+            <td>What is an editable scope?</td>
+            <td>
+              A scope whose whole content edits as markdown: any block, link, image, span, or svg text label, such as a section, a list, one item, a table, or one cell. An <code>hr</code>, an <code>svg</code>, and its shapes are scopes that aren't editable: their box holds a directive and no Content field.
             </td>
             <td data-no-revise>
               <a href="#a1">A1</a>, <a href="#c1">C1</a>, <a href="#c6">C6</a>, <a href="#d6">D6</a>
@@ -77,9 +84,9 @@
             <td data-no-revise><a href="#d9">D9</a>, <a href="#d10">D10</a></td>
           </tr>
           <tr>
-            <td>How big a scope edits as markdown?</td>
+            <td>How big is an editable scope?</td>
             <td>
-              Under 4 KB of HTML, not counting element IDs and directives. A bigger one, such as a page's body or a wrapper around a whole page, takes directives and has no Content field.
+              Under 4 KB of HTML, not counting element IDs and directives. A bigger one, such as a wrapper around a whole page, is a scope that isn't editable: it takes directives and has no Content field.
             </td>
             <td data-no-revise><code>test/scopes.test.mjs</code>, "Size"</td>
           </tr>
@@ -353,9 +360,9 @@
       </div>
     </section>
     <section id="scopes">
-      <h2>What is a scope?</h2>
+      <h2>What is an editable scope?</h2>
       <p>
-        A scope is any block you can pick: you leave a directive on it, or edit its whole content as markdown. Each case has the same four parts: its name, the question it asks in grey, the example HTML in a dashed box, and a table of the scopes the example would make. Disagree with a row? Leave a directive on it.
+        A scope is anything you can pick to leave a directive on. An editable scope is one whose whole content you can also edit as markdown; these cases decide which those are. Each case has the same four parts: its name, the question it asks in grey, the example HTML in a dashed box, and a table of the editable scopes the example would make. Disagree with a row? Leave a directive on it.
       </p>
       <p class="scope-report">
         Under each example: its HTML (click to open), then a row for each element you could pick, nested inside the element that holds it, and one marked not pickable for each element inside data-no-revise. The last column is the markdown you would edit if you picked that element. ⟦svg⟧ marks something that isn't text riding inside the markdown.
@@ -1871,7 +1878,7 @@ node formatter.mjs try-me.html
       <div id="d6" class="case">
         <h4>D6. Text inside an SVG</h4>
         <p class="ask">
-          SVG <code>text</code> takes directives today. Is it a scope too, editable as markdown?
+          SVG <code>text</code> is a scope, as every element of an svg is. Is it an editable scope too, its label edited as markdown?
         </p>
         <div class="ex">
           <svg viewBox="0 0 240 40" width="240">

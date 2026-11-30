@@ -6,9 +6,9 @@
 
   var directives = {};      // id -> text, the full current set: each element's open turn
   var threads = {};         // id -> [{prefix, text}], the settled turns of each thread with a reply
-  var markdowns = {};       // id -> markdown of each scope, as the server last saw it
-  var committed = {};       // id -> markdown of each scope at the file's last commit, for Revert
-  var edits = {};           // id -> markdown typed for a scope in this tab, not yet answered
+  var markdowns = {};       // id -> markdown of each editable scope, as the server last saw it
+  var committed = {};       // id -> markdown of each editable scope at the file's last commit, for Revert
+  var edits = {};           // id -> markdown typed for an editable scope in this tab, not yet answered
   var spills = {};          // id -> {session, ids}: the other elements a box's last save made, which its next save replaces
   var bases = {};           // id -> base: the element's content as the server last saw it
   var markers = {};         // id -> marker element
@@ -107,8 +107,9 @@
     return node instanceof Element && !!node.closest('[data-no-revise]');
   }
 
-  // The nearest element with an ID, never html or body, and none in a data-no-revise element.
-  // A table row has an ID, for its notice, and is no scope: a click on it picks the table.
+  // The scope a click picks: the nearest element with an ID, never html or body, and none in a
+  // data-no-revise element. A table row has an ID, for its notice, and is no scope: a click on it
+  // picks the table. A field is no scope either: a click in it types.
   function targetElement(node) {
     if (!(node instanceof Element) || noRevise(node) || isField(node)) return null;
     var el = node.closest('[data-hrv]:not(tr)');
@@ -118,7 +119,8 @@
 
   var SPACE = /[ \t\n\r\f]+/g;   // the whitespace HTML collapses; not U+00A0
 
-  // A scope edits as markdown; the server sent the markdown of each one.
+  // Whether the element is an editable scope, one that edits as markdown; the server sent the
+  // markdown of each one. Every element targetElement finds is a scope and takes a directive.
   function isScope(id) {
     return typeof markdowns[id] === 'string';
   }
