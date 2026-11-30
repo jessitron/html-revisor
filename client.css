@@ -1,6 +1,6 @@
 /* html-revisor client styles. The tool draws over the page and never styles it: page elements
-   get no classes, and the only rules that reach them set the cursor, and hide the one element
-   whose markdown you edit in the page.
+   get no classes, and the only rules that reach them set the cursor, hide the one element
+   whose markdown you edit in the page, and outline the one whose text you edit in place.
    The server inlines this file into every page it serves; DESIGN.html links it.
    Components are scoped to #hrv-layer, the layer the client script adds, or to .hrv-layer,
    for showing them in a document. :is() keeps the ID's specificity, so page CSS can't win. */
@@ -60,6 +60,14 @@ textarea#hrv-in-page {
   outline: 1px dashed var(--hrv-accent); outline-offset: 2px;
 }
 textarea#hrv-in-page:focus { outline-style: solid; }
+
+/* Text in place: with the box open on a text scope, its text edits where it sits. The text
+   cursor says you can type there, over the copy cursor; the ID in :is() outranks the rule above.
+   The same dashed accent rule as the field in the page, solid while you type. */
+:is([contenteditable="plaintext-only"][data-hrv], #hrv-in-place),
+:is([contenteditable="plaintext-only"][data-hrv], #hrv-in-place) * { cursor: text !important; }
+:is([contenteditable="plaintext-only"][data-hrv], #hrv-in-place) { outline: 1px dashed var(--hrv-accent); outline-offset: 2px; }
+:is([contenteditable="plaintext-only"][data-hrv], #hrv-in-place):focus { outline-style: solid; }
 
 /* Reset everything inside the layer so the page's CSS cannot leak in. */
 #hrv-layer { all: initial; display: block; position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 2147483647; }

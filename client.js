@@ -9,6 +9,7 @@
   var markdowns = {};       // id -> markdown of each editable scope, as the server last saw it
   var committed = {};       // id -> markdown of each editable scope at the file's last commit, for Revert
   var edits = {};           // id -> markdown typed for an editable scope in this tab, not yet answered
+  var htmls = {};           // id -> inner HTML of a text scope as you edited it in place, not yet answered
   var spills = {};          // id -> {session, ids}: the other elements a box's last save made, which its next save replaces
   var bases = {};           // id -> base: the element's content as the server last saw it
   var markers = {};         // id -> marker element
@@ -123,6 +124,22 @@
   // markdown of each one. Every element targetElement finds is a scope and takes a directive.
   function isScope(id) {
     return typeof markdowns[id] === 'string';
+  }
+
+  // A text scope: an editable scope whose text edits where it sits on the page. One of these
+  // blocks, holding phrasing content only: text, inline markup, br, img. The rule is textScope in
+  // domain/scopes.mjs, which refuses an html save anywhere else; these lists are its.
+  var TEXT_SCOPE = /^(p|h[1-6]|li|dt|dd|td|th|pre|figcaption|caption)$/;
+  var BLOCK_TAGS = ('address article aside blockquote body details dialog div dl dd dt fieldset figcaption figure ' +
+    'footer form h1 h2 h3 h4 h5 h6 header hgroup hr li main menu nav ol p pre section summary ' +
+    'table caption colgroup thead tbody tfoot tr th td ul').split(' ');
+  var NONPROSE_TAGS = 'svg picture video audio canvas iframe embed object math input button select textarea meter progress hr'.split(' ');
+  function isTextScope(id) {
+    var el = elementFor(id);
+    if (!el || !isScope(id) || !TEXT_SCOPE.test(el.localName) || el.closest('svg') || noRevise(el)) return false;
+    return Array.prototype.every.call(el.querySelectorAll('*'), function (d) {
+      return BLOCK_TAGS.indexOf(d.localName) < 0 && NONPROSE_TAGS.indexOf(d.localName) < 0;
+    });
   }
 
   // Where the layer's origin sits in the document. Zero unless body is positioned.
@@ -968,7 +985,8 @@
       a['hrv.html.before'] = capped(el.outerHTML);
       a['hrv.html.before.length'] = el.outerHTML.length;
     }
-    if (change.kind === 'resolve' || change.kind === 'field') return span;
+    if (change.kind === 'html') a['hrv.directive'] = capped(savedDirectives[change.id] || '');
+    if (change.kind === 'resolve' || change.kind === 'field' || change.kind === 'html') return span;
     var markdown = change.kind === 'markdown';
     if (markdown) a['hrv.reverted'] = !!change.reverted;
     var before = (markdown ? markdowns[change.id] : savedDirectives[change.id]) || '';
@@ -990,12 +1008,13 @@
     var body = { id: change.id, base: bases[change.id] || '' };
     if (change.kind === 'resolve') body.resolve = true;
     else if (change.kind === 'field') body.field = fieldValue(elementFor(change.id));
+    else if (change.kind === 'html') body.html = htmls[change.id];
     else body[change.kind] = change.kind === 'markdown' ? edits[change.id] : (directives[change.id] || '');
     if (change.kind === 'directive') {
       body.replies = repliesSeen(change.id);
       body.ancestors = ancestorIds(change.id);
     }
-    if (change.session && (change.kind === 'directive' || change.kind === 'markdown')) body.session = change.session;
+    if (change.session && /^(directive|markdown|html)$/.test(change.kind)) body.session = change.session;
     var spill = spills[change.id];
     if (change.kind === 'markdown' && spill && spill.session === change.session) body.spill = spill.ids;
     return body;
@@ -1023,6 +1042,7 @@
   function applyScope(id, data, session, sent) {
     var el = elementFor(id);
     var focused = el && el.contains(document.activeElement);
+    delete heldHtml[id];   // what this answer holds is newer
     if (el) replaceRun([el].concat((sent || []).map(elementFor).filter(Boolean)), fragmentFor(el, data.html));
     for (var k in data.markdowns) markdowns[k] = data.markdowns[k];
     if (data.id && data.id !== id) moveId(id, data.id);
@@ -1039,12 +1059,29 @@
     if (box && !elementFor(boxId)) dropBox();
     else if (box) {
       seatInPage();   // the field in the page stands in for the new element too
+      seatText();     // and the text in place is the new element's
       box.querySelector('.hrv-what').textContent = describe(elementFor(boxId));
       box.hrvSyncActions();   // a scope that moved to a new ID has no commit to revert to
       syncBar();
     }
     updateDocket();
     schedulePosition();
+  }
+
+  // An html save answers as a markdown save does, but the page you type in can't change under
+  // the caret: while its text is in place, the answer waits (heldHtml), and the page takes it
+  // when the text leaves place (seatText). The markdown comes now, and the box's Content field
+  // follows the page until you type in the field.
+  function tookHtml(id, data) {
+    for (var k in data.markdowns) markdowns[k] = data.markdowns[k];
+    heldHtml[id] = data;
+    var c = box && boxId === id && box.hrvContent;
+    if (c && !fieldTyped && typeof markdowns[id] === 'string') {
+      c.field.value = markdowns[id];
+      fit(c.field);
+      box.hrvSyncActions();
+    }
+    takeHeld();
   }
 
   // The fragment goes where the first of the elements was; they and everything between them go.
@@ -1084,6 +1121,8 @@
     syncMarker(to);
     if (from in edits) edits[to] = edits[from];
     delete edits[from];
+    if (from in htmls) htmls[to] = htmls[from];
+    delete htmls[from];
     unsent.forEach(function (c) { if (c.id === from) c.id = to; });
     if (boxId === from) boxId = to;
     if (current === from) current = to;
@@ -1138,6 +1177,7 @@
       if (change.kind === 'directive' && data.from) landedOn(change.id, data);
       if (change.kind === 'resolve') savedDirectives[change.id] = '';
       if (change.kind === 'markdown') applyScope(change.id, data, change.session, body.spill);
+      if (change.kind === 'html') tookHtml(change.id, data);
       if (data.notices) syncNotices(data.notices);
       if (change.span && typeof data.html === 'string') {
         change.span.attributes['hrv.html.after'] = capped(data.html);
@@ -1182,10 +1222,11 @@
       return;
     }
     boxRefused = boxRefused || {};
-    boxRefused[change.kind] = change.kind === 'markdown'
+    var content = change.kind === 'markdown' || change.kind === 'html';
+    boxRefused[content ? 'markdown' : change.kind] = content
       ? 'this changed while your box was open, so your content edit didn\'t save: copy it, then close the box to see the change'
       : 'this element is gone, and every one around it: your directive didn\'t save. Copy it, then reload';
-    unsent = unsent.filter(function (c) { return !(c.kind === change.kind && c.id === change.id); });
+    unsent = unsent.filter(function (c) { return !(c.id === change.id && (c.kind === change.kind || (content && /^(markdown|html)$/.test(c.kind)))); });
     boxStatus('not saved');
     showProblem(notice(), true);
   }
@@ -1384,6 +1425,7 @@
     plans.forEach(function (p) { swapOne(p.el, p.root, kept); });
     if (plans.length) {
       seatInPage();
+      seatText();
       syncBar();
     }
     // A page that lost track keeps its bases, so no save lands on content it doesn't show.
@@ -1458,9 +1500,10 @@
   }
 
   // The tab's element a against the file's b. A tabindex the tab lent for focus (returnFocus)
-  // isn't the file's.
+  // isn't the file's, nor is the contenteditable of text in place.
   function sameElement(a, b) {
     var lent = a === document.activeElement && a.getAttribute('tabindex') === '-1' && !b.hasAttribute('tabindex') ? 1 : 0;
+    if (a === textEl && !b.hasAttribute('contenteditable')) lent++;
     if (a.localName !== b.localName || a.attributes.length - lent !== b.attributes.length) return false;
     for (var i = 0; i < b.attributes.length; i++) {
       if (a.getAttribute(b.attributes[i].name) !== b.attributes[i].value) return false;
@@ -1657,6 +1700,7 @@
     boxId = null;
     boxOpened = null;
     boxSent = '';
+    seatText();
     positionCrop(selectedCrop, null);
     positionHover();
   }
@@ -1690,8 +1734,6 @@
     var field = box.hrvContent.field;
     if (inPage) {
       leavePage();
-      // The last edit goes out now, so the element shows it soon.
-      if (saveTimer) saveNow();
     } else {
       var el = elementFor(boxId);
       if (!canGoInPage(el)) return;
@@ -1700,10 +1742,16 @@
       inPage = true;
       seatInPage();
     }
+    // The last edit goes out now, so the element, or the field that follows the text, shows it soon.
+    if (saveTimer) saveNow();
+    seatText();
     fit(field);
     box.hrvSyncActions();
-    field.focus({ preventScroll: true });
-    field.setSelectionRange(field.value.length, field.value.length);
+    if (textEl) caretAtEnd(textEl);
+    else {
+      field.focus({ preventScroll: true });
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
     schedulePosition();
   }
 
@@ -1747,6 +1795,96 @@
     Array.prototype.forEach.call(document.querySelectorAll('[' + HIDDEN + ']'), function (el) {
       el.removeAttribute(HIDDEN);
     });
+  }
+
+  // ---- text in place ----
+  // With the box open on a text scope, its text edits where it sits: the element is
+  // contenteditable="plaintext-only", so the browser keeps the caret, selection, undo,
+  // spellcheck, and IME, pastes plain text, and leaves the inline markup alone. A click in it puts
+  // the caret there; the box stays open. Each edit saves the element's inner HTML (an html PUT),
+  // which the server cleans (domain/html-edits.mjs). Enter adds no line, but in a pre. ⌘/ puts
+  // the markdown in the page in its place, as for any scope, and ⌘/ again brings the text back.
+  // Escape and ⌘↵ close the box. One element at a time: the rest of the page doesn't change.
+  var textEl = null;        // the element whose text is in place
+  var heldHtml = {};        // id -> the answer to an html save, for the page once its text leaves place
+  var fieldTyped = false;   // you typed in the box's Content field since the text was edited in place
+
+  // The box's element is in place when it is a text scope and its markdown isn't in the page.
+  // An element that leaves place takes the answer its last save held.
+  function seatText() {
+    var want = box && !inPage && isTextScope(boxId) ? elementFor(boxId) : null;
+    if (textEl && textEl !== want) textEl.removeAttribute('contenteditable');
+    textEl = want;
+    if (want && want.getAttribute('contenteditable') !== 'plaintext-only') want.setAttribute('contenteditable', 'plaintext-only');
+    takeHeld();
+  }
+
+  function takeHeld() {
+    for (var id in heldHtml) {
+      if ((textEl && textEl === elementFor(id)) || htmlPending(id)) continue;
+      var data = heldHtml[id];
+      delete heldHtml[id];
+      applyScope(id, data);
+    }
+  }
+
+  function htmlPending(id) {
+    return (inFlight && inFlight.kind === 'html' && inFlight.id === id) ||
+      unsent.some(function (c) { return c.kind === 'html' && c.id === id; });
+  }
+
+  function inText(node) {
+    return !!textEl && node instanceof Node && textEl.contains(node);
+  }
+
+  document.addEventListener('input', function (e) {
+    if (!inText(e.target)) return;
+    schedulePosition();
+    // Blank text is no save: to empty a scope, edit its markdown.
+    if (textEl.textContent.replace(SPACE, '').replace(/ /g, '') === '' && !textEl.querySelector('img')) return;
+    htmls[boxId] = textEl.innerHTML;
+    fieldTyped = false;
+    if (boxRefused && boxRefused.markdown) return boxStatus('not saved');
+    scheduleSave('html', boxId);
+  });
+
+  // plaintext-only gives Enter as insertLineBreak. A paragraph, heading, or item takes no new
+  // line for now; a pre takes a newline.
+  document.addEventListener('beforeinput', function (e) {
+    if (!inText(e.target) || textEl.localName === 'pre') return;
+    if (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak') e.preventDefault();
+  });
+
+  // Capture, so the page's own shortcuts don't hear keys typed in the text, as they don't hear
+  // the box's.
+  document.addEventListener('keydown', function (e) {
+    if (!inText(e.target)) return;
+    e.stopPropagation();
+    if (e.isComposing) return;
+    if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) {
+      e.preventDefault();
+      closeBox('key');
+    } else if (isPlaceKey(e)) {
+      e.preventDefault();
+      switchPlace();
+    } else if (isStepKey(e)) {
+      e.preventDefault();
+      stepScope(e.key === 'ArrowUp' ? 1 : -1);
+    } else if (e.key === 'Enter' && textEl.localName !== 'pre') {
+      e.preventDefault();
+    }
+  }, true);
+
+  // The caret at the end of the element's text, where focus lands when the text comes back.
+  function caretAtEnd(el) {
+    el.focus({ preventScroll: true });
+    var sel = window.getSelection && window.getSelection();
+    if (!sel || !document.createRange) return;
+    var range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(range);
   }
 
   // ---- stepping up ----
@@ -1970,6 +2108,7 @@
         syncActions();
         if (textArea.value.replace(SPACE, '') === '') return;
         edits[boxId] = textArea.value;
+        fieldTyped = true;
         if (boxRefused && boxRefused.markdown) return boxStatus('not saved');
         scheduleSave('markdown', boxId);
       });
@@ -2113,6 +2252,8 @@
     syncMarker(id);   // open, the marker is the pencil: you're writing
     // The box's height changes as its fields grow; placement measures it each time.
     if (window.ResizeObserver) new ResizeObserver(schedulePosition).observe(box);
+    fieldTyped = false;
+    seatText();
     positionBox();
     positionCrop(selectedCrop, el);
     positionHover();
@@ -2218,6 +2359,12 @@
   // Capture phase on document, so page handlers and link navigation lose.
   document.addEventListener('click', function (e) {
     if (inLayer(e.target) || !reviewing || noRevise(e.target) || isField(e.target)) return;
+    // A click in text in place puts the caret there: no box moves, and no link goes anywhere.
+    if (inText(e.target)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     var place = placeInPage(e);
     if (place) {
       e.preventDefault();
