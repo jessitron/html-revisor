@@ -30,7 +30,21 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 - linkedom has no focus model: `focus()` fires an event and nothing more, and `document.activeElement` is undefined. The tab fakes it; a focus test reads the fake. It has no `execCommand` either, so the browser's undo (⌘Z after Clear or Revert) is out of the tab's reach.
 - An element the box closed on holds `tabindex="-1"` until it loses focus (`returnFocus`). Code comparing the tab's attributes with the file's (`sameElement` in the swap) has to look past it.
 - `getBoundingClientRect` gives zeros, so every mark reads as hidden. To test placement, stub `window.HTMLElement.prototype.getBoundingClientRect` after `openTab` and trigger a reposition.
+- `client.js` hangs its copy of the scope rules on the layer, `tab.layer.hrvRules`, for `client-scope-rules.test.mjs`. No test page held `data-no-revise` until `fixtures/switching.html`; a rule about a shape the pages lack passes the parity test however it's broken.
 - A test of what the client puts on a span goes in the tab: `withServer(fn, { telemetry: true })` and `tab.spans()`. `telemetry.test.mjs` hands the server made-up spans, so it can't see what the client writes.
+
+## The browser files
+
+`browser-lib.mjs` drives installed Google Chrome through `playwright-core`; TESTING.html#tiers says what goes here and what stays in the tab or the domain.
+
+- Never run `playwright install`: the files use `channel: 'chrome'`, the Chrome in `/Applications`. With no Chrome or no `playwright-core` (deploy's copy in iterate-on-docs has no `node_modules`), each test skips with the reason.
+- Measure elements that move together in one `look(page, [selectors])`. The editing tag repositions on a frame, so two separate `look`s can catch it in two places, and under load the tag's key read as outside the tag.
+- Chrome gives a `contenteditable="plaintext-only"` element `white-space: pre-wrap` in its style adjuster; no author rule, `!important` or not, moves it. That's why `collapseSpace` in client.js exists. Check computed style before you trust a CSS fix for editing.
+- On a Mac, `End` scrolls the page and leaves the caret where it was. Press `Meta+ArrowRight` for the end of a line.
+- In directive mode a click gives focus to the box's directive, not the text in place. A focus assertion after a click depends on the mode.
+- A long paragraph in a fixture is on lines of its own after GET: the formatter wraps it. Match the file with `\s*` around the text, not `>text</p>`.
+- A failing test prints the path of a full-page screenshot. Read it: the picture often says more than the assertion.
+- A scratch script that sweeps a page (open each scope, check it) is too slow for the suite: 1126 scopes of SCOPES-DESIGN took 90 s. Write it under `/tmp`, import `browser-lib.mjs` by absolute path, and pass the page in `withBrowser`'s `extra`.
 
 ## Round-trip pages
 
