@@ -53,11 +53,13 @@ html:not([data-hrv-mode="edit"]) [data-hrv]:not(html, body):not([data-no-revise]
 /* Markdown in the page (⌘/): the scope's markdown field goes into the page in place of its
    element, which hides. The field wears the element's font, size, margins and padding (the
    client sets them on it); these rules take away what the page's own textarea styles would add.
-   A dashed accent rule says it's the tool's field, solid while you type. */
+   A dashed accent rule says it's the tool's field, solid while you type, and a faint accent tint
+   tells it from the same words edited in place. */
 [data-hrv-in-markdown] { display: none !important; }
 textarea#hrv-in-page {
   box-sizing: border-box; max-width: none; max-height: none; border: 0; border-radius: 0; box-shadow: none;
-  background: transparent; resize: none; overflow: hidden; white-space: pre-wrap; cursor: text;
+  background: color-mix(in srgb, var(--hrv-accent) 6%, transparent);
+  resize: none; overflow: hidden; white-space: pre-wrap; cursor: text;
   outline: 1px dashed var(--hrv-accent); outline-offset: 2px;
 }
 textarea#hrv-in-page:focus { outline-style: solid; }
