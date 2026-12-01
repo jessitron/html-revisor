@@ -117,11 +117,13 @@ export function look(page, selector) {
   }), selector).then((all) => (Array.isArray(selector) ? all : all[0]));
 }
 
-// The selector of the focused element, as far as a test needs it: its id or its data-hrv.
+// The selector of the focused element, as far as a test needs it: its data-hrv, its id, or its
+// tag and class.
 export const focused = (page) => page.evaluate(() => {
   const a = document.activeElement;
   if (!a || a === document.body) return 'body';
-  return a.id ? '#' + a.id : a.getAttribute('data-hrv') ? `[data-hrv="${a.getAttribute('data-hrv')}"]` : a.localName;
+  if (a.getAttribute('data-hrv')) return `[data-hrv="${a.getAttribute('data-hrv')}"]`;
+  return a.id ? '#' + a.id : a.localName + (a.className ? '.' + a.className.split(' ')[0] : '');
 });
 
 // Whether a region of the page holds paint beyond one flat color: a blank region is one color.

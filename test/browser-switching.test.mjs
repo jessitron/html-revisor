@@ -1,0 +1,65 @@
+// ⌘/ in Chrome: a scope's text in place and its markdown in the page, and the switch between
+// them, as a person sees it. Which scopes switch is a rule the domain holds (scopes.test.mjs);
+// these check what needs layout, paint, and focus.
+import assert from 'node:assert/strict';
+import { browserTest, withBrowser, open, idOf, clickId, look, focused, painted, until } from './browser-lib.mjs';
+
+const FIELD = 'textarea#hrv-in-page';
+const sel = (id) => `[data-hrv="${id}"]`;
+
+// The field stands where the element was, and a person can see and type in it.
+async function fieldShows(page, markdown) {
+  const f = await look(page, FIELD);
+  assert.ok(f, 'the markdown field is in the page');
+  assert.ok(f.visible && f.inViewport, `the field shows: ${JSON.stringify(f)}`);
+  assert.ok(f.rect.height >= 10, `the field has height: ${f.rect.height}`);
+  if (markdown !== undefined) assert.equal(f.value, markdown);
+  assert.ok(f.value.trim(), 'the field holds the markdown');
+  assert.equal(await focused(page), '#hrv-in-page', 'focus is in the field');
+  assert.ok(await painted(page, f.rect), 'the field is painted, not blank');
+  return f;
+}
+
+// The text edits in place: the element shows, contenteditable, and focus is in it. In directive
+// mode a click gives focus to the directive.
+async function textInPlace(page, id, focus = sel(id)) {
+  await until(() => page.evaluate((s) => document.querySelector(s)?.getAttribute('contenteditable') === 'plaintext-only', sel(id)));
+  const el = await look(page, sel(id));
+  assert.ok(el.visible, 'the element shows');
+  assert.equal(await page.locator(FIELD).count(), 0, 'no field in the page');
+  assert.equal(await focused(page), focus, 'focus is where the next key goes');
+}
+
+for (const mode of ['edit', 'directive']) {
+  browserTest(`a cell holding code switches to its markdown and back with ⌘/, in ${mode} mode, and the table keeps its rows`, () =>
+    withBrowser(async ({ page, s }) => {
+      await open(page, s, 'switching.html', { mode });
+      const id = await idOf(page, 'td#rich');
+      const table = await look(page, 'table');
+      const after = await look(page, 'section.part:nth-of-type(2) > p:last-of-type');
+      await clickId(page, id);
+      await textInPlace(page, id, mode === 'edit' ? sel(id) : 'textarea.hrv-directive');
+      await page.keyboard.press('Meta+/');
+      const f = await fieldShows(page, 'One whose text edits in place: a `p` or a `td`, holding phrasing alone.');
+      assert.ok(await page.evaluate((s) => !!document.querySelector(s).closest('td'), FIELD), 'the field sits in the cell');
+      const cell = await look(page, sel(id));
+      assert.ok(Math.abs(f.rect.x - cell.rect.x) < 20 && f.rect.right <= cell.rect.right + 1, 'the field sits inside the cell');
+      const table2 = await look(page, 'table');
+      assert.ok(Math.abs(table2.rect.width - table.rect.width) <= 4, `the table keeps its width: ${table.rect.width} → ${table2.rect.width}`);
+      const after2 = await look(page, 'section.part:nth-of-type(2) > p:last-of-type');
+      assert.ok(Math.abs(after2.rect.y - after.rect.y) <= 30, `the page below moves little: ${after.rect.y} → ${after2.rect.y}`);
+      const tag = await look(page, '#hrv-layer .hrv-editing-mode');
+      assert.equal(tag.text, 'Markdown');
+
+      await page.keyboard.press('End');
+      await page.keyboard.type(' **More.**');
+      await until(() => s.read('switching.html').includes('holding phrasing alone. <strong>More.</strong></td>'), 4000);
+      assert.match(s.read('switching.html'), new RegExp(`<td data-hrv="${id}"[^>]*>One whose`), 'the save went to the cell');
+
+      await page.keyboard.press('Meta+/');
+      await textInPlace(page, id);
+      assert.match(await page.locator(sel(id)).innerText(), /More\./, 'the cell shows the save');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.evaluate((s) => document.querySelector(s).hasAttribute('contenteditable'), sel(id)), false, 'Esc ends the edit');
+    }));
+}
