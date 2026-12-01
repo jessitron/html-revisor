@@ -9,6 +9,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { parseHTML } from '../vendor/linkedom.mjs';
+import './dom-inspect.mjs';   // a failing assert on a node prints one line, not the tree
 import { createServer } from '../server.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));

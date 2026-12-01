@@ -4,7 +4,7 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 
 ## Running
 
-- Run tests under a heap cap and a time limit: `npm test` does, and for one file, `NODE_OPTIONS=--max-old-space-size=2048 node --test --test-timeout=60000 test/<file>.test.mjs`. Never run `node --test` bare on the client files: a run of `test/client-*.test.mjs` grew to 312 GB in 90 s, twice, while client.js was being changed, and nearly took the machine down. `NODE_OPTIONS` reaches the child process that runs each file; a flag on the command line reaches only the runner.
+- Run tests under caps and an outer clock: `npm test` sets the caps, and for one file, `NODE_OPTIONS='--max-old-space-size=2048 --import=./test/dom-inspect.mjs' timeout 120 node --test --test-timeout=60000 test/<file>.test.mjs`, one file at a time. A run of `test/client-*.test.mjs` grew to 312 GB in 90 s, twice, and nearly took the machine down. The cause was a failing assert on a linkedom element: assert's diff walked the DOM's cycles (see Asserting). That walk is synchronous, so neither `--test-timeout` nor the heap cap stopped it, and only an outer `timeout` did. `NODE_OPTIONS` reaches the child process that runs each file; a flag on the command line reaches only the runner.
 
 - `node --test` piped prints the spec reporter, so `grep '^not ok'` finds nothing and looks like a pass. Add `--test-reporter=tap`.
 - When a domain module fails to load (a name declared twice, say), every test file fails at once, and the list names files, not the error. `node -e "import('./domain/to-markdown.mjs')"` prints it (it loads most of the domain).
@@ -12,7 +12,7 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 
 ## Asserting
 
-- A failing `assert.equal` or `assert.deepEqual` that holds a linkedom element or document prints the whole tree, and the file runs until node kills it, with no message. It looks like a server hang. In the tab, compare elements with `assert.ok(a === b, msg)`. `revise` gives back the document it built, so assert on `.conflict` or `.conflict?.why`, not on the whole outcome.
+- Node's assert builds a failure's diff with `util.inspect`, custom inspectors off and depth 1000, even when you pass a message. On a linkedom node it walked the whole cyclic tree, and the file ran until killed. `dom-inspect.mjs` wraps assert's comparisons so that a node, at the top or in arrays and plain objects, compares as a one-line name that holds its identity, `<p class="x"> "text" #3`. It loads with `client-lib.mjs`, `acceptance-lib.mjs`, and `npm test`'s `--import`. A test file that parses with linkedom and runs without `npm test` imports it itself. Keep the habit anyway: compare elements with `assert.ok(a === b, msg)`. `revise` gives back the document it built, so assert on `.conflict` or `.conflict?.why`, not on the whole outcome.
 - `normalize` and `format` add element IDs (`data-hrv`). A test about layout alone compares `serialize(parse(html))`, as `normalize.test.mjs` does; ID behavior is in `ids.test.mjs`.
 - A formatted element carries `data-hrv` first among its attributes, so a regex matches `<details[^>]*class="x"`, not `<details class="x"`.
 - `fixtures/page.html` holds `line two` in its `pre` and a `<strong>` in its second paragraph, so `includes('two')` or `p strong` matches more than the element you edited. Match by the element's ID or its closing tag (`>two</li>`).
