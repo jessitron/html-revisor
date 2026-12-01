@@ -8,9 +8,13 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 
 - `node --test` piped prints the spec reporter, so `grep '^not ok'` finds nothing and looks like a pass. Add `--test-reporter=tap`.
 - When a domain module fails to load (a name declared twice, say), every test file fails at once, and the list names files, not the error. `node -e "import('./domain/to-markdown.mjs')"` prints it (it loads most of the domain).
+- A failing run ends with `Failed (n):`, one line per failing test: file, line, name, message (`failures-reporter.mjs`, which `npm test` runs after the spec reporter). Read those lines first; the stack above them is the spec reporter's.
+- A flake is a race, and a race can be the product's. To find one, run the whole suite many times, two or three at once for load, each in its own copy of the committed tree, one without `node_modules` as deploy's is. TESTING.html#flakes-2026-12-01 has the numbers and the script's shape. Then pin the race in one test by making the slow side slower (wrap `tab.context.fetch` to hold answers 50 ms, or press Done on the keystroke), so it fails every run, and fix that.
 - To show a test catches a bug, copy the repo with every top-level `.mjs` (`server.mjs` imports `formatter.mjs`), break the copy, and run an unbroken control through the same script. The control is what shows a failure is false.
 
 ## Asserting
+
+- Don't assert on wall time to show code is fast enough: under load the machine is slow, not the code. dom-inspect's 50 ms bound failed at 124 ms. Assert on what the code gave back, and keep a time bound only as a backstop, seconds wide.
 
 - Node's assert builds a failure's diff with `util.inspect`, custom inspectors off and depth 1000, even when you pass a message. On a linkedom node it walked the whole cyclic tree, and the file ran until killed. `dom-inspect.mjs` wraps assert's comparisons so that a node, at the top or in arrays and plain objects, compares as a one-line name that holds its identity, `<p class="x"> "text" #3`. It loads with `client-lib.mjs`, `acceptance-lib.mjs`, and `npm test`'s `--import`. A test file that parses with linkedom and runs without `npm test` imports it itself. Keep the habit anyway: compare elements with `assert.ok(a === b, msg)`. `revise` gives back the document it built, so assert on `.conflict` or `.conflict?.why`, not on the whole outcome.
 - `normalize` and `format` add element IDs (`data-hrv`). A test about layout alone compares `serialize(parse(html))`, as `normalize.test.mjs` does; ID behavior is in `ids.test.mjs`.
@@ -18,6 +22,8 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 - `fixtures/page.html` holds `line two` in its `pre` and a `<strong>` in its second paragraph, so `includes('two')` or `p strong` matches more than the element you edited. Match by the element's ID or its closing tag (`>two</li>`).
 
 ## Server tests
+
+- fs.watch on macOS drops writes: libuv makes its one FSEvents stream again whenever any watch in the process starts or stops, and a write in that gap fires nothing. Tests start and stop servers all the time, so a test that writes the file and waits for the disk notice met it about 1 run in 20. `watchFile` in `interface/files.mjs` polls the file's stat every 250 ms beside the watch, so a dropped write comes 250 ms late. Don't take the poll out to speed a test, and don't wait less than about 500 ms for a disk notice.
 
 - A box session's saves are drafts the server keeps (`boxSessions` in server.mjs) until Done takes them. A test that posts Done and wants a revision sends the same `session` on its markdown PUTs and on the Done; without one, Done announces no revision.
 
@@ -29,7 +35,8 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 - Directive mode edits nothing: no text in place, and `⌘/` does nothing. `tab.edit(selector)` puts that element itself in its editing state (a click in directive mode, then `⌘\`), and `tab.content()` switches to edit mode before `⌘/`. Both leave the tab in edit mode with the box tucked: no box is in sight while an element edits. `tab.box()` is null then; `tab.tucked()` finds the box, and its field and buttons are in the tab's reach.
 - linkedom has no capture phase: a capture listener on the document hears an event in bubble order, after any `stopPropagation`. The box, the markdown field, and an image's or label's field stop their keys, so the tab can't hear `⌘\` from them; press it on the body, and test those in the browser.
 - It runs a fast clock: its `setTimeout` divides every length by `FAST` (10), so the save debounce and the green ring take a tenth of their real time. A test that needs a timer's real length gives it its own there.
-- The file can change before the tab applies the server's answer. Wait on the tab's DOM, not only the file.
+- The file can change before the tab applies the server's answer. Wait on the tab's DOM, not only the file. An assert on the tab right after `until(() => s.read(...))` is a race: the Revert test lost it 6 times in 60 loaded runs.
+- Waiting on the file before Done lets a save's answer land first, and hides a race a person meets by pressing Done on the keystroke. A held box lost the agent's change that way (staleBases in client.js). When a test waits before Done, ask whether a test without the wait belongs beside it.
 - `console.log` is the server's log (`withServer` captures it), so a scratch script's `console.log` prints nothing. Write to `process.stdout` to see it.
 - linkedom has no focus model: `focus()` fires an event and nothing more, and `document.activeElement` is undefined. The tab fakes it; a focus test reads the fake. It has no `execCommand` either, so the browser's undo (⌘Z after Clear or Revert) is out of the tab's reach.
 - An element the box closed on holds `tabindex="-1"` until it loses focus (`returnFocus`). Code comparing the tab's attributes with the file's (`sameElement` in the swap) has to look past it.
