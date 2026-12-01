@@ -882,14 +882,20 @@
   var EDIT_MODE = 'edit mode', DIRECTIVE_MODE = 'directive mode';
   // ⌘\ (Ctrl+\ off a Mac) switches the mode from anywhere, typing or not; m does outside a text field.
   function modeKey() { return MAC ? '⌘\\' : 'Ctrl+\\'; }
-  function setDirecting(on) {
+  // at: where a click landed ({x, y}), for the caret; with none, the caret goes at the end.
+  function setDirecting(on, at) {
     directing = on;
     document.documentElement.setAttribute('data-hrv-mode', on ? 'directive' : 'edit');
     if (box) {
       if (on) toDirecting();
-      else toEditing();
+      else toEditing(at);
     }
     updateDocket();
+  }
+
+  // Whether the element has an editing state for edit mode to put it in.
+  function hasEditingState(id) {
+    return isTextScope(id) || isImage(id) || isLabel(id) || canGoInPage(id);
   }
 
   function toDirecting() {
@@ -911,15 +917,15 @@
     schedulePosition();
   }
 
-  function toEditing() {
+  function toEditing(at) {
     var id = boxId;
-    var editable = isTextScope(id) || isImage(id) || isLabel(id) || canGoInPage(id);
-    if (!editable) return;
+    if (!hasEditingState(id)) return;
     boxTucked = true;
     box.classList.add('hrv-tucked');
     syncMarker(id);
     seatText();
-    if (textEl) caretAtEnd(textEl);
+    if (textEl && at) caretAt(textEl, at);
+    else if (textEl) caretAtEnd(textEl);
     else if (isImage(id)) askImage();
     else if (isLabel(id)) askLabel();
     else switchPlace();
@@ -3230,6 +3236,12 @@
     e.preventDefault();
     e.stopPropagation();
     var hit = el.getAttribute('data-hrv');
+    // Directive mode, on the element the box is open on, where no smaller scope is: ⌘\ there,
+    // the caret where the click landed. An element with no editing state keeps its box.
+    if (directing && box && hit === boxId && hasEditingState(hit)) {
+      setDirecting(false, { x: e.clientX, y: e.clientY });
+      return;
+    }
     var edit = directing ? null : editScope(el);
     current = edit || hit;
     openBox(current, hit, { x: e.clientX, y: e.clientY }, !!edit);
