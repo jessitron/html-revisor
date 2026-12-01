@@ -24,6 +24,8 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 `client-lib.mjs` builds it; `client.test.mjs` and `client-sync.test.mjs` share it.
 
 - A page opens in edit mode, but `openTab` presses `m` for directive mode, so `tab.open` opens a box in sight. Pass `{ mode: 'edit' }` for edit mode; there a click on an editable scope opens its box tucked, which `tab.tucked()` finds and `tab.box()` doesn't.
+- Directive mode edits nothing: no text in place, and `⌘/` does nothing. `tab.edit(selector)` puts that element itself in its editing state with its box in sight (a click in directive mode, `⌘\`, the pencil), and `tab.content()` switches to edit mode before `⌘/`. Both leave the tab in edit mode, where `tab.open` opens a box tucked.
+- linkedom has no capture phase: a capture listener on the document hears an event in bubble order, after any `stopPropagation`. The box, the markdown field, and an image's or label's field stop their keys, so the tab can't hear `⌘\` from them; press it on the body, and test those in the browser.
 - It runs a fast clock: its `setTimeout` divides every length by `FAST` (10), so the save debounce and the green ring take a tenth of their real time. A test that needs a timer's real length gives it its own there.
 - The file can change before the tab applies the server's answer. Wait on the tab's DOM, not only the file.
 - `console.log` is the server's log (`withServer` captures it), so a scratch script's `console.log` prints nothing. Write to `process.stdout` to see it.
@@ -41,7 +43,8 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 - Measure elements that move together in one `look(page, [selectors])`. The editing tag repositions on a frame, so two separate `look`s can catch it in two places, and under load the tag's key read as outside the tag.
 - Chrome gives a `contenteditable="plaintext-only"` element `white-space: pre-wrap` in its style adjuster; no author rule, `!important` or not, moves it. That's why `collapseSpace` in client.js exists. Check computed style before you trust a CSS fix for editing.
 - On a Mac, `End` scrolls the page and leaves the caret where it was. Press `Meta+ArrowRight` for the end of a line.
-- In directive mode a click gives focus to the box's directive, not the text in place. A focus assertion after a click depends on the mode.
+- Directive mode edits nothing: a click gives focus to the box's directive, and no text goes in place. To edit a scope from directive mode, press `Meta+Backslash`.
+- Playwright sends a key straight to the page, so a key the browser or the OS takes first passes here and does nothing in a person's Chrome. ⌥⌘↑ stepped the box in every test while Chrome on a Mac took it to cycle focus through its toolbars. Before a new hotkey, check Chrome's and macOS's published shortcut lists, and have Jess press it in her Chrome. A passing browser test doesn't show the key reaches the page.
 - A long paragraph in a fixture is on lines of its own after GET: the formatter wraps it. Match the file with `\s*` around the text, not `>text</p>`.
 - A failing test prints the path of a full-page screenshot. Read it: the picture often says more than the assertion.
 - A scratch script that sweeps a page (open each scope, check it) is too slow for the suite: 1126 scopes of SCOPES-DESIGN took 90 s. Write it under `/tmp`, import `browser-lib.mjs` by absolute path, and pass the page in `withBrowser`'s `extra`.

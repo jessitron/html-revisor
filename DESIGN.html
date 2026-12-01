@@ -509,7 +509,7 @@
       A scope's markdown edits in the page, where its element sits; the box holds no field for it. The element hides; the field takes its width, its height as the least, its margins and padding, and its font, and grows as you type, pushing what follows down. One editable scope at a time: the rest of the page stays. A dashed accent rule says the field is the tool's, solid while you type, and a faint accent tint tells it from the same words edited in place, where a heading's markdown is its text; the element's heavier crop marks go around it. It saves as you type, and "not saved" works as in the box. ⌘↵ or esc in the field ends the edit and shows the element as the last save made it. A cell's field sits in a stand-in cell of the tool's, in the same row, so the table keeps its columns. An SVG label can't hold the field: its text edits in a field over it.
     </p>
     <p class="note">
-      <strong>The editing tag</strong>, <code>.hrv-editing</code>, sits above the top-left corner of the scope you edit, over its pencil, in the material: how you edit it, Text or Markdown, in the label's small capitals; then the key that switches, ⌘/ markdown or ⌘/ text (Ctrl+/ off a Mac), when it can; then Revert, once the scope differs from its last commit. The key and Revert are quiet buttons, and a click on the key switches as ⌘/ does. Switching keeps the edit going: the caret lands at the end of the markdown, or of the text. A scope that holds blocks edits as markdown alone, and its tag shows no key. In directive mode, a scope whose markdown isn't in the page yet shows the key alone. A part with nothing to say takes no space.
+      <strong>The editing tag</strong>, <code>.hrv-editing</code>, sits above the top-left corner of the scope you edit, over its pencil, in the material: how you edit it, Text or Markdown, in the label's small capitals; then the key that switches, ⌘/ markdown or ⌘/ text (Ctrl+/ off a Mac), when it can; then Revert, once the scope differs from its last commit. The key and Revert are quiet buttons, and a click on the key switches as ⌘/ does. Switching keeps the edit going: the caret lands at the end of the markdown, or of the text. A scope that holds blocks edits as markdown alone, and its tag shows no key. Directive mode edits nothing, and no scope wears the tag there. A part with nothing to say takes no space.
     </p>
     <div class="row">
       <div>
@@ -559,7 +559,7 @@
     </div>
     <h2 id="in-place">Text in place</h2>
     <p class="note">
-      A text scope, a paragraph, heading, item, cell, or pre holding only text and inline markup, edits where it sits. The element wears the same dashed accent rule as the field in the page, solid while you type, and a text cursor. In edit mode a click on it, or on a link in it, puts the caret where you clicked, and no box shows: the pencil marker sits at its edge, the same one that shows a directive, and a click on it opens the box beside the text. In directive mode the click opens the box, and the text is in place too. Another click in the text moves the caret, and the box stays. The browser keeps the inline markup, undo, and spellcheck, and pastes plain text. ⌘B and ⌘I make the selection bold or italic, or take it off; ⌘K shows <code>.hrv-link-ask</code> under the text, one field in the material, its edge in the accent, that takes a link's address. Its editing tag says Text, and ⌘/ markdown: ⌘/ in the text puts its markdown in its place, and ⌘/ again brings the text back, the caret at its end. Esc and ⌘↵ close the box, and the rule goes.
+      A text scope, a paragraph, heading, item, cell, or pre holding only text and inline markup, edits where it sits. The element wears the same dashed accent rule as the field in the page, solid while you type, and a text cursor. In edit mode a click on it, or on a link in it, puts the caret where you clicked, and no box shows: the pencil marker sits at its edge, the same one that shows a directive, and a click on it opens the box beside the text. In directive mode the click opens the box, and the text stays as it was. Another click in the text moves the caret, and the box stays. The browser keeps the inline markup, undo, and spellcheck, and pastes plain text. ⌘B and ⌘I make the selection bold or italic, or take it off; ⌘K shows <code>.hrv-link-ask</code> under the text, one field in the material, its edge in the accent, that takes a link's address. Its editing tag says Text, and ⌘/ markdown: ⌘/ in the text puts its markdown in its place, and ⌘/ again brings the text back, the caret at its end. Esc and ⌘↵ close the box, and the rule goes.
     </p>
     <div class="row">
       <div>
@@ -662,7 +662,7 @@
     </div>
     <h2 id="step-up">Stepping up</h2>
     <p class="note">
-      A click opens the box on the innermost scope you hit. Under the header, <code>.hrv-up</code> names it, then each scope that holds it, out to the one under body; a table row is no scope, so it isn't there. Each tag is a step (<code>.hrv-up-step</code>): hovered, its element wears hover's crop marks; clicked, the box moves to it, Done on the one you leave. The box's own wears the accent rule. ⌥⌘↑ (Ctrl+Alt+↑ elsewhere) steps out, ⌥⌘↓ back in; the bar keeps what you hit, so you can. A directive you wrote in this box goes with it, and the element you leave keeps what it had. With the markdown in the page, the new scope's goes in the page too, where it can. The steps take no Tab stop, and with nothing to step to, the bar hides.
+      A click opens the box on the innermost scope you hit. Under the header, <code>.hrv-up</code> names it, then each scope that holds it, out to the one under body; a table row is no scope, so it isn't there. Each tag is a step (<code>.hrv-up-step</code>): hovered, its element wears hover's crop marks; clicked, the box moves to it, Done on the one you leave. The box's own wears the accent rule. ⌘&gt; (Ctrl+&gt; off a Mac) steps out, the way the bar's › points, and ⌘&lt; back in; the bar keeps what you hit, so you can. A directive you wrote in this box goes with it, and the element you leave keeps what it had. With the markdown in the page, the new scope's goes in the page too, where it can. The steps take no Tab stop, and with nothing to step to, the bar hides.
     </p>
     <div class="row">
       <div>
@@ -680,7 +680,7 @@
               <div class="hrv-head">
                 <span class="hrv-icon"></span> <span class="hrv-what">g · Ingest</span>
               </div>
-              <div class="hrv-up" title="Move the box out to what holds this (⌥⌘↑, ⌥⌘↓ back)">
+              <div class="hrv-up" title="Move the box out to what holds this (⌘&gt;, ⌘&lt; back)">
                 <button type="button" class="hrv-up-step" tabindex="-1" title="text · Ingest">text</button> <span class="hrv-up-sep" aria-hidden="true">›</span> <button type="button" class="hrv-up-step" tabindex="-1" title="g · Ingest" aria-current="true">g</button> <span class="hrv-up-sep" aria-hidden="true">›</span> <button type="button" class="hrv-up-step" tabindex="-1" title="svg · Ingest Store">svg</button> <span class="hrv-up-sep" aria-hidden="true">›</span> <button type="button" class="hrv-up-step" tabindex="-1" title="section · Pipeline">section</button>
               </div>
               <div class="hrv-label">Directive</div>
@@ -856,7 +856,7 @@
     </div>
     <h2>Docket</h2>
     <p class="note">
-      <code>.hrv-docket</code>: bottom right of the window, always there. The count follows each keystroke. ↑ and ↓ (or ⌥↑ and ⌥↓, when the focus isn't in a text field) step through the directives in document order, wrapping at the ends: the element scrolls to the middle of the window, shows its crop marks for 2 s, and its marker shows its tip, so you read each directive as you step. The tip stays until the next click. Stepping doesn't open the box, since the box takes the focus and covers the page; the marker is right there to open it. After the count, quieter, the mode: <code>.hrv-mode</code>, "edit mode", where a page opens, or "directive mode". Clicking the docket, or <kbd>m</kbd> outside a text field, switches it. In edit mode a click edits what it lands on and the page keeps its own cursors; in directive mode a click opens the box, under the copy cursor. A save error stays on the docket until a save succeeds; the stale-file warning stays until reload.
+      <code>.hrv-docket</code>: bottom right of the window, always there. The count follows each keystroke. ↑ and ↓ (or ⌥↑ and ⌥↓, when the focus isn't in a text field) step through the directives in document order, wrapping at the ends: the element scrolls to the middle of the window, shows its crop marks for 2 s, and its marker shows its tip, so you read each directive as you step. The tip stays until the next click. Stepping doesn't open the box, since the box takes the focus and covers the page; the marker is right there to open it. After the count, quieter, the mode: <code>.hrv-mode</code>, "edit mode", where a page opens, or "directive mode"; then, quieter still, the key that switches it from anywhere, <code>.hrv-mode-key</code>, ⌘\ (Ctrl+\ off a Mac). Clicking the docket, ⌘\, or <kbd>m</kbd> outside a text field, switches it. In edit mode a click edits what it lands on and the page keeps its own cursors; in directive mode a click opens the box, under the copy cursor, and edits nothing. A switch keeps the open box on its element: to directive mode the box shows beside it, to edit mode the element goes into its editing state and the box tucks behind the pencil. A save error stays on the docket until a save succeeds; the stale-file warning stays until reload.
     </p>
     <div class="row">
       <div>
@@ -864,8 +864,8 @@
           <div class="hrv-layer">
             <div class="hrv-docket" style="position: absolute; right: auto; left: 24px; bottom: auto; top: 24px;">
               <div class="hrv-docket-msg"></div>
-              <div class="hrv-docket-main" title="Edit mode: a click edits, and the pencil leaves a directive. Click, or m, for directive mode">
-                <span class="hrv-icon"></span><span class="hrv-count">3 directives</span><span class="hrv-mode">edit mode</span>
+              <div class="hrv-docket-main" title="Edit mode: a click edits, and the pencil leaves a directive. Click, ⌘\, or m, for directive mode">
+                <span class="hrv-icon"></span><span class="hrv-count">3 directives</span><span class="hrv-mode">edit mode</span><kbd class="hrv-mode-key">⌘\</kbd>
               </div>
               <div class="hrv-step" title="Previous directive (⌥↑)">↑</div>
               <div class="hrv-step" title="Next directive (⌥↓)">↓</div>
@@ -887,8 +887,8 @@
           <div class="hrv-layer">
             <div class="hrv-docket hrv-directing" style="position: absolute; right: auto; left: 24px; bottom: auto; top: 24px;">
               <div class="hrv-docket-msg"></div>
-              <div class="hrv-docket-main" title="Directive mode: a click leaves a directive. Click, or m, for edit mode">
-                <span class="hrv-icon"></span><span class="hrv-count">3 directives</span><span class="hrv-mode">directive mode</span>
+              <div class="hrv-docket-main" title="Directive mode: a click leaves a directive. Click, ⌘\, or m, for edit mode">
+                <span class="hrv-icon"></span><span class="hrv-count">3 directives</span><span class="hrv-mode">directive mode</span><kbd class="hrv-mode-key">⌘\</kbd>
               </div>
               <div class="hrv-step">↑</div>
               <div class="hrv-step">↓</div>
@@ -943,7 +943,7 @@
           <div class="hrv-layer">
             <div class="hrv-docket hrv-stacked hrv-replying" style="position: absolute; right: auto; left: 24px; bottom: auto; top: 24px;">
               <div class="hrv-docket-msg"></div>
-              <div class="hrv-docket-main" title="Edit mode: a click edits, and the pencil leaves a directive. Click, or m, for directive mode">
+              <div class="hrv-docket-main" title="Edit mode: a click edits, and the pencil leaves a directive. Click, ⌘\, or m, for directive mode">
                 <span class="hrv-icon"></span><span>5 directives</span>
               </div>
               <div class="hrv-step" title="Previous directive (⌥↑)">↑</div>
