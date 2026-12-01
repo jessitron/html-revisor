@@ -114,12 +114,25 @@ test('in the page, a content edit on an element that changed on disk is refused,
     tab.close();
   }));
 
-test('a table cell\'s markdown can\'t stand in the page: ⌘/ leaves it', () =>
+test('a table cell\'s markdown stands in the page in a stand-in cell of its row; the row keeps its count of cells', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'demo.html');
+    const td = tab.el('td');
+    const row = td.parentNode;
+    const cells = row.children.length;
     tab.open('td');
     press(tab, tab.field(), '/', { metaKey: true });
+    const field = inPage(tab);
+    assert.ok(field, 'the field is in the page');
+    const standIn = field.parentNode;
+    assert.equal(standIn.localName, 'td');
+    assert.ok(standIn.nextElementSibling === td, 'the stand-in sits just before the cell');
+    assert.equal(standIn.hasAttribute('data-hrv'), false, 'the stand-in is the tool\'s, with no ID');
+    assert.ok(td.hasAttribute(HIDDEN), 'the cell hides');
+    assert.equal([...row.children].filter((c) => !c.hasAttribute(HIDDEN)).length, cells, 'the row shows as many cells as it had');
+    press(tab, field, '/', { metaKey: true });
     assert.ok(!inPage(tab));
-    assert.ok(tab.box());
+    assert.ok(!standIn.isConnected, 'the stand-in leaves with the field');
+    assert.equal(td.hasAttribute(HIDDEN), false);
     tab.close();
   }));

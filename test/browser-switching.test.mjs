@@ -53,8 +53,10 @@ for (const mode of ['edit', 'directive']) {
 
       await page.keyboard.press('End');
       await page.keyboard.type(' **More.**');
-      await until(() => s.read('switching.html').includes('holding phrasing alone. <strong>More.</strong></td>'), 4000);
-      assert.match(s.read('switching.html'), new RegExp(`<td data-hrv="${id}"[^>]*>One whose`), 'the save went to the cell');
+      const saved = new RegExp(`<td data-hrv="${id}"[^>]*>\\s*One whose[^<]*<code[^>]*>p</code>[^]*?alone\\. <strong[^>]*>More\\.</strong>\\s*</td>`);
+      await until(() => saved.test(s.read('switching.html')), 4000).catch(() => {
+        assert.match(s.read('switching.html').match(/<td[^>]*id="rich"[^]*?<\/td>/)[0], saved, 'the save went to the cell');
+      });
 
       await page.keyboard.press('Meta+/');
       await textInPlace(page, id);

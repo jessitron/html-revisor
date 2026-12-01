@@ -1769,9 +1769,11 @@
   // again brings a text scope's text back in place, and the edit goes on; a scope that holds
   // blocks edits as markdown alone, so ⌘/ leaves it. Escape, ⌘↵, or a click away ends the
   // edit, and the element shows again, as the last save's answer made it. One editable scope
-  // at a time: the rest of the page doesn't change. A table cell and an svg <text> can't hold
-  // the field: a cell's text edits in place, a label's in a field over it (askLabel).
+  // at a time: the rest of the page doesn't change. A row holds cells alone, so a cell's field
+  // sits in a stand-in cell of the same tag and class, and the row keeps its count of cells. An
+  // svg <text> can't hold the field: a label's text edits in a field over it (askLabel).
   var inPage = false;       // the open box's markdown field is in the page
+  var standIn = null;       // the cell that holds the field in a row, while it stands in for a cell
   var HIDDEN = 'data-hrv-in-markdown';   // on the element the field stands in for; client.css hides it
 
   function isPlaceKey(e) {
@@ -1782,7 +1784,11 @@
   // with its text in place. The rules are markdownInPage and switchesPlace in domain/scopes.mjs.
   function canGoInPage(id) {
     var el = elementFor(id);
-    return !!el && isScope(id) && !el.closest('svg') && !noRevise(el) && el.localName !== 'td' && el.localName !== 'th';
+    return !!el && isScope(id) && !el.closest('svg') && !noRevise(el);
+  }
+
+  function isCell(el) {
+    return el.localName === 'td' || el.localName === 'th';
   }
 
   function canSwitch(id) {
@@ -1804,6 +1810,14 @@
       var el = elementFor(boxId);
       if (!canGoInPage(boxId)) return;
       wearElement(field, el);
+      if (isCell(el)) {
+        standIn = document.createElement(el.localName);
+        ['class', 'style', 'colspan', 'rowspan'].forEach(function (a) {
+          if (el.hasAttribute(a)) standIn.setAttribute(a, el.getAttribute(a));
+        });
+        standIn.id = 'hrv-stand-in';   // the tool's own: a swap leaves it be (isTool)
+        standIn.appendChild(field);
+      }
       field.id = 'hrv-in-page';
       inPage = true;
       seatInPage();
@@ -1822,31 +1836,42 @@
   }
 
   // The field takes the element's box and type: its width, its height as the least, its margins
-  // and padding, and its font, so the markdown sits where the text did.
+  // and padding, and its font, so the markdown sits where the text did. In a cell, the stand-in
+  // cell keeps the padding, and the field takes the box inside it.
   var WORN = ['font-family', 'font-size', 'font-style', 'font-weight', 'line-height', 'letter-spacing',
-    'color', 'text-align', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+    'color', 'text-align'];
+  var SPACED = ['margin-top', 'margin-right', 'margin-bottom', 'margin-left',
     'padding-top', 'padding-right', 'padding-bottom', 'padding-left'];
   function wearElement(field, el) {
     var cs = getComputedStyle(el);
-    WORN.forEach(function (p) {
+    var cell = isCell(el);
+    WORN.concat(cell ? [] : SPACED).forEach(function (p) {
       var v = cs.getPropertyValue(p);
       if (v) field.style.setProperty(p, v);
     });
     var r = el.getBoundingClientRect();
+    var width = r.width, height = r.height;
+    if (cell) {
+      var px = function (p) { return parseFloat(cs.getPropertyValue(p)) || 0; };
+      width = el.clientWidth - px('padding-left') - px('padding-right');
+      height = el.clientHeight - px('padding-top') - px('padding-bottom');
+    }
     var inline = /^inline/.test(cs.getPropertyValue('display') || '');
     field.style.setProperty('display', inline ? 'inline-block' : 'block');
-    if (r.width) field.style.setProperty('width', (inline ? Math.max(r.width, 240) : r.width) + 'px');
-    if (r.height) field.style.setProperty('min-height', r.height + 'px');
+    if (width) field.style.setProperty('width', (inline ? Math.max(width, 240) : width) + 'px');
+    if (height) field.style.setProperty('min-height', height + 'px');
   }
 
-  // The field sits just before its element, and the element hides. A save's answer and a swap
-  // put in a new element, or move nodes around the field; this puts it back.
+  // The field sits just before its element, in its stand-in cell for a cell, and the element
+  // hides. A save's answer and a swap put in a new element, or move nodes around the field; this
+  // puts it back.
   function seatInPage() {
     if (!inPage) return;
     var field = box.hrvContent.field, el = elementFor(boxId);
     if (!el) return;
+    var seat = standIn || field;
     var typing = document.activeElement === field;
-    if (field.nextSibling !== el) el.parentNode.insertBefore(field, el);
+    if (seat.nextSibling !== el) el.parentNode.insertBefore(seat, el);
     el.setAttribute(HIDDEN, '');
     if (typing && document.activeElement !== field) field.focus({ preventScroll: true });
   }
@@ -1858,6 +1883,8 @@
     c.field.removeAttribute('id');
     c.field.removeAttribute('style');
     c.field.remove();
+    if (standIn) standIn.remove();
+    standIn = null;
     Array.prototype.forEach.call(document.querySelectorAll('[' + HIDDEN + ']'), function (el) {
       el.removeAttribute(HIDDEN);
     });
@@ -1869,7 +1896,7 @@
   // the key that switches, "⌘/ markdown" or "⌘/ text", when it can. A click on the key switches
   // too. A scope not in its editing state yet (directive mode, a scope that holds blocks) shows
   // the key alone. Revert sits at its end, once the scope differs from its last commit. An
-  // image in its popover, a cell or an svg <text> that can't hold the field, show no tag.
+  // image in its popover, or an svg <text> that can't hold the field, shows no tag.
   function editingTag() {
     var tag = document.createElement('div');
     tag.className = 'hrv-editing';

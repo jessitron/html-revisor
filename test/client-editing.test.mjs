@@ -126,15 +126,18 @@ test('in directive mode the box shows; a text scope wears the tag, and another s
     tab.close();
   }));
 
-test('a table cell edits its text in place with no key: a field can\'t stand in for a cell', () =>
+test('a table cell edits its text in place, and switches to its markdown and back', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'demo.html', { mode: 'edit' });
     tab.open('td');
     assert.equal(tab.el('td').getAttribute(EDITABLE), 'plaintext-only');
-    assert.deepEqual(said(tab), ['Text']);
+    assert.deepEqual(said(tab), ['Text', '⌘/ markdown']);
     press(tab, tab.el('td'), '/', { metaKey: true });
+    assert.ok(inPage(tab));
+    assert.deepEqual(said(tab), ['Markdown', '⌘/ text']);
+    press(tab, inPage(tab), '/', { metaKey: true });
     assert.ok(!inPage(tab));
-    assert.deepEqual(said(tab), ['Text']);
+    assert.equal(tab.el('td').getAttribute(EDITABLE), 'plaintext-only');
     tab.close();
   }));
 

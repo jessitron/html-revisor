@@ -108,10 +108,10 @@ export function textScope(el) {
 // holds the two copies to the same answers.
 
 // Its markdown can go in the page: ⌘/ puts the markdown field where the element sits, and the
-// element hides. A table row can't hold the field beside a cell, and an svg's insides can't hold
-// one at all: a cell's text edits in place, and an svg label's in a field over it.
+// element hides. In a table row the field sits in a stand-in cell. An svg's insides can't hold
+// a field: an svg label's text edits in a field over it.
 export function markdownInPage(el) {
-  return editable(el) && !el.closest('svg') && !noRevise(el) && el.localName !== 'td' && el.localName !== 'th';
+  return editable(el) && !el.closest('svg') && !noRevise(el);
 }
 
 // It switches between its text in place and its markdown in the page, both ways, and the edit goes on.
