@@ -1816,6 +1816,10 @@
           if (el.hasAttribute(a)) standIn.setAttribute(a, el.getAttribute(a));
         });
         standIn.id = 'hrv-stand-in';   // the tool's own: a swap leaves it be (isTool)
+        // The table lays out its columns from its cells' content, and a field's isn't the
+        // cell's: the stand-in holds the cell's width, so the columns stay put.
+        standIn.style.setProperty('width', el.getBoundingClientRect().width + 'px');
+        standIn.style.setProperty('box-sizing', 'border-box');
         standIn.appendChild(field);
       }
       field.id = 'hrv-in-page';
@@ -1837,7 +1841,8 @@
 
   // The field takes the element's box and type: its width, its height as the least, its margins
   // and padding, and its font, so the markdown sits where the text did. In a cell, the stand-in
-  // cell keeps the padding, and the field takes the box inside it.
+  // cell has no padding (client.css), and the field takes the cell's padding and fills it, so the
+  // text, the column, and the outline stay where they were with the text in place.
   var WORN = ['font-family', 'font-size', 'font-style', 'font-weight', 'line-height', 'letter-spacing',
     'color', 'text-align'];
   var SPACED = ['margin-top', 'margin-right', 'margin-bottom', 'margin-left',
@@ -1845,17 +1850,12 @@
   function wearElement(field, el) {
     var cs = getComputedStyle(el);
     var cell = isCell(el);
-    WORN.concat(cell ? [] : SPACED).forEach(function (p) {
+    WORN.concat(cell ? SPACED.slice(4) : SPACED).forEach(function (p) {
       var v = cs.getPropertyValue(p);
       if (v) field.style.setProperty(p, v);
     });
     var r = el.getBoundingClientRect();
-    var width = r.width, height = r.height;
-    if (cell) {
-      var px = function (p) { return parseFloat(cs.getPropertyValue(p)) || 0; };
-      width = el.clientWidth - px('padding-left') - px('padding-right');
-      height = el.clientHeight - px('padding-top') - px('padding-bottom');
-    }
+    var width = cell ? el.clientWidth : r.width, height = cell ? el.clientHeight : r.height;
     var inline = /^inline/.test(cs.getPropertyValue('display') || '');
     field.style.setProperty('display', inline ? 'inline-block' : 'block');
     if (width) field.style.setProperty('width', (inline ? Math.max(width, 240) : width) + 'px');

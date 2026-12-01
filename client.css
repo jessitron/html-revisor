@@ -63,6 +63,10 @@ textarea#hrv-in-page {
   outline: 1px dashed var(--hrv-accent); outline-offset: 2px;
 }
 textarea#hrv-in-page:focus { outline-style: solid; }
+/* A cell's field fills its stand-in cell and wears the cell's padding, so the text, the column,
+   and the outline stay where the text in place had them. */
+td#hrv-stand-in, th#hrv-stand-in { padding: 0 !important; }
+#hrv-stand-in > textarea#hrv-in-page { outline-offset: 3px; }
 
 /* Text in place: with the box open on a text scope, its text edits where it sits. The text
    cursor says you can type there, over the copy cursor; the ID in :is() outranks the rule above.

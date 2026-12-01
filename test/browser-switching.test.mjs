@@ -44,6 +44,12 @@ for (const mode of ['edit', 'directive']) {
       const f = await fieldShows(page, 'One whose text edits in place: a `p` or a `td`, holding phrasing alone.');
       assert.ok(await page.evaluate((s) => !!document.querySelector(s).closest('td'), FIELD), 'the field sits in the cell');
       assert.ok(f.rect.x >= cell.rect.x && f.rect.right <= cell.rect.right + 1, `the field sits where the cell was: ${JSON.stringify([f.rect, cell.rect])}`);
+      // The cell keeps its column, and the text its inset: the field fills the cell and wears its padding.
+      const standIn = await look(page, '#hrv-stand-in');
+      for (const k of ['x', 'width']) assert.ok(Math.abs(standIn.rect[k] - cell.rect[k]) <= 1, `the cell keeps its ${k}: ${cell.rect[k]} → ${standIn.rect[k]}`);
+      assert.ok(Math.abs(f.rect.x - (cell.rect.x + 1)) <= 1, `the field fills the cell to its border: ${f.rect.x} vs ${cell.rect.x}`);
+      const pads = await page.evaluate(({ c, fld }) => [c, fld].map((s) => getComputedStyle(document.querySelector(s)).paddingLeft), { c: sel(id), fld: FIELD });
+      assert.equal(pads[1], pads[0], 'the field wears the cell\'s padding');
       const table2 = await look(page, 'table');
       assert.ok(Math.abs(table2.rect.width - table.rect.width) <= 4, `the table keeps its width: ${table.rect.width} → ${table2.rect.width}`);
       const after2 = await look(page, 'section.part:nth-of-type(2) > p:last-of-type');
