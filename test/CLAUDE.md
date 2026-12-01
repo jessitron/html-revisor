@@ -4,6 +4,8 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 
 ## Running
 
+- Run tests under a heap cap and a time limit: `npm test` does, and for one file, `NODE_OPTIONS=--max-old-space-size=2048 node --test --test-timeout=60000 test/<file>.test.mjs`. Never run `node --test` bare on the client files: a run of `test/client-*.test.mjs` grew to 312 GB in 90 s, twice, while client.js was being changed, and nearly took the machine down. `NODE_OPTIONS` reaches the child process that runs each file; a flag on the command line reaches only the runner.
+
 - `node --test` piped prints the spec reporter, so `grep '^not ok'` finds nothing and looks like a pass. Add `--test-reporter=tap`.
 - When a domain module fails to load (a name declared twice, say), every test file fails at once, and the list names files, not the error. `node -e "import('./domain/to-markdown.mjs')"` prints it (it loads most of the domain).
 - To show a test catches a bug, copy the repo with every top-level `.mjs` (`server.mjs` imports `formatter.mjs`), break the copy, and run an unbroken control through the same script. The control is what shows a failure is false.

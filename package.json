@@ -6,7 +6,7 @@
   "main": "server.mjs",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test",
+    "test": "NODE_OPTIONS=--max-old-space-size=2048 node --test --test-timeout=60000",
     "vendor": "scripts/vendor"
   },
   "engines": {
