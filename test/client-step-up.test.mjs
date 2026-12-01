@@ -1,5 +1,5 @@
 // Stepping up: the box's bar names the element you hit, then each scope that holds it. A click
-// on one, or ⌥⌘↑ and ⌥⌘↓, moves the box there. A file of its own, so it runs beside the other
+// on one, or ⌘> and ⌘<, moves the box there. A file of its own, so it runs beside the other
 // tab tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,8 +14,8 @@ function press(tab, target, key, init = {}) {
   return e.defaultPrevented;
 }
 
-const up = (tab, target = tab.field()) => press(tab, target, 'ArrowUp', { metaKey: true, altKey: true });
-const down = (tab, target = tab.field()) => press(tab, target, 'ArrowDown', { metaKey: true, altKey: true });
+const up = (tab, target = tab.field()) => press(tab, target, '>', { metaKey: true, shiftKey: true, code: 'Period' });
+const down = (tab, target = tab.field()) => press(tab, target, '<', { metaKey: true, shiftKey: true, code: 'Comma' });
 const bar = (tab) => tab.layer.querySelector('.hrv-box .hrv-up');
 const steps = (tab) => [...bar(tab).querySelectorAll('.hrv-up-step')].map((b) => b.textContent);
 const at = (tab) => bar(tab).querySelector('[aria-current]')?.textContent;
@@ -31,7 +31,7 @@ const NESTED = `<html><head><title>t</title></head><body>
   </section>
 </body></html>`;
 
-test('the bar names what you hit, then each scope that holds it; a click on one moves the box there, and ⌥⌘↑ and ⌥⌘↓ step', () =>
+test('the bar names what you hit, then each scope that holds it; a click on one moves the box there, and ⌘> and ⌘< step', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
     tab.open('li');
@@ -41,15 +41,35 @@ test('the bar names what you hit, then each scope that holds it; a click on one 
     assert.equal(what(tab), 'ul · one two');
     assert.deepEqual(steps(tab), ['li', 'ul'], 'the bar keeps what you hit');
     assert.equal(at(tab), 'ul');
-    assert.equal(up(tab), true, 'the box takes ⌥⌘↑ at the outermost too');
+    assert.equal(up(tab), true, 'the box takes ⌘> at the outermost too');
     assert.equal(at(tab), 'ul', 'nothing past it');
-    assert.ok(down(tab), 'the box takes ⌥⌘↓');
+    assert.ok(down(tab), 'the box takes ⌘<');
     assert.equal(what(tab), 'li · one');
     assert.ok(up(tab));
     assert.equal(at(tab), 'ul');
 
     tab.open('h1');
     assert.equal(bar(tab).hidden, true, 'nothing holds h1 but body: no bar');
+    tab.close();
+  }));
+
+test('⌘> and ⌘< by the key or by the comma and period keys, Ctrl off a Mac; ⌘. ⌘, and ⌥⌘↑ are not steps', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html');
+    tab.open('li');
+    assert.ok(press(tab, tab.field(), ':', { metaKey: true, shiftKey: true, code: 'Period' }), 'a layout whose ⇧. is no >');
+    assert.equal(at(tab), 'ul');
+    assert.ok(press(tab, tab.field(), '<', { metaKey: true, code: 'IntlBackslash' }), 'a layout with a < key of its own');
+    assert.equal(at(tab), 'li');
+    assert.ok(press(tab, tab.field(), '>', { ctrlKey: true, shiftKey: true, code: 'Period' }), 'Ctrl+>');
+    assert.equal(at(tab), 'ul');
+    press(tab, tab.field(), '<', { ctrlKey: true, shiftKey: true, code: 'Comma' });
+    assert.equal(at(tab), 'li');
+    for (const [key, init] of [['.', { metaKey: true, code: 'Period' }], [',', { metaKey: true, code: 'Comma' }],
+      ['ArrowUp', { metaKey: true, altKey: true }], ['>', { shiftKey: true, code: 'Period' }]]) {
+      press(tab, tab.field(), key, init);
+      assert.equal(at(tab), 'li', `${key} ${JSON.stringify(init)} is no step`);
+    }
     tab.close();
   }));
 
@@ -101,7 +121,7 @@ test('a step with the markdown in the page renders the one you leave and puts th
     press(tab, tab.field(), '/', { metaKey: true });
     const field = tab.document.getElementById('hrv-in-page');
     assert.equal(field.value, 'one');
-    assert.ok(up(tab, field), 'the field in the page takes ⌥⌘↑');
+    assert.ok(up(tab, field), 'the field in the page takes ⌘>');
     const now = tab.document.getElementById('hrv-in-page');
     assert.ok(now, 'the new box\'s field is in the page');
     assert.equal(now.value, '- one\n- two');

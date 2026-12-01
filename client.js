@@ -1719,9 +1719,11 @@
   // ⌘/ (Ctrl+/ elsewhere) switches a scope between its text in place and its markdown in the page.
   var PLACE_KEY = MAC ? '⌘/' : 'Ctrl+/';
   var TEXT = 'Text', MARKDOWN = 'Markdown';
-  // Stepping the box out to the scope that holds its element, and back in: ⌥⌘↑ and ⌥⌘↓
-  // (Ctrl+Alt+↑ and ↓ elsewhere). A textarea gives ⌘↑ and ⌥↑ to the caret; nothing claims these.
-  var UP_KEY = MAC ? '⌥⌘↑' : 'Ctrl+Alt+↑', DOWN_KEY = MAC ? '⌥⌘↓' : 'Ctrl+Alt+↓';
+  // Stepping the box out to the scope that holds its element, and back in: ⌘> and ⌘<, which go
+  // the way the bar's › points (Ctrl+> and Ctrl+< elsewhere). Chrome on a Mac takes ⌥⌘↑ and
+  // ⌥⌘↓ to cycle focus through its toolbars, and ⌘, for its settings; neither Chrome's nor
+  // macOS's shortcut lists name ⌘< or ⌘>.
+  var UP_KEY = MAC ? '⌘>' : 'Ctrl+>', DOWN_KEY = MAC ? '⌘<' : 'Ctrl+<';
   var statusTimer = null;
 
   // The box footer's words: the hint, or the save status while one is current.
@@ -2626,9 +2628,9 @@
     } else if (isPlaceKey(e)) {
       e.preventDefault();
       switchPlace();
-    } else if (isStepKey(e)) {
+    } else if (stepKey(e)) {
       e.preventDefault();
-      stepScope(e.key === 'ArrowUp' ? 1 : -1);
+      stepScope(stepKey(e));
     } else if (markKey(e)) {
       e.preventDefault();
       markText(markKey(e));
@@ -2676,15 +2678,20 @@
 
   // ---- stepping up ----
   // The box's bar names the element you hit, then each scope that holds it, out to the one
-  // under body; a table row is no scope, so it isn't there. A click on one, or ⌥⌘↑ and ⌥⌘↓,
+  // under body; a table row is no scope, so it isn't there. A click on one, or ⌘> and ⌘<,
   // moves the box to it: Done on the one you leave, a new box on the one you pick. The bar keeps
   // what you hit, so you can step back in. A directive you write in the box goes with it; the
   // directive its element had stays. With the markdown in the page, the new scope's markdown
   // goes in the page too, where it can.
   var boxHit = null;        // ID of the element the open box's bar starts from: the one you hit
 
-  function isStepKey(e) {
-    return (e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.altKey && (e.metaKey || e.ctrlKey) && !e.shiftKey;
+  // The step a key asks for: 1 out (⌘>), -1 back in (⌘<), 0 none. ⌘ with the key itself, or
+  // ⌘⇧ with the comma and period keys, where a layout gives the shifted key another name.
+  function stepKey(e) {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey) return 0;
+    if (e.key === '>' || (e.shiftKey && e.code === 'Period')) return 1;
+    if (e.key === '<' || (e.shiftKey && e.code === 'Comma')) return -1;
+    return 0;
   }
 
   // The scopes from el outward: el, then each element with an ID that holds it, short of body.
@@ -2915,9 +2922,9 @@
           } else if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) {
             e.preventDefault();
             closeBox('key');
-          } else if (isStepKey(e)) {
+          } else if (stepKey(e)) {
             e.preventDefault();
-            stepScope(e.key === 'ArrowUp' ? 1 : -1);
+            stepScope(stepKey(e));
           }
         });
       });
@@ -2957,9 +2964,9 @@
       } else if (isPlaceKey(e)) {
         e.preventDefault();
         switchPlace();
-      } else if (isStepKey(e)) {
+      } else if (stepKey(e)) {
         e.preventDefault();
-        stepScope(e.key === 'ArrowUp' ? 1 : -1);
+        stepScope(stepKey(e));
       } else {
         wrapTab(e);
       }

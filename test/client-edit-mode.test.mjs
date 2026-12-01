@@ -118,11 +118,11 @@ test('⌘/ in the text puts its markdown in the page, and back, with the box sti
     tab.close();
   }));
 
-test('⌥⌘↑ in the text steps out: the box shows, on the scope around it', () =>
+test('⌘> in the text steps out: the box shows, on the scope around it', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html', { mode: 'edit' });
     tab.open('li');
-    assert.ok(tab.key('ArrowUp', { altKey: true, metaKey: true }, tab.el('li')));
+    assert.ok(tab.key('>', { metaKey: true, shiftKey: true, code: 'Period' }, tab.el('li')));
     assert.ok(tab.box(), 'in sight');
     assert.match(tab.box().querySelector('.hrv-what').textContent, /^ul/);
     tab.close();

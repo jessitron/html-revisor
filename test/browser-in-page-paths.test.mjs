@@ -31,12 +31,12 @@ async function clickSection(page, id) {
   await page.mouse.click(box.x + 4, box.y + 4);
 }
 
-browserTest('edit mode: a click on a paragraph, ⌥⌘↑ to the section, ⌘/', () =>
+browserTest('edit mode: a click on a paragraph, ⌘> to the section, ⌘/', () =>
   withBrowser(async ({ page, s }) => {
     await open(page, s, 'switching.html');
     const id = await idOf(page, SECTION);
     await clickId(page, await idOf(page, `${SECTION} p`));
-    await page.keyboard.press('Alt+Meta+ArrowUp');
+    await page.keyboard.press('Meta+Shift+Period');
     await until(() => page.evaluate(() => document.querySelector('#hrv-layer .hrv-editing')?.getAttribute('data-for')).then((f) => f === id));
     if (!(await page.locator(FIELD).count())) await page.keyboard.press('Meta+/');
     await fieldShows(page, id, '## A section');
@@ -68,7 +68,7 @@ browserTest('directive mode: a click on the section, ⌘\\ to edit mode', () =>
     await fieldShows(page, id, '## A section');
   }));
 
-browserTest('edit mode: a click on the section\'s paragraph, the tag\'s key, then ⌥⌘↑', () =>
+browserTest('edit mode: a click on the section\'s paragraph, the tag\'s key, then ⌘>', () =>
   withBrowser(async ({ page, s }) => {
     await open(page, s, 'switching.html');
     const id = await idOf(page, `${SECTION} p`);
@@ -76,7 +76,7 @@ browserTest('edit mode: a click on the section\'s paragraph, the tag\'s key, the
     await page.waitForSelector('#hrv-layer .hrv-editing .hrv-switch:not([hidden])');
     await page.click('#hrv-layer .hrv-editing .hrv-switch');
     await fieldShows(page, id, 'Its first paragraph');
-    await page.keyboard.press('Alt+Meta+ArrowUp');
+    await page.keyboard.press('Meta+Shift+Period');
     await fieldShows(page, await idOf(page, SECTION), '## A section');
   }));
 
