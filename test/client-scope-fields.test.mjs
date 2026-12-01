@@ -162,16 +162,22 @@ test('Escape in the image popover changes nothing; an empty src is no change', (
     tab.close();
   }));
 
-test('the pencil saves what the popover holds and shows the box, the markdown following', () =>
+test('the popover\'s ✎ ⌘\\ is ⌘\\: it saves what the popover holds and shows the box in directive mode', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html', { mode: 'edit' });
     tab.open('img');
+    assert.ok(tab.marker('img') === null, 'no pencil marker');
     imageField(tab, 'alt').value = 'a drawing';
-    tab.click(tab.marker('img'));
+    const pencil = tab.layer.querySelector('.hrv-image-ask .hrv-to-directive');
+    assert.equal(pencil.title, 'Leave a directive (⌘\\)');
+    assert.equal(pencil.textContent, '⌘\\');
+    assert.ok(pencil.querySelector('.hrv-icon'), 'the pencil the markers wear');
+    tab.click(pencil);
+    assert.equal(tab.mode(), 'directive mode');
     assert.ok(tab.box(), 'the box in sight');
-    assert.equal(tab.layer.querySelector('.hrv-image-ask'), null);
-    await until(() => tab.content().value === '![a drawing](pic.svg)');
-    assert.match(s.read('page.html'), /alt="a drawing"/);
+    assert.ok(tab.document.activeElement === tab.field(), 'focus in the directive');
+    assert.ok(tab.layer.querySelector('.hrv-image-ask') === null, 'the popover goes');
+    await until(() => /alt="a drawing"/.test(s.read('page.html')));
     tab.close();
   }));
 

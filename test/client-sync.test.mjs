@@ -44,7 +44,7 @@ test('a list typed into a sentence: the box, the directive, and the next save fo
     const holder = [...tab.document.querySelectorAll('p')].at(-1);
     assert.equal(holder.textContent.trim(), 'one and two');
     const id = holder.getAttribute('data-hrv');
-    assert.ok(tab.box(), 'the box stays open');
+    assert.ok(tab.box() || tab.tucked(), 'the box stays open');
     assert.equal(tab.layer.querySelector('.hrv-box .hrv-what').textContent, 'p · one and two');
     assert.notEqual(id, listId, 'the paragraph is a new element, with an ID of its own');
     assert.equal(tab.layer.querySelector(`.hrv-marker[data-for="${listId}"]`), null, 'no marker on the old ID');
@@ -171,7 +171,7 @@ test('Clear, and ⌥⌘⌫, take the directive and its marker away and leave the
       assert.equal(tab.marker('p'), null, `${how}: the marker goes`);
       assert.ok(clear().hidden, `${how}: Clear hides`);
       await until(() => !s.read('page.html').includes('@AI'));
-      assert.ok(tab.box(), `${how}: the box stays open`);
+      assert.ok(tab.box() || tab.tucked(), `${how}: the box stays open`);
       assert.equal(tab.content().value, 'First paragraph, edited', `${how}: the markdown as you left it`);
     }
     tab.close();

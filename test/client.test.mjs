@@ -491,7 +491,7 @@ test('a <p> typed in the markdown splits the paragraph; the next saves replace t
     assert.equal(paragraphs(), before, 'markdown without the <p> puts back one paragraph');
     await until(() => shown()[0] === 'I edited a paragraph');
     assert.deepEqual(shown(), ['I edited a paragraph', 'Second bold paragraph'], 'and so does the tab');
-    assert.ok(tab.box(), 'the box stays open');
+    assert.ok(tab.box() || tab.tucked(), 'the box stays open');
     tab.close();
   }));
 

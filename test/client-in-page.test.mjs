@@ -30,7 +30,7 @@ test('⌘/ puts the markdown field in the page before its element, which hides; 
     assert.ok(p.hasAttribute(HIDDEN), 'the element hides');
     assert.ok(tab.document.activeElement === field, 'focus goes to the field');
     assert.equal(field.value, 'First paragraph');
-    assert.ok(tab.box(), 'the box stays open, for the directive');
+    assert.ok(tab.tucked(), 'the box stays open, for the directive');
     assert.equal(tab.el('h1').hasAttribute(HIDDEN), false, 'the rest of the page doesn\'t change');
 
     assert.ok(press(tab, field, '/', { ctrlKey: true }), 'the field takes Ctrl-/ in the page');
@@ -38,7 +38,7 @@ test('⌘/ puts the markdown field in the page before its element, which hides; 
     assert.ok(!field.isConnected, 'out of the document');
     assert.equal(p.hasAttribute(HIDDEN), false, 'the element shows');
     assert.equal(field.style.getPropertyValue('display'), '', 'it takes off the element\'s look');
-    assert.ok(tab.box(), 'the box stays open');
+    assert.ok(tab.tucked(), 'the box stays open');
     tab.close();
   }));
 

@@ -172,7 +172,7 @@ td#hrv-stand-in, th#hrv-stand-in { padding: 0 !important; }
    --hrv-notch along that edge, so it points at the element when the box shifts to stay in view.
    Its two outer edges carry the ring; the inner half hides in the box.
    The box sits above markers (1), tips (2), and the docket (1): the box is what you're working in. */
-/* Tucked: in edit mode the box opens out of sight while you edit its element; the pencil shows it. */
+/* Tucked: in edit mode the box opens out of sight while you edit its element; ⌘\ shows it, in directive mode. */
 :is(#hrv-layer, .hrv-layer) .hrv-box.hrv-tucked { display: none; }
 :is(#hrv-layer, .hrv-layer) .hrv-box {
   position: absolute; width: 320px; padding: 8px; background: var(--hrv-surface); color: var(--hrv-text);
@@ -256,6 +256,12 @@ td#hrv-stand-in, th#hrv-stand-in { padding: 0 !important; }
 }
 :is(#hrv-layer, .hrv-layer) .hrv-image-ask input:is(:focus, [data-focus]) { border-color: var(--hrv-accent); outline: 1px solid var(--hrv-accent); outline-offset: -1px; }
 :is(#hrv-layer, .hrv-layer) .hrv-image-ask input::placeholder { color: var(--hrv-muted); }
+/* Under the fields, at the right: the pencil and ⌘\, as on the editing tag. */
+:is(#hrv-layer, .hrv-layer) .hrv-ask-foot { display: flex; justify-content: flex-end; }
+:is(#hrv-layer, .hrv-layer) .hrv-ask-foot .hrv-btn.hrv-quiet { padding: 0; font-size: 12px; }
+/* The pencil the markers wear, then ⌘\: leave a directive. */
+:is(#hrv-layer, .hrv-layer) .hrv-btn.hrv-to-directive { display: inline-flex; align-items: center; gap: 4px; }
+:is(#hrv-layer, .hrv-layer) .hrv-to-directive .hrv-icon { width: 12px; height: 12px; }
 /* An svg label's field lies over the label, in its type at its drawn size (client.js sets
    those), with the dashed rule text edited in place wears; the label hides under it. */
 :is(#hrv-layer, .hrv-layer) .hrv-label-ask {
@@ -287,9 +293,9 @@ td#hrv-stand-in, th#hrv-stand-in { padding: 0 !important; }
 /* Two actions on one line sit together at the right. */
 :is(#hrv-layer, .hrv-layer) .hrv-actions { display: flex; gap: 12px; }
 
-/* The editing tag: a strip of the material above the top-left corner of the scope you edit,
-   over its pencil. It says how you edit it, "Text" or "Markdown", in the label's small
-   capitals; then the key that switches, "⌘/ markdown" or "⌘/ text", and Revert, quiet buttons.
+/* The editing tag: a strip of the material above the top-left corner of the scope you edit.
+   It says how you edit it, "Text" or "Markdown", in the label's small capitals; then the key
+   that switches, "⌘/ markdown" or "⌘/ text", the pencil and ⌘\, and Revert, quiet buttons.
    A part with nothing to say takes no space. */
 :is(#hrv-layer, .hrv-layer) .hrv-editing {
   position: absolute; display: flex; align-items: center; gap: 10px; height: 20px; padding: 0 6px;

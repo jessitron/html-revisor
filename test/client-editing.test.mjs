@@ -37,7 +37,7 @@ test('a text scope says Text and ⌘/ markdown; ⌘/ puts its markdown in the pa
     const tab = await openTab(s, 'page.html', { mode: 'edit' });
     tab.open('p');
     const p = tab.el('p');
-    assert.deepEqual(said(tab), ['Text', '⌘/ markdown']);
+    assert.deepEqual(said(tab), ['Text', '⌘/ markdown', '⌘\\']);
     assert.equal(tag(tab).getAttribute('data-for'), tab.idOf('p'));
 
     assert.ok(press(tab, p, '/', { metaKey: true }));
@@ -45,13 +45,13 @@ test('a text scope says Text and ⌘/ markdown; ⌘/ puts its markdown in the pa
     assert.ok(field, 'the markdown is in the page');
     assert.ok(tab.document.activeElement === field, 'focus in the markdown');
     assert.ok(tab.tucked(), 'the edit goes on');
-    assert.deepEqual(said(tab), ['Markdown', '⌘/ text']);
+    assert.deepEqual(said(tab), ['Markdown', '⌘/ text', '⌘\\']);
 
     tab.type('First *paragraph*', field);
     assert.ok(press(tab, field, '/', { metaKey: true }));
     assert.ok(!inPage(tab));
     assert.ok(tab.tucked(), 'the edit goes on');
-    assert.deepEqual(said(tab), ['Text', '⌘/ markdown']);
+    assert.deepEqual(said(tab), ['Text', '⌘/ markdown', '⌘\\']);
     await until(() => tab.el('p em'));
     const now = tab.el('p');
     assert.equal(now.getAttribute(EDITABLE), 'plaintext-only', 'its text is in place');
@@ -85,11 +85,11 @@ test('a click on the key switches, as ⌘/ does', () =>
     tab.open('p');
     tab.click(switchKey(tab));
     assert.ok(inPage(tab));
-    assert.deepEqual(said(tab), ['Markdown', '⌘/ text']);
+    assert.deepEqual(said(tab), ['Markdown', '⌘/ text', '⌘\\']);
     tab.click(switchKey(tab));
     assert.ok(!inPage(tab));
     assert.ok(tab.tucked());
-    assert.deepEqual(said(tab), ['Text', '⌘/ markdown']);
+    assert.deepEqual(said(tab), ['Text', '⌘/ markdown', '⌘\\']);
     tab.close();
   }));
 
@@ -99,7 +99,7 @@ test('a scope that holds blocks edits as markdown alone: no key, ⌘/ keeps it, 
     tab.open('ul');
     const field = inPage(tab);
     assert.ok(field);
-    assert.deepEqual(said(tab), ['Markdown']);
+    assert.deepEqual(said(tab), ['Markdown', '⌘\\']);
     assert.ok(press(tab, field, '/', { metaKey: true }), 'the field takes ⌘/');
     assert.ok(inPage(tab) === field, 'the markdown stays');
     assert.ok(tab.tucked(), 'the edit goes on');
@@ -110,19 +110,36 @@ test('a scope that holds blocks edits as markdown alone: no key, ⌘/ keeps it, 
     tab.close();
   }));
 
-test('directive mode wears no tag; the pencil\'s box in edit mode keeps the tag, and ⌘/ works from it', () =>
+test('directive mode wears no tag; ⌘\\ to edit mode puts it back, and ⌘/ works from it', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
     tab.open('p');
     assert.ok(!tag(tab) || tag(tab).hidden, 'directive mode edits nothing');
     tab.edit('p');
-    assert.ok(tab.box(), 'the box in sight');
-    assert.deepEqual(said(tab), ['Text', '⌘/ markdown']);
+    assert.ok(tab.tucked(), 'the box tucked');
+    assert.deepEqual(said(tab), ['Text', '⌘/ markdown', '⌘\\']);
     tab.edit('ul');
     assert.ok(inPage(tab));
-    assert.deepEqual(said(tab), ['Markdown']);
-    press(tab, tab.field(), '/', { metaKey: true });
+    assert.deepEqual(said(tab), ['Markdown', '⌘\\']);
+    press(tab, inPage(tab), '/', { metaKey: true });
     assert.ok(inPage(tab), 'the markdown stays');
+    tab.close();
+  }));
+
+test('the tag\'s pencil is ⌘\\: titled, it takes you to directive mode, the box in sight on the scope, focus in the directive', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html', { mode: 'edit' });
+    tab.open('p');
+    const pencil = tag(tab).querySelector('.hrv-to-directive');
+    assert.ok(pencil.querySelector('.hrv-icon'), 'the pencil the markers wear');
+    assert.equal(pencil.title, 'Leave a directive (⌘\\)');
+    assert.ok(tab.marker('p') === null, 'no pencil marker beside the scope you edit');
+    tab.click(pencil);
+    assert.equal(tab.mode(), 'directive mode');
+    assert.ok(tab.box(), 'the box in sight');
+    assert.match(tab.box().querySelector('.hrv-what').textContent, /^p /, 'on the paragraph');
+    assert.ok(tab.document.activeElement === tab.field(), 'focus in the directive');
+    assert.ok(tag(tab).hidden, 'directive mode wears no tag');
     tab.close();
   }));
 
@@ -131,10 +148,10 @@ test('a table cell edits its text in place, and switches to its markdown and bac
     const tab = await openTab(s, 'demo.html', { mode: 'edit' });
     tab.open('td');
     assert.equal(tab.el('td').getAttribute(EDITABLE), 'plaintext-only');
-    assert.deepEqual(said(tab), ['Text', '⌘/ markdown']);
+    assert.deepEqual(said(tab), ['Text', '⌘/ markdown', '⌘\\']);
     press(tab, tab.el('td'), '/', { metaKey: true });
     assert.ok(inPage(tab));
-    assert.deepEqual(said(tab), ['Markdown', '⌘/ text']);
+    assert.deepEqual(said(tab), ['Markdown', '⌘/ text', '⌘\\']);
     press(tab, inPage(tab), '/', { metaKey: true });
     assert.ok(!inPage(tab));
     assert.equal(tab.el('td').getAttribute(EDITABLE), 'plaintext-only');
@@ -146,7 +163,7 @@ test('an svg label says Text, with no key; an image in its popover wears no tag'
     s.write('svg.html', '<p>x</p><svg viewBox="0 0 100 40"><text x="10" y="20">Ingest</text></svg><p><img src="pic.svg" alt="a drawing"></p>');
     const tab = await openTab(s, 'svg.html', { mode: 'edit' });
     tab.open('text');
-    assert.deepEqual(said(tab), ['Text']);
+    assert.deepEqual(said(tab), ['Text', '⌘\\']);
     tab.open('img');
     assert.ok(tab.layer.querySelector('.hrv-image-ask'), 'the popover');
     assert.ok(tag(tab).hidden, 'no tag');

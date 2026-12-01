@@ -35,7 +35,7 @@ test('the box open on a text scope puts its text in place; a list, an image, or 
     tab.edit('p');
     const p = tab.el('p');
     assert.equal(p.getAttribute(EDITABLE), 'plaintext-only');
-    assert.ok(!tab.box().querySelector('textarea.hrv-text'), 'the box holds no markdown field');
+    assert.ok(!tab.tucked().querySelector('textarea.hrv-text'), 'the box holds no markdown field');
     tab.edit('ul');
     assert.equal(p.hasAttribute(EDITABLE), false, 'one element at a time');
     assert.equal(tab.el('ul').hasAttribute(EDITABLE), false, 'a list holds blocks: it edits as markdown');
@@ -95,13 +95,13 @@ test('a click in the text keeps the box where it is; a link there goes nowhere',
     s.write('link.html', '<p>see <a href="other.html">the other page</a> now</p><p>next</p>');
     const tab = await openTab(s, 'link.html');
     tab.edit('p');
-    const box = tab.box();
+    const box = tab.tucked();
     const link = tab.el('a');
     const click = new tab.window.Event('click', { bubbles: true, cancelable: true });
     link.dispatchEvent(click);
-    assert.ok(tab.box() === box, 'the same box, on the paragraph');
+    assert.ok(tab.tucked() === box, 'the same box, on the paragraph');
     assert.ok(click.defaultPrevented, 'the link doesn\'t go');
-    assert.match(tab.box().querySelector('.hrv-what').textContent, /^p /);
+    assert.match(tab.tucked().querySelector('.hrv-what').textContent, /^p /);
     tab.close();
   }));
 

@@ -16,7 +16,7 @@
   var markers = {};         // id -> marker element
   var box = null;           // the open directive box, if any
   var boxId = null;         // id of the element the open box is for
-  var boxTucked = false;    // the open box is out of sight: you edit its element in edit mode, and its pencil shows it
+  var boxTucked = false;    // the open box is out of sight: you edit its element in edit mode, and ⌘\ shows it
   var boxOpened = null;     // what the open box opened with: {session, directive}
   var boxSent = '';         // the open turn the box opened on: sent, so it shows in the thread, and the field adds to it
   var saveTimer = null;
@@ -216,7 +216,7 @@
   var hovered = null;
   var flashed = null;       // the element the docket just stepped to; its marks show for a moment
   // The mode: edit mode, where a page opens, or directive mode. In edit mode a click on an
-  // editable scope edits it, and its pencil opens the directive box; in directive mode a click
+  // editable scope edits it, and its tag's ✎ ⌘\ switches to directive mode; in directive mode a click
   // opens the box on any scope (setDirecting).
   var directing = false;
   var hoverCrop = makeCrop('hrv-crop');
@@ -624,11 +624,10 @@
   }
 
   // Make the marker match the thread: a pencil, or a bubble for a new reply.
-  // A marker added or removed can move the others.
-  // The scope you edit in edit mode wears the pencil too, directive or not: the box is tucked
-  // away, and the pencil brings it out.
+  // A marker added or removed can move the others. In edit mode a click on one is ⌘\ on its
+  // element: directive mode, its box in sight, focus in the directive.
   function syncMarker(id) {
-    if (hasThread(id) || (boxTucked && id === boxId)) {
+    if (hasThread(id)) {
       var marker = markers[id];
       if (!marker) {
         marker = document.createElement('div');
@@ -642,6 +641,7 @@
           e.stopPropagation();
           hideTip();
           current = id;
+          if (!directing) setDirecting(true);
           openBox(id);
         });
         marker.addEventListener('mouseenter', function () { showTip(id); });
@@ -653,8 +653,7 @@
       marker.classList.toggle('hrv-answered', fresh);
       marker.classList.toggle('hrv-working', working);
       var said = lastSaid(id);
-      marker.setAttribute('aria-label', said ? (fresh ? 'New reply: ' : working ? 'Agent working on: ' : '') + said.text : 'Leave a directive');
-      marker.title = said ? '' : 'Leave a directive';
+      marker.setAttribute('aria-label', said ? (fresh ? 'New reply: ' : working ? 'Agent working on: ' : '') + said.text : 'Directive');
     } else if (markers[id]) {
       markers[id].remove();
       delete markers[id];
@@ -771,7 +770,7 @@
     docketMsg.textContent = problem || '';
     docketMain.title = directing
       ? 'Directive mode: a click leaves a directive. Click, ' + modeKey() + ', or m, for edit mode'
-      : 'Edit mode: a click edits, and the pencil leaves a directive. Click, ' + modeKey() + ', or m, for directive mode';
+      : 'Edit mode: a click edits. Click, ' + modeKey() + ', or m, for directive mode';
     docket.className = 'hrv-docket' + (n === 0 ? ' hrv-none' : '') + (r > 0 || c > 0 ? ' hrv-stacked' : '') +
       (r > 0 ? ' hrv-replying' : '') + (c > 0 ? ' hrv-changing' : '') +
       (directing ? ' hrv-directing' : '') + (problem ? ' hrv-error' : '') + (arrived ? ' hrv-arrived' : '');
@@ -877,7 +876,7 @@
   // same box session, so the directive in it and the edits made stay one Done. To directive
   // mode: the element leaves its editing state, its last edit saved, and the box shows beside
   // it, focus in the directive. To edit mode: the element goes into its editing state, as a
-  // click would put it, and the box tucks behind its pencil; an element with no editing state
+  // click would put it, and the box tucks out of sight; an element with no editing state
   // keeps its box in sight. The cursor rule is the one place the mode reaches the page: an
   // attribute on the html element.
   var EDIT_MODE = 'edit mode', DIRECTIVE_MODE = 'directive mode';
@@ -1076,7 +1075,6 @@
   // ---- saving ----
 
   // The docket counts open threads: a directive, or turns the agent answered.
-  // The pencil on a scope you edit is a marker with no thread: it counts for nothing.
   function directiveCount() {
     return Object.keys(markers).filter(hasThread).length;
   }
@@ -1242,7 +1240,7 @@
     if (threads[from] && !threads[to]) threads[to] = threads[from];
     delete directives[from];
     delete threads[from];
-    if (boxId === from) boxId = to;   // before the markers: a tucked box's pencil goes with it
+    if (boxId === from) boxId = to;
     syncMarker(from);
     syncMarker(to);
     if (from in edits) edits[to] = edits[from];
@@ -1970,12 +1968,29 @@
   }
 
   // ---- the editing tag ----
-  // The scope the open box is for wears a tag above its top-left corner, over its pencil: how
-  // you edit it, "Text" (in place, or an svg label's field) or "Markdown" (in the page), then
-  // the key that switches, "⌘/ markdown" or "⌘/ text", when it can. A click on the key switches
-  // too. Revert sits at its end, once the scope differs from its last commit. An image in its
-  // popover, an svg <text> that can't hold the field, or any scope in directive mode, which
-  // edits nothing, shows no tag.
+  // The pencil the markers wear, then ⌘\: a click is ⌘\, directive mode with the box in sight.
+  // Focus stays in what you edit until the switch takes it, so a field's blur closes nothing.
+  function toDirectiveButton() {
+    var b = button();
+    b.className = 'hrv-btn hrv-quiet hrv-to-directive';
+    b.title = 'Leave a directive (' + modeKey() + ')';
+    b.appendChild(icon());
+    b.appendChild(document.createTextNode(modeKey()));
+    b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setDirecting(true);
+    });
+    return b;
+  }
+
+  // The scope the open box is for wears a tag above its top-left corner: how you edit it,
+  // "Text" (in place, or an svg label's field) or "Markdown" (in the page), then the key that
+  // switches, "⌘/ markdown" or "⌘/ text", when it can, then the pencil and ⌘\, which leaves a
+  // directive: directive mode. A click on either key does what it does. Revert sits at its end,
+  // once the scope differs from its last commit. An image in its popover, which holds the
+  // pencil and ⌘\ itself, an svg <text> that can't hold the field, or any scope in directive
+  // mode, which edits nothing, shows no tag.
   function editingTag() {
     var tag = document.createElement('div');
     tag.className = 'hrv-editing';
@@ -1987,6 +2002,7 @@
       e.stopPropagation();
       switchPlace();
     });
+    var directive = toDirectiveButton();
     var revertButton = button();
     revertButton.className = 'hrv-btn hrv-quiet';
     revertButton.textContent = 'Revert';
@@ -2001,6 +2017,7 @@
     });
     tag.appendChild(mode);
     tag.appendChild(key);
+    tag.appendChild(directive);
     tag.appendChild(revertButton);
     tag.hrvMode = mode;
     tag.hrvKey = key;
@@ -2062,7 +2079,7 @@
   // contenteditable="plaintext-only", so the browser keeps the caret, selection, undo,
   // spellcheck, and IME, pastes plain text, and leaves the inline markup alone. In edit mode the
   // click opens the box tucked away and puts the caret where it landed (openBox's at); the
-  // scope's pencil shows the box, and the text stays in place. Directive mode edits nothing: the
+  // tag's ✎ ⌘\ shows the box in directive mode. Directive mode edits nothing: the
   // box shows, the directive takes focus, and the text stays as it was. A click in the text
   // moves the caret, and the box stays. Each edit saves the element's inner HTML (an html PUT),
   // which the server cleans (domain/html-edits.mjs). Enter adds no line, but in a pre. ⌘/ puts
@@ -2368,8 +2385,8 @@
   // An image: a popover under it holds its alt and src. A label: a field laid over it at its
   // drawn size, in its font, aligned as its text-anchor says, and the label hides under it, so
   // you type into the drawing. Enter saves and closes the box, a click away saves and closes it
-  // too, and Escape closes it with the element as it was. The pencil saves what the field holds
-  // and shows the box. An image saves through the attributes PUT; a label through the html PUT,
+  // too, and Escape closes it with the element as it was. ⌘\, or the ✎ ⌘\ on the label's tag or
+  // in the image's popover, saves what the field holds and shows the box. An image saves through the attributes PUT; a label through the html PUT,
   // its text escaped, as text edited in place does.
   var ask = null;           // {holder, commit}: the field an image or a label edits in, while it shows
   var RELABEL = 'data-hrv-relabel';   // on the label a field lies over; client.css hides it
@@ -2432,6 +2449,10 @@
       askKeys(holder, input);
       inputs[f[0]] = input;
     });
+    var foot = document.createElement('div');
+    foot.className = 'hrv-ask-foot';
+    foot.appendChild(toDirectiveButton());
+    holder.appendChild(foot);
     ask = { holder: holder, commit: function () {
       var id = boxId, img = elementFor(id), changed = {}, any = false;
       dropAsk();
@@ -2869,11 +2890,11 @@
   // tucked: edit mode's click on an editable scope. The box opens out of sight, its session
   // running, and the scope is in its editing state: a text scope's text in place with the caret
   // where the click landed (at, {x, y}), any other scope's markdown in the page. The scope's
-  // pencil shows the box. Otherwise focus goes to the directive.
+  // tag's ✎ ⌘\ shows the box, in directive mode. Otherwise focus goes to the directive.
+  // Open on the same element, a tucked box stays tucked, and the edit goes on.
   function openBox(id, hit, at, tucked) {
     if (box && boxId === id) {
-      if (boxTucked) showTucked();
-      box.querySelector('textarea.hrv-directive').focus();
+      if (!boxTucked) box.querySelector('textarea.hrv-directive').focus();
       return;
     }
     closeBox('open other');
@@ -3053,7 +3074,7 @@
     layer.appendChild(box);
     applyBoxSize();
     if (thread) thread.scrollTop = thread.scrollHeight;
-    syncMarker(id);   // open, the marker is the pencil: you're writing, or it shows the tucked box
+    syncMarker(id);   // open, the marker is the pencil: you're writing
     // The box's height changes as its fields grow; placement measures it each time.
     if (window.ResizeObserver) new ResizeObserver(schedulePosition).observe(box);
     fieldTyped = false;
@@ -3069,16 +3090,6 @@
     }
     ta.focus({ preventScroll: true });
     ta.setSelectionRange(ta.value.length, ta.value.length);
-  }
-
-  // The pencil on the scope you edit brings its box into sight, beside it. What you edit stays
-  // where it is: the text in place, or the markdown in the page.
-  function showTucked() {
-    if (ask) ask.commit();   // an image's or a label's field saves and goes as the box shows
-    boxTucked = false;
-    box.classList.remove('hrv-tucked');
-    syncMarker(boxId);
-    positionBox();
   }
 
   // A field's label line: its name, then its actions at the right.
