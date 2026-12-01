@@ -82,3 +82,18 @@ for (const [what, selector] of [['a long paragraph', 'p#long'], ['a long cell', 
       }
     }));
 }
+
+// A heading's markdown is its text, so the field and the text in place would look alike but
+// for the tag. The field wears a tint of its own.
+browserTest('a plain heading looks different with its markdown in the page than with its text in place', () =>
+  withBrowser(async ({ page, s }) => {
+    await open(page, s, 'switching.html');
+    const id = await idOf(page, 'section.part:nth-of-type(2) h2');
+    await clickId(page, id);
+    await textInPlace(page, id);
+    const text = await look(page, sel(id));
+    await page.keyboard.press('Meta+/');
+    const f = await fieldShows(page, 'A table');
+    assert.notEqual(f.background, text.background, `the field's background differs from the text's: ${f.background}`);
+    assert.notEqual(f.background, 'rgba(0, 0, 0, 0)', 'the field is tinted');
+  }));
