@@ -90,6 +90,7 @@
           <tr data-hrv="44">
             <td data-hrv="45">What an edit in place saves</td>
             <td data-hrv="46">
+              <!-- @AI: it's quite good that this switches to markdown. It is odd that the shape of the box changes, leading to layout shifts - - it isn't weird that the text would change length, that's inevitable. But the padding shifts? and then there's a gap between the editing box and the edge of the td that wasn't there in text mode? -->
               The element's inner HTML, through an allowlist on the server (<code>cleanEdit</code> in <code>domain/html-edits.mjs</code>): <code>b</code> and <code>i</code> become <code>strong</code> and <code>em</code>; a block the browser made gives up its tag, and a <code>&lt;br&gt;</code> stands where it began; on an element without an ID, <code>style</code> comes off, and a bare <code>span</code> or a <code>font</code> gives up its tag; trailing <code>&lt;br&gt;</code>s and edge whitespace go; an <code>&amp;nbsp;</code> beside whitespace or at a line's edge becomes a space, and one between two words stays. In a <code>pre</code>, a <code>&lt;br&gt;</code> is a newline and <code>&amp;nbsp;</code> stays. The scope keeps its tag, attributes, ID, and directive, and an element inside that keeps its ID keeps the file's attributes. Blank text saves nothing.
             </td>
             <td data-hrv="47" data-no-revise><code>test/html-edits.test.mjs</code></td>
