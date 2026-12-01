@@ -670,8 +670,8 @@
 
   // Bottom right of the window. It counts the directives, steps through them in document order,
   // and holds a save error or the stale-file warning. Rows below it count new replies and
-  // changes (the notices). It names the mode and the key that switches it, ⌘\, and its icon
-  // and count switch it, as ⌘\ and m do.
+  // changes (the notices). It names the mode and the key that switches it, ⌘\, and a click on
+  // its first row switches it, as ⌘\ and m do. A click on a row below goes to that row's first.
   var current = null;       // id of the element last stepped to or clicked
   var problem = null;       // the save error or stale warning the docket shows, if any
   var flashTimer = null;
@@ -698,7 +698,7 @@
   docket.appendChild(stepButton('↑', 'Previous directive (⌥↑)', -1));
   docket.appendChild(stepButton('↓', 'Next directive (⌥↓)', 1));
   // The second row counts new replies, threads where the agent spoke last, and steps through
-  // them. It shows only when there is one.
+  // them. A click on it goes to the first. It shows only when there is one.
   var repliesMain = document.createElement('div');
   repliesMain.className = 'hrv-docket-main hrv-row2';
   var replyIcon = document.createElement('span');
@@ -706,7 +706,11 @@
   var repliesCount = document.createElement('span');
   repliesMain.appendChild(replyIcon);
   repliesMain.appendChild(repliesCount);
-  repliesMain.addEventListener('click', function () { setDirecting(!directing); });
+  repliesMain.title = 'First new reply';
+  repliesMain.addEventListener('click', function () {
+    current = null;
+    step(1, isNewReply);
+  });
   docket.appendChild(repliesMain);
   docket.appendChild(stepButton('↑', 'Previous new reply', -1, isNewReply)).classList.add('hrv-row2');
   docket.appendChild(stepButton('↓', 'Next new reply', 1, isNewReply)).classList.add('hrv-row2');
@@ -759,7 +763,7 @@
     repliesCount.textContent = r + (r === 1 ? ' new reply' : ' new replies');
     changesCount.textContent = c + (c === 1 ? ' change' : ' changes');
     docketMsg.textContent = problem || '';
-    docketMain.title = repliesMain.title = directing
+    docketMain.title = directing
       ? 'Directive mode: a click leaves a directive. Click, ' + modeKey() + ', or m, for edit mode'
       : 'Edit mode: a click edits, and the pencil leaves a directive. Click, ' + modeKey() + ', or m, for directive mode';
     docket.className = 'hrv-docket' + (n === 0 ? ' hrv-none' : '') + (r > 0 || c > 0 ? ' hrv-stacked' : '') +

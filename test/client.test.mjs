@@ -212,6 +212,12 @@ test('the docket counts new replies in a second row, steps through them, and rin
     assert.equal(tab.steppedTo(), 'h1', 'wraps around');
     tab.click(up);
     assert.equal(tab.steppedTo(), 'li');
+    const row = tab.layer.querySelector('.hrv-docket-main.hrv-row2');
+    assert.equal(row.title, 'First new reply');
+    const mode = tab.mode();
+    tab.click(row);
+    assert.equal(tab.steppedTo(), 'h1', 'a click on the row: the first new reply');
+    assert.equal(tab.mode(), mode, 'the mode stays');
     await until(() => !tab.docket().classList.contains('hrv-arrived'), 3000);
     tab.open('li');
     tab.type('thanks');
