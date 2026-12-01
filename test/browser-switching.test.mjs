@@ -39,11 +39,11 @@ for (const mode of ['edit', 'directive']) {
       const after = await look(page, 'section.part:nth-of-type(2) > p:last-of-type');
       await clickId(page, id);
       await textInPlace(page, id, mode === 'edit' ? sel(id) : 'textarea.hrv-directive');
+      const cell = await look(page, sel(id));
       await page.keyboard.press('Meta+/');
       const f = await fieldShows(page, 'One whose text edits in place: a `p` or a `td`, holding phrasing alone.');
       assert.ok(await page.evaluate((s) => !!document.querySelector(s).closest('td'), FIELD), 'the field sits in the cell');
-      const cell = await look(page, sel(id));
-      assert.ok(Math.abs(f.rect.x - cell.rect.x) < 20 && f.rect.right <= cell.rect.right + 1, 'the field sits inside the cell');
+      assert.ok(f.rect.x >= cell.rect.x && f.rect.right <= cell.rect.right + 1, `the field sits where the cell was: ${JSON.stringify([f.rect, cell.rect])}`);
       const table2 = await look(page, 'table');
       assert.ok(Math.abs(table2.rect.width - table.rect.width) <= 4, `the table keeps its width: ${table.rect.width} → ${table2.rect.width}`);
       const after2 = await look(page, 'section.part:nth-of-type(2) > p:last-of-type');
@@ -61,5 +61,22 @@ for (const mode of ['edit', 'directive']) {
       assert.match(await page.locator(sel(id)).innerText(), /More\./, 'the cell shows the save');
       await page.keyboard.press('Escape');
       assert.equal(await page.evaluate((s) => document.querySelector(s).hasAttribute('contenteditable'), sel(id)), false, 'Esc ends the edit');
+    }));
+}
+
+// The formatter breaks a long paragraph or cell onto lines of its own, indented. Chrome edits a
+// contenteditable element with white-space: pre-wrap, and those breaks would show.
+for (const [what, selector] of [['a long paragraph', 'p#long'], ['a long cell', 'td#rich']]) {
+  browserTest(`${what} keeps its size and place when its text goes in place`, () =>
+    withBrowser(async ({ page, s }) => {
+      await open(page, s, 'switching.html');
+      const id = await idOf(page, selector);
+      const before = await look(page, sel(id));
+      await clickId(page, id);
+      await textInPlace(page, id);
+      const now = await look(page, sel(id));
+      for (const k of ['x', 'y', 'width', 'height']) {
+        assert.ok(Math.abs(now.rect[k] - before.rect[k]) <= 2, `its ${k} holds: ${JSON.stringify([before.rect, now.rect])}`);
+      }
     }));
 }
