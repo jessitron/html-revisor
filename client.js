@@ -1974,9 +1974,44 @@
       dropLinkAsk();
     }
     textEl = want;
-    if (want && want.getAttribute('contenteditable') !== 'plaintext-only') want.setAttribute('contenteditable', 'plaintext-only');
+    if (want && want.getAttribute('contenteditable') !== 'plaintext-only') {
+      if (want.localName !== 'pre') collapseSpace(want);
+      want.setAttribute('contenteditable', 'plaintext-only');
+    }
     takeHeld();
     syncEditing();
+  }
+
+  // Chrome edits a plaintext-only element with white-space: pre-wrap, whatever the page says, so
+  // the line breaks and indents the formatter puts in a long paragraph would show. Its text
+  // takes the shape the page showed: each run of whitespace one space, none at its ends. The
+  // element looks the same, and the server trims a save's edges as it is.
+  function collapseSpace(el) {
+    var walker = document.createTreeWalker(el, 5);   // NodeFilter.SHOW_ELEMENT | SHOW_TEXT
+    var nodes = [];
+    for (var n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n);
+    // A line's start, or a space just shown, swallows the next space; text, an image, or any
+    // other element with a box of its own doesn't. An element that wraps text is neither.
+    var edge = function (node) {
+      return node.nodeType === 1 && node.localName === 'br' ? true : node.nodeType === 1 && !node.firstChild ? false : null;
+    };
+    var swallow = true;
+    nodes.forEach(function (node) {
+      var e = edge(node);
+      if (e !== null) { swallow = e; return; }
+      if (node.nodeType !== 3) return;
+      var data = node.data.replace(SPACE, ' ');
+      if (swallow && data.charAt(0) === ' ') data = data.slice(1);
+      if (data) swallow = data.charAt(data.length - 1) === ' ';
+      if (data !== node.data) node.data = data;
+    });
+    for (var i = nodes.length - 1; i >= 0; i--) {
+      var node = nodes[i], e2 = edge(node);
+      if (e2 === false) break;   // a space before an image at the end shows
+      if (e2 === true || node.nodeType !== 3 || !node.data) continue;
+      if (node.data.charAt(node.data.length - 1) === ' ') node.data = node.data.slice(0, -1);
+      break;
+    }
   }
 
   function takeHeld() {
