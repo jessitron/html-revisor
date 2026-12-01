@@ -711,7 +711,7 @@
   docket.appendChild(stepButton('↑', 'Previous new reply', -1, isNewReply)).classList.add('hrv-row2');
   docket.appendChild(stepButton('↓', 'Next new reply', 1, isNewReply)).classList.add('hrv-row2');
   // The third row counts the notices, content changed since you last saw it, steps through
-  // them, and acks them all with its check. It shows only when there is one.
+  // them, goes to the first on a click, and acks them all with its check. It shows only when there is one.
   var changesMain = document.createElement('div');
   changesMain.className = 'hrv-docket-main hrv-row3';
   var changesIcon = document.createElement('span');
@@ -727,7 +727,8 @@
   changesMain.appendChild(changesIcon);
   changesMain.appendChild(changesCount);
   changesMain.appendChild(seenAll);
-  changesMain.addEventListener('click', function () { setDirecting(!directing); });
+  changesMain.title = 'First change (c)';
+  changesMain.addEventListener('click', firstChange);
   docket.appendChild(changesMain);
   docket.appendChild(stepButton('↑', 'Previous change', -1, null, noticeElements)).classList.add('hrv-row3');
   docket.appendChild(stepButton('↓', 'Next change', 1, null, noticeElements)).classList.add('hrv-row3');
@@ -758,7 +759,7 @@
     repliesCount.textContent = r + (r === 1 ? ' new reply' : ' new replies');
     changesCount.textContent = c + (c === 1 ? ' change' : ' changes');
     docketMsg.textContent = problem || '';
-    docketMain.title = repliesMain.title = changesMain.title = directing
+    docketMain.title = repliesMain.title = directing
       ? 'Directive mode: a click leaves a directive. Click, ' + modeKey() + ', or m, for edit mode'
       : 'Edit mode: a click edits, and the pencil leaves a directive. Click, ' + modeKey() + ', or m, for directive mode';
     docket.className = 'hrv-docket' + (n === 0 ? ' hrv-none' : '') + (r > 0 || c > 0 ? ' hrv-stacked' : '') +
@@ -949,15 +950,22 @@
     step(e.key === 'ArrowDown' ? 1 : -1);
   });
 
-  // Flipping through changes: a click on the changes row's arrows, or c, starts it. Then ↓ and n
+  // Flipping through changes: a click on the changes row or its arrows, or c, starts it. Then ↓ and n
   // go to the next change, ↑ and p to the previous, space takes the mark off, and Enter takes it
   // off and goes to the next. Escape, a click anywhere else, or no changes left ends it, and the
   // page has its keys back. With no box open, c starts at the first change and d steps to the
   // next directive. None of these with a modifier held, or while you type in the page.
   var flipping = false;
   document.addEventListener('click', function (e) {
-    if (!(e.target instanceof Element && e.target.closest('.hrv-step.hrv-row3'))) flipping = false;
+    if (!(e.target instanceof Element && e.target.closest('.hrv-row3'))) flipping = false;
   }, true);
+
+  // c, or a click on the changes row: the first change, and flipping starts.
+  function firstChange() {
+    flipping = true;
+    current = null;
+    step(1, null, noticeElements);
+  }
 
   document.addEventListener('keydown', function (e) {
     if (box || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -967,9 +975,7 @@
     if (!changes) flipping = false;
     var key = e.key;
     if (key === 'c' && changes) {
-      flipping = true;
-      current = null;
-      step(1, null, noticeElements);
+      firstChange();
     } else if (key === 'd' && directiveCount() > 0) {
       flipping = false;
       step(1);
