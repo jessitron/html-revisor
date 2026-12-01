@@ -1778,8 +1778,15 @@
     return e.key === '/' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
   }
 
-  function canGoInPage(el) {
-    return !!el && !el.closest('svg') && el.localName !== 'td' && el.localName !== 'th';
+  // The editable scope's markdown can go in the page, and whether it switches there and back
+  // with its text in place. The rules are markdownInPage and switchesPlace in domain/scopes.mjs.
+  function canGoInPage(id) {
+    var el = elementFor(id);
+    return !!el && isScope(id) && !el.closest('svg') && !noRevise(el) && el.localName !== 'td' && el.localName !== 'th';
+  }
+
+  function canSwitch(id) {
+    return isTextScope(id) && canGoInPage(id);
   }
 
   // Where the box's element shows: the field, while it stands in for the element.
@@ -1795,7 +1802,7 @@
       leavePage();
     } else {
       var el = elementFor(boxId);
-      if (!canGoInPage(el)) return;
+      if (!canGoInPage(boxId)) return;
       wearElement(field, el);
       field.id = 'hrv-in-page';
       inPage = true;
@@ -1899,15 +1906,14 @@
     var tag = box && box.hrvEditing;
     if (!tag) return;
     var c = box.hrvContent;
-    var el = elementFor(boxId);
     var label = !!ask && isLabel(boxId);
     var mode = inPage ? MARKDOWN : textEl || label ? TEXT : '';
-    var canSwitch = !!c && (inPage ? isTextScope(boxId) : !ask && canGoInPage(el));
+    var switches = !!c && (inPage ? isTextScope(boxId) : !ask && canGoInPage(boxId));
     tag.setAttribute('data-for', boxId);
-    tag.hidden = !mode && !canSwitch;
+    tag.hidden = !mode && !switches;
     tag.hrvMode.textContent = mode;
     tag.hrvMode.hidden = !mode;
-    tag.hrvKey.hidden = !canSwitch;
+    tag.hrvKey.hidden = !switches;
     tag.hrvKey.textContent = PLACE_KEY + ' ' + (inPage ? 'text' : 'markdown');
     tag.hrvKey.title = inPage ? 'Edit its text in place' : 'Edit its markdown in the page';
     tag.hrvRevert.hidden = tag.hidden || !c || typeof committed[boxId] !== 'string' || c.field.value === committed[boxId];
@@ -3036,7 +3042,7 @@
       if (isTextScope(id)) return id;
     }
     var own = el.getAttribute('data-hrv');
-    return isScope(own) && canGoInPage(el) ? own : null;
+    return canGoInPage(own) ? own : null;
   }
 
   // Capture phase on document, so page handlers and link navigation lose.
@@ -3070,6 +3076,10 @@
     current = edit || hit;
     openBox(current, hit, { x: e.clientX, y: e.clientY }, !!edit);
   }, true);
+
+  // The scope rules this script holds a copy of, for the tab test that holds them to the
+  // domain's (client-scope-rules.test.mjs), until the server tells the tab.
+  layer.hrvRules = { editable: isScope, textScope: isTextScope, markdownInPage: canGoInPage, switchesPlace: canSwitch };
 
   // ---- start ----
 

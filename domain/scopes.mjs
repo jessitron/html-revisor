@@ -101,6 +101,24 @@ export function textScope(el) {
   return true;
 }
 
+// ---- Where an editable scope edits ---------------------------------------
+
+// These answer for an editable scope: an element scopeElements finds, under the 4 KB limit, not
+// body. client.js holds the same rules (isTextScope, canGoInPage, canSwitch), and a tab test
+// holds the two copies to the same answers.
+
+// Its markdown can go in the page: ⌘/ puts the markdown field where the element sits, and the
+// element hides. A table row can't hold the field beside a cell, and an svg's insides can't hold
+// one at all: a cell's text edits in place, and an svg label's in a field over it.
+export function markdownInPage(el) {
+  return editable(el) && !el.closest('svg') && !noRevise(el) && el.localName !== 'td' && el.localName !== 'th';
+}
+
+// It switches between its text in place and its markdown in the page, both ways, and the edit goes on.
+export function switchesPlace(el) {
+  return textScope(el) && markdownInPage(el);
+}
+
 const phrasingOnly = (el) =>
   [...el.querySelectorAll('*')].every((d) => !BLOCK.has(d.localName) && (!NONPROSE.has(d.localName) || d.localName === 'img'));
 
