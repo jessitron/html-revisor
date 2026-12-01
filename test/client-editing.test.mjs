@@ -110,17 +110,17 @@ test('a scope that holds blocks edits as markdown alone: no key, ⌘/ keeps it, 
     tab.close();
   }));
 
-test('in directive mode the box shows; a text scope wears the tag, and another scope the key alone until ⌘/', () =>
+test('directive mode wears no tag; the pencil\'s box in edit mode keeps the tag, and ⌘/ works from it', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
     tab.open('p');
+    assert.ok(!tag(tab) || tag(tab).hidden, 'directive mode edits nothing');
+    tab.edit('p');
+    assert.ok(tab.box(), 'the box in sight');
     assert.deepEqual(said(tab), ['Text', '⌘/ markdown']);
-    tab.open('ul');
-    assert.deepEqual(said(tab), ['⌘/ markdown']);
-    press(tab, tab.field(), '/', { metaKey: true });
+    tab.edit('ul');
     assert.ok(inPage(tab));
     assert.deepEqual(said(tab), ['Markdown']);
-    assert.ok(tab.box(), 'the box stays');
     press(tab, tab.field(), '/', { metaKey: true });
     assert.ok(inPage(tab), 'the markdown stays');
     tab.close();

@@ -320,6 +320,8 @@ td#hrv-stand-in, th#hrv-stand-in { padding: 0 !important; }
 /* The mode, after the count, quieter: "edit mode" or "directive mode". */
 :is(#hrv-layer, .hrv-layer) .hrv-mode { color: var(--hrv-muted); }
 :is(#hrv-layer, .hrv-layer) .hrv-mode::before { content: "· "; }
+/* The key that switches the mode from anywhere, after it, quieter still: ⌘\. */
+:is(#hrv-layer, .hrv-layer) .hrv-mode-key { font: inherit; font-size: 11px; color: var(--hrv-muted); opacity: 0.8; }
 /* The second row: new replies, threads where the agent spoke last, with the bubble and its own
    arrows. The third: changes, the notices, with green crop marks for an icon, a check that acks
    them all, and its own arrows. A row with none hides, and the docket is one row. Stacked, the

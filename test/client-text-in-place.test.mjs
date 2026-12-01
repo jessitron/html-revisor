@@ -32,18 +32,18 @@ const inPage = (tab) => tab.document.getElementById('hrv-in-page');
 test('the box open on a text scope puts its text in place; a list, an image, or a closed box does not', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
-    tab.open('p');
+    tab.edit('p');
     const p = tab.el('p');
     assert.equal(p.getAttribute(EDITABLE), 'plaintext-only');
     assert.ok(!tab.box().querySelector('textarea.hrv-text'), 'the box holds no markdown field');
-    tab.open('ul');
+    tab.edit('ul');
     assert.equal(p.hasAttribute(EDITABLE), false, 'one element at a time');
     assert.equal(tab.el('ul').hasAttribute(EDITABLE), false, 'a list holds blocks: it edits as markdown');
-    tab.open('li');
+    tab.edit('li');
     assert.equal(tab.el('li').getAttribute(EDITABLE), 'plaintext-only', 'an item of text is a text scope');
-    tab.open('pre');
+    tab.edit('pre');
     assert.equal(tab.el('pre').getAttribute(EDITABLE), 'plaintext-only');
-    tab.open('img');
+    tab.edit('img');
     assert.equal(tab.el('pre').hasAttribute(EDITABLE), false);
     tab.done();
     assert.equal(tab.document.querySelectorAll(`[${EDITABLE}]`).length, 0, 'closed, nothing is editable');
@@ -53,7 +53,7 @@ test('the box open on a text scope puts its text in place; a list, an image, or 
 test('typing in place saves the html; the element stays under the caret, the markdown field follows, and the page takes the file\'s HTML on close', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
-    tab.open('p:nth-of-type(2)');
+    tab.edit('p:nth-of-type(2)');
     const p = tab.el('p:nth-of-type(2)');
     const id = p.getAttribute('data-hrv');
     const strong = p.querySelector('strong').getAttribute('data-hrv');
@@ -73,13 +73,20 @@ test('typing in place saves the html; the element stays under the caret, the mar
     tab.close();
   }));
 
-test('directive mode: a click on a text scope shows the box with focus in the directive, and the text in place', () =>
+test('directive mode edits nothing: a click on a text scope shows the box with focus in the directive, the text as it was, no tag, and ⌘/ does nothing', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
     tab.open('p');
     assert.ok(tab.box());
     assert.ok(tab.document.activeElement === tab.field(), 'the directive takes focus');
-    assert.equal(tab.el('p').getAttribute(EDITABLE), 'plaintext-only');
+    assert.equal(tab.el('p').hasAttribute(EDITABLE), false, 'the text is not in place');
+    assert.ok(tab.layer.querySelector('.hrv-editing').hidden, 'no editing tag');
+    press(tab, tab.field(), '/', { metaKey: true });
+    assert.equal(inPage(tab), null, '⌘/ puts no markdown in the page');
+    assert.equal(tab.el('p').hasAttribute(EDITABLE), false);
+    tab.open('ul');
+    assert.equal(inPage(tab), null, 'a scope that holds blocks keeps its markdown out of the page');
+    assert.ok(tab.layer.querySelector('.hrv-editing').hidden);
     tab.close();
   }));
 
@@ -87,7 +94,7 @@ test('a click in the text keeps the box where it is; a link there goes nowhere',
   withServer(async (s) => {
     s.write('link.html', '<p>see <a href="other.html">the other page</a> now</p><p>next</p>');
     const tab = await openTab(s, 'link.html');
-    tab.open('p');
+    tab.edit('p');
     const box = tab.box();
     const link = tab.el('a');
     const click = new tab.window.Event('click', { bubbles: true, cancelable: true });
@@ -101,13 +108,13 @@ test('a click in the text keeps the box where it is; a link there goes nowhere',
 test('Enter adds no line in a paragraph, and does in a pre', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
-    tab.open('p');
+    tab.edit('p');
     const p = tab.el('p');
     assert.ok(beforeInput(tab, p, 'insertLineBreak'));
     assert.ok(beforeInput(tab, p, 'insertParagraph'));
     assert.equal(beforeInput(tab, p, 'insertText'), false, 'typing goes on');
     assert.ok(press(tab, p, 'Enter'));
-    tab.open('pre');
+    tab.edit('pre');
     const pre = tab.el('pre');
     assert.equal(beforeInput(tab, pre, 'insertLineBreak'), false);
     assert.equal(press(tab, pre, 'Enter'), false);
@@ -117,7 +124,7 @@ test('Enter adds no line in a paragraph, and does in a pre', () =>
 test('keys in the text: Escape closes the box; ⌘/ swaps text and markdown', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
-    tab.open('p');
+    tab.edit('p');
     const p = tab.el('p');
     edit(tab, p, 'First paragraph, typed');
     assert.ok(press(tab, p, '/', { metaKey: true }), '⌘/ in the text');
@@ -136,7 +143,7 @@ test('keys in the text: Escape closes the box; ⌘/ swaps text and markdown', ()
 test('a markdown edit in the page swaps the element in, and at ⌘/ the new one is in place', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
-    tab.open('p');
+    tab.edit('p');
     const id = tab.idOf('p');
     const old = tab.el('p');
     const field = tab.content();
@@ -155,7 +162,7 @@ test('a markdown edit in the page swaps the element in, and at ⌘/ the new one 
 test('in place, an edit on an element that changed on disk is refused, and the text keeps your words until the box closes', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
-    tab.open('p');
+    tab.edit('p');
     const p = tab.el('p');
     s.write('page.html', s.read('page.html').replace('First paragraph', 'First paragraph, from an editor'));
     await until(() => tab.message() === 'this element changed; close the box to see it');
@@ -173,7 +180,7 @@ test('in place, an edit on an element that changed on disk is refused, and the t
 test('blank text saves nothing', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
-    tab.open('h1');
+    tab.edit('h1');
     const before = s.read('page.html');
     edit(tab, tab.el('h1'), '&nbsp;<br>');
     await new Promise((r) => setTimeout(r, 100));

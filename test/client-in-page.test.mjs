@@ -21,7 +21,7 @@ const inPage = (tab) => tab.document.getElementById('hrv-in-page');
 test('⌘/ puts the markdown field in the page before its element, which hides; ⌘/ again takes it out of the document', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
-    tab.open('p');
+    tab.edit('p');
     const p = tab.el('p');
     assert.ok(press(tab, tab.field(), '/', { metaKey: true }), 'the box takes ⌘/');
     const field = inPage(tab);
@@ -33,7 +33,7 @@ test('⌘/ puts the markdown field in the page before its element, which hides; 
     assert.ok(tab.box(), 'the box stays open, for the directive');
     assert.equal(tab.el('h1').hasAttribute(HIDDEN), false, 'the rest of the page doesn\'t change');
 
-    assert.ok(press(tab, field, '/', { metaKey: true }), 'the field takes ⌘/ in the page');
+    assert.ok(press(tab, field, '/', { ctrlKey: true }), 'the field takes Ctrl-/ in the page');
     assert.ok(!inPage(tab));
     assert.ok(!field.isConnected, 'out of the document');
     assert.equal(p.hasAttribute(HIDDEN), false, 'the element shows');
@@ -45,7 +45,7 @@ test('⌘/ puts the markdown field in the page before its element, which hides; 
 test('typing in the page saves through the markdown PUT; the answer\'s element hides behind the field, and shows on ⌘/', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
-    tab.open('p');
+    tab.edit('p');
     const id = tab.idOf('p');
     const field = tab.content();
     assert.ok(field);
@@ -66,11 +66,10 @@ test('typing in the page saves through the markdown PUT; the answer\'s element h
 test('Escape and ⌘↵ in the page end the edit and close the box; the element shows', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
-    tab.open('ul');
+    tab.edit('ul');
     const ul = tab.el('ul');
-    press(tab, tab.field(), '/', { ctrlKey: true });
     let field = inPage(tab);
-    assert.ok(field, 'Ctrl-/ too');
+    assert.ok(field, 'a list edits as its markdown in the page');
     assert.equal(field.value, '- one\n- two');
     let heard = false;
     tab.document.addEventListener('keydown', () => { heard = true; });
@@ -80,14 +79,14 @@ test('Escape and ⌘↵ in the page end the edit and close the box; the element 
     assert.ok(!tab.box(), 'the box closes');
     assert.equal(ul.hasAttribute(HIDDEN), false);
 
-    tab.open('ul');
+    tab.edit('ul');
     field = tab.content();
     assert.ok(press(tab, field, 'Enter', { metaKey: true }), '⌘↵ closes the box from the page');
     assert.ok(!tab.box());
     assert.ok(!inPage(tab), 'the field goes with the box');
     assert.equal(ul.hasAttribute(HIDDEN), false, 'the element shows');
 
-    tab.open('ul');
+    tab.edit('ul');
     tab.content();
     tab.open('h1');
     assert.ok(!inPage(tab), 'opening another box takes the field out of the page');
@@ -98,7 +97,7 @@ test('Escape and ⌘↵ in the page end the edit and close the box; the element 
 test('in the page, a content edit on an element that changed on disk is refused, and the field keeps your text', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
-    tab.open('p');
+    tab.edit('p');
     tab.content();
     s.write('page.html', s.read('page.html').replace('First paragraph', 'First paragraph, from an editor'));
     await until(() => tab.message() === 'this element changed; close the box to see it');
@@ -120,7 +119,7 @@ test('a table cell\'s markdown stands in the page in a stand-in cell of its row;
     const td = tab.el('td');
     const row = td.parentNode;
     const cells = row.children.length;
-    tab.open('td');
+    tab.edit('td');
     press(tab, tab.field(), '/', { metaKey: true });
     const field = inPage(tab);
     assert.ok(field, 'the field is in the page');

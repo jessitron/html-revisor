@@ -670,7 +670,8 @@
 
   // Bottom right of the window. It counts the directives, steps through them in document order,
   // and holds a save error or the stale-file warning. Rows below it count new replies and
-  // changes (the notices). It names the mode, and its icon and count switch it, as m does.
+  // changes (the notices). It names the mode and the key that switches it, ⌘\, and its icon
+  // and count switch it, as ⌘\ and m do.
   var current = null;       // id of the element last stepped to or clicked
   var problem = null;       // the save error or stale warning the docket shows, if any
   var flashTimer = null;
@@ -688,6 +689,9 @@
   docketMain.appendChild(icon());
   docketMain.appendChild(docketCount);
   docketMain.appendChild(docketMode);
+  var docketModeKey = document.createElement('kbd');
+  docketModeKey.className = 'hrv-mode-key';
+  docketMain.appendChild(docketModeKey);
   docketMain.addEventListener('click', function () { setDirecting(!directing); });
   docket.appendChild(docketMsg);
   docket.appendChild(docketMain);
@@ -750,12 +754,13 @@
     var n = directiveCount(), r = newReplyCount(), c = noticeElements().length;
     docketCount.textContent = n + (n === 1 ? ' directive' : ' directives');
     docketMode.textContent = directing ? DIRECTIVE_MODE : EDIT_MODE;
+    docketModeKey.textContent = modeKey();
     repliesCount.textContent = r + (r === 1 ? ' new reply' : ' new replies');
     changesCount.textContent = c + (c === 1 ? ' change' : ' changes');
     docketMsg.textContent = problem || '';
     docketMain.title = repliesMain.title = changesMain.title = directing
-      ? 'Directive mode: a click leaves a directive. Click, or m, for edit mode'
-      : 'Edit mode: a click edits, and the pencil leaves a directive. Click, or m, for directive mode';
+      ? 'Directive mode: a click leaves a directive. Click, ' + modeKey() + ', or m, for edit mode'
+      : 'Edit mode: a click edits, and the pencil leaves a directive. Click, ' + modeKey() + ', or m, for directive mode';
     docket.className = 'hrv-docket' + (n === 0 ? ' hrv-none' : '') + (r > 0 || c > 0 ? ' hrv-stacked' : '') +
       (r > 0 ? ' hrv-replying' : '') + (c > 0 ? ' hrv-changing' : '') +
       (directing ? ' hrv-directing' : '') + (problem ? ' hrv-error' : '') + (arrived ? ' hrv-arrived' : '');
@@ -857,19 +862,75 @@
     }, 2000);
   }
 
-  // Switch between edit mode and directive mode. The box closes, Done, so a click starts fresh
-  // in the new mode. The cursor rule is the one place the mode reaches the page: an attribute
-  // on the html element.
+  // Switch between edit mode and directive mode. The open box stays open on its element, the
+  // same box session, so the directive in it and the edits made stay one Done. To directive
+  // mode: the element leaves its editing state, its last edit saved, and the box shows beside
+  // it, focus in the directive. To edit mode: the element goes into its editing state, as a
+  // click would put it, and the box tucks behind its pencil; an element with no editing state
+  // keeps its box in sight. The cursor rule is the one place the mode reaches the page: an
+  // attribute on the html element.
   var EDIT_MODE = 'edit mode', DIRECTIVE_MODE = 'directive mode';
+  // ⌘\ (Ctrl+\ off a Mac) switches the mode from anywhere, typing or not; m does outside a text field.
+  function modeKey() { return MAC ? '⌘\\' : 'Ctrl+\\'; }
   function setDirecting(on) {
     directing = on;
-    closeBox('mode');
     document.documentElement.setAttribute('data-hrv-mode', on ? 'directive' : 'edit');
+    if (box) {
+      if (on) toDirecting();
+      else toEditing();
+    }
     updateDocket();
   }
 
+  function toDirecting() {
+    if (ask) ask.commit();   // an image's or a label's field saves and goes
+    if (inPage) leavePage();
+    if (saveTimer) saveNow();   // the last edit goes out as the element leaves its editing state
+    seatText();
+    if (boxTucked) {
+      boxTucked = false;
+      box.classList.remove('hrv-tucked');
+      syncMarker(boxId);
+    }
+    var el = elementFor(boxId), r = el && el.getBoundingClientRect();
+    if (r && (r.bottom < 0 || r.top > window.innerHeight)) scrollToShow(el);
+    positionBox();
+    var ta = box.querySelector('textarea.hrv-directive');
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+    schedulePosition();
+  }
+
+  function toEditing() {
+    var id = boxId;
+    var editable = isTextScope(id) || isImage(id) || isLabel(id) || canGoInPage(id);
+    if (!editable) return;
+    boxTucked = true;
+    box.classList.add('hrv-tucked');
+    syncMarker(id);
+    seatText();
+    if (textEl) caretAtEnd(textEl);
+    else if (isImage(id)) askImage();
+    else if (isLabel(id)) askLabel();
+    else switchPlace();
+    schedulePosition();
+  }
+
+  function isModeKey(e) {
+    return e.key === '\\' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
+  }
+
+  // ⌘\ in capture, so it reaches here from the box, the markdown field, and an image's or a
+  // label's field, which keep their keys from the page.
+  document.addEventListener('keydown', function (e) {
+    if (!isModeKey(e) || e.isComposing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setDirecting(!directing);
+  }, true);
+
   // m switches the mode, unless you're typing somewhere or hold a modifier: a page key, as c and
-  // d are. To switch while you edit text in place, Escape first.
+  // d are.
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'm' || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing) return;
     var t = e.target;
@@ -1801,7 +1862,7 @@
   }
 
   function switchPlace() {
-    if (!box || !box.hrvContent) return;
+    if (!box || !box.hrvContent || directing) return;   // directive mode edits nothing
     var field = box.hrvContent.field;
     if (inPage) {
       if (!isTextScope(boxId)) return;   // its blocks have no text to edit in place
@@ -1894,9 +1955,9 @@
   // The scope the open box is for wears a tag above its top-left corner, over its pencil: how
   // you edit it, "Text" (in place, or an svg label's field) or "Markdown" (in the page), then
   // the key that switches, "⌘/ markdown" or "⌘/ text", when it can. A click on the key switches
-  // too. A scope not in its editing state yet (directive mode, a scope that holds blocks) shows
-  // the key alone. Revert sits at its end, once the scope differs from its last commit. An
-  // image in its popover, or an svg <text> that can't hold the field, shows no tag.
+  // too. Revert sits at its end, once the scope differs from its last commit. An image in its
+  // popover, an svg <text> that can't hold the field, or any scope in directive mode, which
+  // edits nothing, shows no tag.
   function editingTag() {
     var tag = document.createElement('div');
     tag.className = 'hrv-editing';
@@ -1937,7 +1998,7 @@
     var mode = inPage ? MARKDOWN : textEl || label ? TEXT : '';
     var switches = !!c && (inPage ? isTextScope(boxId) : !ask && canGoInPage(boxId));
     tag.setAttribute('data-for', boxId);
-    tag.hidden = !mode && !switches;
+    tag.hidden = directing || (!mode && !switches);
     tag.hrvMode.textContent = mode;
     tag.hrvMode.hidden = !mode;
     tag.hrvKey.hidden = !switches;
@@ -1983,8 +2044,9 @@
   // contenteditable="plaintext-only", so the browser keeps the caret, selection, undo,
   // spellcheck, and IME, pastes plain text, and leaves the inline markup alone. In edit mode the
   // click opens the box tucked away and puts the caret where it landed (openBox's at); the
-  // scope's pencil shows the box. In directive mode the box shows, the directive takes focus, and
-  // the text is in place too. A click in the text moves the caret, and the box stays. Each edit saves the element's inner HTML (an html PUT),
+  // scope's pencil shows the box, and the text stays in place. Directive mode edits nothing: the
+  // box shows, the directive takes focus, and the text stays as it was. A click in the text
+  // moves the caret, and the box stays. Each edit saves the element's inner HTML (an html PUT),
   // which the server cleans (domain/html-edits.mjs). Enter adds no line, but in a pre. ⌘/ puts
   // the markdown in the page in its place, as for any scope, and ⌘/ again brings the text back.
   // Escape and ⌘↵ close the box. One element at a time: the rest of the page doesn't change.
@@ -1995,7 +2057,7 @@
   // The box's element is in place when it is a text scope and its markdown isn't in the page.
   // An element that leaves place takes the answer its last save held.
   function seatText() {
-    var want = box && !inPage && isTextScope(boxId) ? elementFor(boxId) : null;
+    var want = box && !directing && !inPage && isTextScope(boxId) ? elementFor(boxId) : null;
     if (textEl && textEl !== want) {
       textEl.removeAttribute('contenteditable');
       dropLinkAsk();

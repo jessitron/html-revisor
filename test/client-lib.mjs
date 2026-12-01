@@ -169,9 +169,17 @@ export async function openTab(s, name, { storage = new Map(), mode = 'directive'
     field: () => layer.querySelector('.hrv-box textarea.hrv-directive'),
     // The open box's markdown field, in the page, where it edits: ⌘/ puts it there when it
     // isn't. Null with no box open, or when the scope's markdown can't stand in the page.
+    // Directive mode edits nothing, so in directive mode ⌘\ switches to edit mode first, and
+    // the pencil keeps the box in sight; the tab is in edit mode after.
     content() {
-      const box = layer.querySelector('.hrv-box');
+      let box = layer.querySelector('.hrv-box');
       if (!box) return null;
+      if (tab.mode() === 'directive mode') {
+        tab.key('\\', { metaKey: true });
+        const id = layer.querySelector('.hrv-editing').getAttribute('data-for');   // the box's element
+        if (tab.tucked()) tab.click(layer.querySelector(`.hrv-marker[data-for="${id}"]`));
+        box = layer.querySelector('.hrv-box');
+      }
       if (!document.getElementById('hrv-in-page')) tab.key('/', { metaKey: true }, box);
       return document.getElementById('hrv-in-page');
     },
@@ -192,6 +200,17 @@ export async function openTab(s, name, { storage = new Map(), mode = 'directive'
     label: () => layer.querySelector('.hrv-box textarea.hrv-directive').previousElementSibling.firstChild.textContent,
     click(node) { node.dispatchEvent(new window.Event('click', { bubbles: true, cancelable: true })); },
     open(selector) { tab.click(el(selector)); },
+    // The box open on this element, in sight, with the element in its editing state, as the
+    // pencil leaves it in edit mode: a click in directive mode, ⌘\ to edit mode, and the
+    // pencil. Unlike a click in edit mode, it edits the element itself and not the text scope
+    // around it. The tab is in edit mode after.
+    edit(selector) {
+      if (tab.mode() === 'edit mode') tab.key('\\', { metaKey: true });
+      tab.open(selector);
+      tab.key('\\', { metaKey: true });
+      const id = layer.querySelector('.hrv-editing')?.getAttribute('data-for');   // the box's element
+      if (tab.tucked()) tab.click(layer.querySelector(`.hrv-marker[data-for="${id}"]`));
+    },
     type(text, field = tab.field()) {
       field.value = text;
       field.dispatchEvent(new window.Event('input', { bubbles: true }));

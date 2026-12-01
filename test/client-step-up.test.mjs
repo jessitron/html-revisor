@@ -97,7 +97,7 @@ test('a directive you write in the box goes with it on a step; the one its eleme
 test('a step with the markdown in the page renders the one you leave and puts the new one\'s markdown in the page', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');
-    tab.open('li');
+    tab.edit('li');
     press(tab, tab.field(), '/', { metaKey: true });
     const field = tab.document.getElementById('hrv-in-page');
     assert.equal(field.value, 'one');

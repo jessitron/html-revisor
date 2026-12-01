@@ -58,24 +58,26 @@ browserTest('edit mode: a click on the section puts its markdown in the page, an
     assert.ok((await look(page, sel(id))).visible, 'the section shows again');
   }));
 
-browserTest('directive mode: a click on the section, ⌘/', () =>
+browserTest('directive mode: a click on the section, ⌘\\ to edit mode', () =>
   withBrowser(async ({ page, s }) => {
     await open(page, s, 'switching.html', { mode: 'directive' });
     const id = await idOf(page, SECTION);
     await clickSection(page, id);
     await page.waitForSelector('#hrv-layer .hrv-box');
-    await page.keyboard.press('Meta+/');
+    await page.keyboard.press('Meta+Backslash');
     await fieldShows(page, id, '## A section');
   }));
 
-browserTest('directive mode: a click on the section, then a click on the tag\'s key', () =>
+browserTest('edit mode: a click on the section\'s paragraph, the tag\'s key, then ⌥⌘↑', () =>
   withBrowser(async ({ page, s }) => {
-    await open(page, s, 'switching.html', { mode: 'directive' });
-    const id = await idOf(page, SECTION);
-    await clickSection(page, id);
+    await open(page, s, 'switching.html');
+    const id = await idOf(page, `${SECTION} p`);
+    await clickId(page, id);
     await page.waitForSelector('#hrv-layer .hrv-editing .hrv-switch:not([hidden])');
     await page.click('#hrv-layer .hrv-editing .hrv-switch');
-    await fieldShows(page, id, '## A section');
+    await fieldShows(page, id, 'Its first paragraph');
+    await page.keyboard.press('Alt+Meta+ArrowUp');
+    await fieldShows(page, await idOf(page, SECTION), '## A section');
   }));
 
 browserTest('edit mode: a paragraph, ⌘/ twice fast, then once more: the markdown shows', () =>

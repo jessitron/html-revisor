@@ -30,15 +30,23 @@ async function textInPlace(page, id, focus = sel(id)) {
   assert.equal(await focused(page), focus, 'focus is where the next key goes');
 }
 
+// Directive mode edits nothing: there the click opens the box, and ⌘\ to edit mode puts the
+// text in place.
 for (const mode of ['edit', 'directive']) {
-  browserTest(`a cell holding code switches to its markdown and back with ⌘/, in ${mode} mode, and the table keeps its rows`, () =>
+  browserTest(`a cell holding code switches to its markdown and back with ⌘/, in edit mode${mode === 'directive' ? ' reached by ⌘\\ from directive mode' : ''}, and the table keeps its rows`, () =>
     withBrowser(async ({ page, s }) => {
       await open(page, s, 'switching.html', { mode });
       const id = await idOf(page, 'td#rich');
       const table = await look(page, 'table');
       const after = await look(page, 'section.part:nth-of-type(2) > p:last-of-type');
       await clickId(page, id);
-      await textInPlace(page, id, mode === 'edit' ? sel(id) : 'textarea.hrv-directive');
+      if (mode === 'directive') {
+        await page.waitForSelector('#hrv-layer .hrv-box:not(.hrv-tucked)');
+        assert.equal(await focused(page), 'textarea.hrv-directive', 'directive mode: focus in the directive');
+        assert.equal(await page.locator(`${sel(id)}[contenteditable]`).count(), 0, 'directive mode: the text is not in place');
+        await page.keyboard.press('Meta+Backslash');
+      }
+      await textInPlace(page, id);
       const cell = await look(page, sel(id));
       await page.keyboard.press('Meta+/');
       const f = await fieldShows(page, 'One whose text edits in place: a `p` or a `td`, holding phrasing alone.');
