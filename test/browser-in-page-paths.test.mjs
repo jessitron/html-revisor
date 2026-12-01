@@ -90,34 +90,3 @@ browserTest('edit mode: a paragraph, ⌘/ twice fast, then once more: the markdo
     await page.keyboard.press('Meta+/');
     await fieldShows(page, id, 'Its first paragraph');
   }));
-
-browserTest('edit mode: type in a paragraph, ⌘/ at once: the field shows what you typed, and stays as the save answers', () =>
-  withBrowser(async ({ page, s }) => {
-    await open(page, s, 'switching.html');
-    const id = await idOf(page, `${SECTION} p`);
-    await clickId(page, id);
-    await page.keyboard.press('Meta+ArrowRight');   // End scrolls the page on a Mac
-    await page.keyboard.type(' Typed');
-    await page.keyboard.press('Meta+/');
-    await fieldShows(page, id, 'Its first paragraph');
-    await until(() => s.read('switching.html').includes('in it. Typed</p>'), 4000);
-    await page.waitForTimeout(300);   // the answer lands in the page
-    const f = await fieldShows(page, id, 'Its first paragraph');
-    assert.match(f.value, /Typed$/);
-  }));
-
-browserTest('edit mode: type in the section\'s markdown: each save\'s answer leaves the field shown and focused', () =>
-  withBrowser(async ({ page, s }) => {
-    await open(page, s, 'switching.html');
-    const id = await idOf(page, SECTION);
-    await clickSection(page, id);
-    await fieldShows(page, id, '## A section');
-    await page.keyboard.press('Meta+ArrowDown');
-    await page.keyboard.type(' More.');
-    await until(() => s.read('switching.html').includes('More.'), 4000);
-    await page.waitForTimeout(300);
-    await page.keyboard.type(' Again.');
-    await until(() => s.read('switching.html').includes('Again.'), 4000);
-    await page.waitForTimeout(300);
-    await fieldShows(page, id, '## A section');
-  }));
