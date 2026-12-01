@@ -856,7 +856,7 @@
     </div>
     <h2>Docket</h2>
     <p class="note">
-      <code>.hrv-docket</code>: bottom right of the window, always there. The count follows each keystroke. ↑ and ↓ (or ⌥↑ and ⌥↓, when the focus isn't in a text field) step through the directives in document order, wrapping at the ends: the element scrolls to the middle of the window, shows its crop marks for 2 s, and its marker shows its tip, so you read each directive as you step. The tip stays until the next click. Stepping doesn't open the box, since the box takes the focus and covers the page; the marker is right there to open it. After the count, quieter, the mode: <code>.hrv-mode</code>, "edit mode", where a page opens, or "directive mode"; then, quieter still, the key that switches it from anywhere, <code>.hrv-mode-key</code>, ⌘\ (Ctrl+\ off a Mac). Clicking the docket's first row, ⌘\, or <kbd>m</kbd> outside a text field, switches it. In edit mode a click edits what it lands on and the page keeps its own cursors; in directive mode a click opens the box, under the copy cursor, and edits nothing. A switch keeps the open box on its element: to directive mode the box shows beside it, to edit mode the element goes into its editing state and the box tucks behind the pencil. A save error stays on the docket until a save succeeds; the stale-file warning stays until reload.
+      <code>.hrv-docket</code>: bottom right of the window, always there. The count follows each keystroke. ↑ and ↓ (or ⌥↑ and ⌥↓, when the focus isn't in a text field) step through the directives in document order, wrapping at the ends: the element scrolls to the middle of the window, shows its crop marks for 2 s, and its marker shows its tip, so you read each directive as you step. The tip stays until the next click. Stepping doesn't open the box, since the box takes the focus and covers the page; the marker is right there to open it. After the count, quieter, the mode: <code>.hrv-mode</code>, "edit mode", where a page opens, or "directive mode"; then the key that switches it from anywhere and the mode it goes to, <code>.hrv-mode-key</code>, "⌘\ directive mode" or "⌘\ edit mode" (Ctrl+\ off a Mac), a quiet button, as the editing tag's key is. Clicking the docket's first row, ⌘\, or <kbd>m</kbd> outside a text field, switches it. In edit mode a click edits what it lands on and the page keeps its own cursors; in directive mode a click opens the box, under the copy cursor, and edits nothing. A switch keeps the open box on its element: to directive mode the box shows beside it, to edit mode the element goes into its editing state and the box tucks behind the pencil. A save error stays on the docket until a save succeeds; the stale-file warning stays until reload.
     </p>
     <div class="row">
       <div>
@@ -865,7 +865,7 @@
             <div class="hrv-docket" style="position: absolute; right: auto; left: 24px; bottom: auto; top: 24px;">
               <div class="hrv-docket-msg"></div>
               <div class="hrv-docket-main" title="Edit mode: a click edits, and the pencil leaves a directive. Click, ⌘\, or m, for directive mode">
-                <span class="hrv-icon"></span><span class="hrv-count">3 directives</span><span class="hrv-mode">edit mode</span><kbd class="hrv-mode-key">⌘\</kbd>
+                <span class="hrv-icon"></span><span class="hrv-count">3 directives</span><span class="hrv-mode">edit mode</span><button type="button" class="hrv-btn hrv-quiet hrv-switch hrv-mode-key">⌘\ directive mode</button>
               </div>
               <div class="hrv-step" title="Previous directive (⌥↑)">↑</div>
               <div class="hrv-step" title="Next directive (⌥↓)">↓</div>
@@ -888,7 +888,7 @@
             <div class="hrv-docket hrv-directing" style="position: absolute; right: auto; left: 24px; bottom: auto; top: 24px;">
               <div class="hrv-docket-msg"></div>
               <div class="hrv-docket-main" title="Directive mode: a click leaves a directive. Click, ⌘\, or m, for edit mode">
-                <span class="hrv-icon"></span><span class="hrv-count">3 directives</span><span class="hrv-mode">directive mode</span><kbd class="hrv-mode-key">⌘\</kbd>
+                <span class="hrv-icon"></span><span class="hrv-count">3 directives</span><span class="hrv-mode">directive mode</span><button type="button" class="hrv-btn hrv-quiet hrv-switch hrv-mode-key">⌘\ edit mode</button>
               </div>
               <div class="hrv-step">↑</div>
               <div class="hrv-step">↓</div>

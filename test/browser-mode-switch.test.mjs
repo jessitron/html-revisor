@@ -87,5 +87,30 @@ browserTest('directive mode: a click on a paragraph shows no tag and puts no tex
     assert.equal(await focused(page), 'textarea.hrv-directive');
     await page.waitForTimeout(50);   // the tag repositions on a frame
     assert.equal(await tagShows(page), false, 'no editing tag');
-    assert.match(await look(page, '#hrv-layer .hrv-docket-main').then((d) => d.text), /directive mode⌘\\$/, 'the docket names the mode and the key');
+    assert.match(await look(page, '#hrv-layer .hrv-docket-main').then((d) => d.text), /directive mode⌘\\ edit mode$/, 'the docket names the mode, the key, and where it goes');
+  }));
+
+// The longest the first row gets: a two-digit count, in edit mode, stacked over another row,
+// where its column has the docket's max width less the two arrows'.
+browserTest('the docket\'s mode and its key fit on one line, stacked or not', () =>
+  withBrowser(async ({ page, s }) => {
+    await open(page, s, 'switching.html');
+    const MAIN = '#hrv-layer .hrv-docket-main';
+    await page.evaluate(() => {
+      document.querySelector('#hrv-layer .hrv-docket .hrv-count').textContent = '88 directives';
+    });
+    let alone = null;
+    for (const stacked of [false, true]) {
+      if (stacked) await page.evaluate(() => document.querySelector('#hrv-layer .hrv-docket').classList.add('hrv-stacked', 'hrv-changing'));
+      const [main, key, docket] = await look(page, [MAIN, `${MAIN} .hrv-mode-key`, '#hrv-layer .hrv-docket']);
+      assert.match(main.text, /88 directivesedit mode⌘\\ directive mode$/);
+      assert.ok(main.fits, `stacked ${stacked}: the row holds its text`);
+      // Squeezed, the row's parts shrink below their text and overlap, and every scrollWidth
+      // still reads as fitting: the row stacked is as wide as alone.
+      if (stacked) assert.ok(main.rect.width >= alone - 0.5, `stacked, the row isn't squeezed: ${alone} → ${main.rect.width}`);
+      alone = main.rect.width;
+      assert.ok(key.rect.right <= main.rect.right, `stacked ${stacked}: the key inside its row`);
+      assert.ok(Math.abs(key.rect.y + key.rect.height / 2 - (main.rect.y + main.rect.height / 2)) < 4, `stacked ${stacked}: one line`);
+      assert.ok(docket.rect.width <= 400, `stacked ${stacked}: within the max width: ${docket.rect.width}`);
+    }
   }));

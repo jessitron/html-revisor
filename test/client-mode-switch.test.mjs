@@ -23,11 +23,19 @@ test('⌘\\ switches the mode with nothing open, and the docket names the mode a
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html', { mode: 'edit' });
     assert.equal(tab.mode(), 'edit mode');
-    assert.equal(tab.layer.querySelector('.hrv-docket .hrv-mode-key').textContent, '⌘\\');
+    const key = () => tab.layer.querySelector('.hrv-docket .hrv-mode-key');
+    assert.equal(key().textContent, '⌘\\ directive mode', 'the key, and the mode it goes to');
+    assert.ok(key().classList.contains('hrv-switch'), 'styled as the editing tag\'s key');
     assert.match(tab.layer.querySelector('.hrv-docket-main').title, /Click, ⌘\\, or m, for directive mode/);
     assert.ok(modeKey(tab), 'the tool takes ⌘\\');
     assert.equal(tab.mode(), 'directive mode');
+    assert.equal(key().textContent, '⌘\\ edit mode');
+    assert.match(tab.layer.querySelector('.hrv-docket-main').title, /Click, ⌘\\, or m, for edit mode/);
     assert.equal(tab.box(), null, 'nothing opens');
+    tab.click(key());
+    assert.equal(tab.mode(), 'edit mode', 'a click on the key switches, once');
+    tab.click(key());
+    assert.equal(tab.mode(), 'directive mode');
     assert.ok(modeKey(tab, tab.document.body, { ctrlKey: true }), 'Ctrl+\\ too');
     assert.equal(tab.mode(), 'edit mode');
     assert.equal(tab.key('\\'), false, 'a bare \\ is the page\'s');

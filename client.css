@@ -305,7 +305,7 @@ td#hrv-stand-in, th#hrv-stand-in { padding: 0 !important; }
 /* The docket: bottom right of the window. Icon, count, and mode switch the mode; the arrows step through
    the directives. A save error or the stale-file warning sits on top, in the error color. */
 :is(#hrv-layer, .hrv-layer) .hrv-docket {
-  position: fixed; right: 16px; bottom: 16px; z-index: 1; display: flex; flex-wrap: wrap; max-width: 360px;
+  position: fixed; right: 16px; bottom: 16px; z-index: 1; display: flex; flex-wrap: wrap; max-width: 400px;
   background: var(--hrv-surface); box-shadow: var(--hrv-material);
 }
 :is(#hrv-layer, .hrv-layer) .hrv-docket-msg { display: none; flex: 1 0 100%; padding: 6px 10px; border-bottom: 1px solid var(--hrv-line); color: var(--hrv-error); }
@@ -320,8 +320,9 @@ td#hrv-stand-in, th#hrv-stand-in { padding: 0 !important; }
 /* The mode, after the count, quieter: "edit mode" or "directive mode". */
 :is(#hrv-layer, .hrv-layer) .hrv-mode { color: var(--hrv-muted); }
 :is(#hrv-layer, .hrv-layer) .hrv-mode::before { content: "· "; }
-/* The key that switches the mode from anywhere, after it, quieter still: ⌘\. */
-:is(#hrv-layer, .hrv-layer) .hrv-mode-key { font: inherit; font-size: 11px; color: var(--hrv-muted); opacity: 0.8; }
+/* The key that switches the mode from anywhere, and the mode it goes to, after it: "⌘\ edit mode",
+   a quiet button, as the editing tag's key. */
+:is(#hrv-layer, .hrv-layer) .hrv-btn.hrv-mode-key { padding: 0; margin-left: 4px; font-size: 12px; }
 /* The second row: new replies, threads where the agent spoke last, with the bubble and its own
    arrows. The third: changes, the notices, with green crop marks for an icon, a check that acks
    them all, and its own arrows. A row with none hides, and the docket is one row. Stacked, the

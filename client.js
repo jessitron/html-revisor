@@ -670,8 +670,8 @@
 
   // Bottom right of the window. It counts the directives, steps through them in document order,
   // and holds a save error or the stale-file warning. Rows below it count new replies and
-  // changes (the notices). It names the mode and the key that switches it, ⌘\, and a click on
-  // its first row switches it, as ⌘\ and m do. A click on a row below goes to that row's first.
+  // changes (the notices). It names the mode, then the key that switches it and the mode it
+  // goes to, "⌘\ directive mode"; a click on its first row switches it, as ⌘\ and m do. A click on a row below goes to that row's first.
   var current = null;       // id of the element last stepped to or clicked
   var problem = null;       // the save error or stale warning the docket shows, if any
   var flashTimer = null;
@@ -689,8 +689,14 @@
   docketMain.appendChild(icon());
   docketMain.appendChild(docketCount);
   docketMain.appendChild(docketMode);
-  var docketModeKey = document.createElement('kbd');
-  docketModeKey.className = 'hrv-mode-key';
+  // The key that switches, and the mode it goes to, as the editing tag's key says where it goes.
+  var docketModeKey = button();
+  docketModeKey.className = 'hrv-btn hrv-quiet hrv-switch hrv-mode-key';
+  docketModeKey.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  docketModeKey.addEventListener('click', function (e) {
+    e.stopPropagation();
+    setDirecting(!directing);
+  });
   docketMain.appendChild(docketModeKey);
   docketMain.addEventListener('click', function () { setDirecting(!directing); });
   docket.appendChild(docketMsg);
@@ -759,7 +765,7 @@
     var n = directiveCount(), r = newReplyCount(), c = noticeElements().length;
     docketCount.textContent = n + (n === 1 ? ' directive' : ' directives');
     docketMode.textContent = directing ? DIRECTIVE_MODE : EDIT_MODE;
-    docketModeKey.textContent = modeKey();
+    docketModeKey.textContent = modeKey() + ' ' + (directing ? EDIT_MODE : DIRECTIVE_MODE);
     repliesCount.textContent = r + (r === 1 ? ' new reply' : ' new replies');
     changesCount.textContent = c + (c === 1 ? ' change' : ' changes');
     docketMsg.textContent = problem || '';
