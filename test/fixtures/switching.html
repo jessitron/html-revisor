@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Switching</title>
+  <style>
+  body { font-family: system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  table { border-collapse: collapse; }
+  th, td { border: 1px solid #ccc; padding: 0.25rem 0.75rem; text-align: left; vertical-align: top; }
+  code { font-size: 0.9em; }
+  section.part { padding: 0.5rem 1rem; margin: 1rem 0; }
+</style>
+</head>
+<body>
+  <h1>Switching</h1>
+  <section class="part" id="story">
+    <h2>A section</h2>
+    <p>Its first paragraph, with <strong>bold</strong> words in it.</p>
+    <p>Its second paragraph, plain.</p>
+  </section>
+  <section class="part">
+    <h2>A table</h2>
+    <p>A table of plain cells, and one with formatting.</p>
+    <table>
+      <thead>
+        <tr><th>Question</th><th>Answer</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>What is a text scope?</td><td id="rich">One whose text edits in place: a <code>p</code> or a <code>td</code>, holding phrasing alone.</td></tr>
+        <tr><td id="plain">Plain cell</td><td>Another plain cell</td></tr>
+      </tbody>
+    </table>
+    <p>The paragraph after the table.</p>
+  </section>
+</body>
+</html>
