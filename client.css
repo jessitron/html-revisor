@@ -287,8 +287,10 @@ textarea#hrv-in-page:focus { outline-style: solid; }
    A part with nothing to say takes no space. */
 :is(#hrv-layer, .hrv-layer) .hrv-editing {
   position: absolute; display: flex; align-items: center; gap: 10px; height: 20px; padding: 0 6px;
-  background: var(--hrv-surface); box-shadow: var(--hrv-material); white-space: nowrap; z-index: 1;
+  width: max-content; background: var(--hrv-surface); box-shadow: var(--hrv-material); white-space: nowrap; z-index: 1;
 }
+/* A button doesn't inherit nowrap: without it, the key wraps in the strip and clips. */
+:is(#hrv-layer, .hrv-layer) .hrv-editing > * { flex: none; white-space: nowrap; }
 :is(#hrv-layer, .hrv-layer) .hrv-editing[hidden],
 :is(#hrv-layer, .hrv-layer) .hrv-editing [hidden] { display: none; }
 :is(#hrv-layer, .hrv-layer) .hrv-editing-mode { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
