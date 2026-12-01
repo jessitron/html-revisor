@@ -546,7 +546,7 @@
     </div>
     <h2 id="in-place">Text in place</h2>
     <p class="note">
-      A text scope, a paragraph, heading, item, cell, or pre holding only text and inline markup, edits where it sits. The element wears the same dashed accent rule as the field in the page, solid while you type, and a text cursor. In edit mode a click on it, or on a link in it, puts the caret where you clicked, and no box shows; the tag's ✎ ⌘\, or ⌘\, opens it in directive mode. In directive mode the click opens the box, and the text stays as it was. Another click in the text moves the caret, and the box stays. The browser keeps the inline markup, undo, and spellcheck, and pastes plain text. ⌘B and ⌘I make the selection bold or italic, or take it off; ⌘K shows <code>.hrv-link-ask</code> under the text, one field in the material, its edge in the accent, that takes a link's address. Its editing tag says Text, and ⌘/ markdown: ⌘/ in the text puts its markdown in its place, and ⌘/ again brings the text back, the caret at its end. Esc and ⌘↵ close the box, and the rule goes.
+      A text scope, a paragraph, heading, item, cell, or pre holding only text and inline markup, edits where it sits. The element wears the same dashed accent rule as the field in the page, solid while you type, and a text cursor. In edit mode a click on it, or on a link in it, puts the caret where you clicked, and no box shows; the tag's ✎ ⌘\, or ⌘\, opens it in directive mode. In directive mode the click opens the box, and the text stays as it was; another click in it, with the box open on it, puts the caret there in edit mode, the box out of sight. In edit mode another click in the text moves the caret. The browser keeps the inline markup, undo, and spellcheck, and pastes plain text. ⌘B and ⌘I make the selection bold or italic, or take it off; ⌘K shows <code>.hrv-link-ask</code> under the text, one field in the material, its edge in the accent, that takes a link's address. Its editing tag says Text, and ⌘/ markdown: ⌘/ in the text puts its markdown in its place, and ⌘/ again brings the text back, the caret at its end. Esc and ⌘↵ close the box, and the rule goes.
     </p>
     <div class="row">
       <div>
@@ -611,11 +611,15 @@
           <div class="hrv-layer">
             <div class="hrv-image-ask" style="left: 28px; top: 100px;">
               <label><span>Alt text</span><input type="text" name="alt" placeholder="What the image shows" value="a cat on a table" data-focus></label> <label><span>Source</span><input type="text" name="src" placeholder="picture.png or https://…" value="design/cat-on-table.png"></label>
-              <div class="hrv-ask-foot"><button type="button" class="hrv-btn hrv-quiet hrv-to-directive" title="Leave a directive (⌘\)"><span class="hrv-icon"></span>⌘\</button></div>
+              <div class="hrv-ask-foot">
+                <button type="button" class="hrv-btn hrv-quiet hrv-to-directive" title="Leave a directive (⌘\)"><span class="hrv-icon"></span>⌘\</button>
+              </div>
             </div>
           </div>
         </div>
-        <p class="note">An image's popover: its alt text and its source, and under them the pencil and ⌘\, as on the editing tag.</p>
+        <p class="note">
+          An image's popover: its alt text and its source, and under them the pencil and ⌘\, as on the editing tag.
+        </p>
       </div>
     </div>
     <h2 id="step-up">Stepping up</h2>
@@ -638,7 +642,7 @@
               <div class="hrv-head">
                 <span class="hrv-icon"></span> <span class="hrv-what">g · Ingest</span>
               </div>
-              <div class="hrv-up" title="Move the box out to what holds this (⌘&gt;, ⌘&lt; back)">
+              <div class="hrv-up" title="Move the box out to what holds this (⌘>, ⌘< back)">
                 <button type="button" class="hrv-up-step" tabindex="-1" title="text · Ingest">text</button> <span class="hrv-up-sep" aria-hidden="true">›</span> <button type="button" class="hrv-up-step" tabindex="-1" title="g · Ingest" aria-current="true">g</button> <span class="hrv-up-sep" aria-hidden="true">›</span> <button type="button" class="hrv-up-step" tabindex="-1" title="svg · Ingest Store">svg</button> <span class="hrv-up-sep" aria-hidden="true">›</span> <button type="button" class="hrv-up-step" tabindex="-1" title="section · Pipeline">section</button>
               </div>
               <div class="hrv-label">Directive</div>

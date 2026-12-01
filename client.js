@@ -2086,8 +2086,9 @@
   // spellcheck, and IME, pastes plain text, and leaves the inline markup alone. In edit mode the
   // click opens the box tucked away and puts the caret where it landed (openBox's at); the
   // tag's ✎ ⌘\ shows the box in directive mode. Directive mode edits nothing: the
-  // box shows, the directive takes focus, and the text stays as it was. A click in the text
-  // moves the caret, and the box stays. Each edit saves the element's inner HTML (an html PUT),
+  // box shows, the directive takes focus, and the text stays as it was; a second click on it
+  // switches to edit mode, the caret where it landed. A click in text in place moves the
+  // caret, and the box stays. Each edit saves the element's inner HTML (an html PUT),
   // which the server cleans (domain/html-edits.mjs). Enter adds no line, but in a pre. ⌘/ puts
   // the markdown in the page in its place, as for any scope, and ⌘/ again brings the text back.
   // Escape and ⌘↵ close the box. One element at a time: the rest of the page doesn't change.
