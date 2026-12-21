@@ -183,6 +183,10 @@ To ask the user for answers, write a form with plain fields: <input>, <textarea>
 <select>, checkboxes, radios. Each change saves into the file (checked, value, the
 textarea's text, selected) and prints a field Announcement; read the answers from the file.
 A form submits nowhere, so it needs no action and no submit button.
+Keep a field's <label> to a few words that name the choice. A click on a label goes
+to its field, so its words can't be edited or take a directive. Put any explanation
+in its own element after the label:
+<label><input type="checkbox"> Postgres</label> <span>We run it already.</span>
 ```
 
 ## Manual client checklist
