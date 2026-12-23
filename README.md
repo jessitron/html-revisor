@@ -47,7 +47,7 @@ HRV_TELEMETRY=1 OTEL_EXPORTER_OTLP_ENDPOINT=https://api.honeycomb.io OTEL_EXPORT
 
 `HRV_TELEMETRY` turns on OpenTelemetry traces; without it the server sends nothing, even with `OTEL_*` variables set (Claude Code reads those for its own telemetry, so they can leak into a server an agent starts). Once it's on, the standard variables say where spans go: `OTEL_EXPORTER_OTLP_ENDPOINT` (default `http://localhost:4318`), `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_SERVICE_NAME` (default `html-revisor`, which is the Honeycomb dataset), `OTEL_RESOURCE_ATTRIBUTES`. A failed export prints `telemetry export failed` on stderr.
 
-To take these from `.be`, `with-be ./run`. `with-be` is in Jess's dotfiles, `bin/`: it runs a command with the variables from `.be` at the repo root (in a worktree, the main checkout's).
+`./run` takes these from this repo's `.be`, whatever directory you run it from, unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set already. It does that through `with-be`, in Jess's dotfiles, `bin/`, which runs a command with the variables from `.be` at the repo root (in a worktree, the main checkout's). Without `with-be` or a `.be`, the environment stands as it is. `node server.mjs` skips `.be`.
 
 What it traces:
 
