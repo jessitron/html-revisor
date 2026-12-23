@@ -93,3 +93,24 @@ browserTest('a click below an open field lands at the word clicked, though closi
     await clickBefore(page, sel(id), 'breaks it');
     assert.match(await inText(page, id), /formatter \|breaks it/);
   }));
+
+browserTest('directive mode: ⌘\\ to edit mode puts the caret where the click that opened the box landed', () =>
+  withBrowser(async ({ page, s }) => {
+    await open(page, s, 'switching.html', { mode: 'directive' });
+    const id = await idOf(page, '#story p');
+    await clickBefore(page, sel(id), 'words');
+    await page.keyboard.type('a directive');
+    await page.keyboard.press('Meta+Backslash');
+    assert.equal(await inText(page, id), 'Its first paragraph, with bold |words in it.');
+    // Back and forth: the caret is where you left it, not where you first clicked.
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Meta+Backslash');
+    await page.keyboard.press('Meta+Backslash');
+    assert.equal(await inText(page, id), 'Its first paragraph, with bold w|ords in it.');
+    // A box opened by a click on another element has a spot of its own.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('m');
+    await clickBefore(page, 'ul > li', 'with a list');
+    await page.keyboard.press('Meta+Backslash');
+    assert.equal(await inField(page), 'An item |with a list\n- inside', 'markdown in the page too');
+  }));

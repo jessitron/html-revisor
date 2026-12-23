@@ -886,7 +886,9 @@
   var EDIT_MODE = 'edit mode', DIRECTIVE_MODE = 'directive mode';
   // ⌘\ (Ctrl+\ off a Mac) switches the mode from anywhere, typing or not; m does outside a text field.
   function modeKey() { return MAC ? '⌘\\' : 'Ctrl+\\'; }
-  // spot: where a click landed (spotUnder), for the caret; with none, the caret goes at the end.
+  // spot: where a click landed (spotUnder), for the caret; with none, the caret goes to the spot
+  // the box holds (hrvSpot): the click that opened it, or where the caret was as you left edit
+  // mode. With neither, it goes at the end.
   function setDirecting(on, spot) {
     directing = on;
     document.documentElement.setAttribute('data-hrv-mode', on ? 'directive' : 'edit');
@@ -903,6 +905,7 @@
   }
 
   function toDirecting() {
+    box.hrvSpot = caretSpot() || box.hrvSpot;
     if (ask) ask.commit();   // an image's or a label's field saves and goes
     if (inPage) leavePage();
     finishText();
@@ -925,6 +928,7 @@
   function toEditing(spot) {
     var id = boxId;
     if (!hasEditingState(id)) return;
+    spot = spot || box.hrvSpot;
     boxTucked = true;
     box.classList.add('hrv-tucked');
     syncMarker(id);
@@ -3274,6 +3278,7 @@
       box.addEventListener(type, function (e) { e.stopPropagation(); });
     });
     boxTucked = !!tucked;
+    box.hrvSpot = spot || null;   // for ⌘\ to edit mode (toEditing)
     if (boxTucked) box.classList.add('hrv-tucked');
     layer.appendChild(box);
     applyBoxSize();
@@ -3442,7 +3447,7 @@
     }
     var edit = directing ? null : editScope(el);
     current = edit || hit;
-    openBox(current, hit, edit && spotUnder(elementFor(edit), e.clientX, e.clientY), !!edit);
+    openBox(current, hit, spotUnder(elementFor(current), e.clientX, e.clientY), !!edit);
   }, true);
 
   // The scope rules this script holds a copy of, for the tab test that holds them to the
