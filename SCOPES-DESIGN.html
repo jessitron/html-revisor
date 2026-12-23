@@ -100,6 +100,15 @@
             </td>
           </tr>
           <tr>
+            <td>Blocks typed in a paragraph's markdown</td>
+            <td>
+              A list, or a blank line and more text, makes blocks beside the <code>p</code>, in the element that holds it. The <code>p</code> keeps its element ID, directive, and <code>id</code>; each new <code>p</code> wears its other attributes. While the box is open, its markdown is all of them, and each save replaces them together. A newline alone is a <code>&lt;br&gt;</code>. Markdown that starts with a heading, a quote, or a fence, and markdown with a block of HTML in it, stays the paragraph's text. A line of <code>-</code> or <code>=</code> under text makes no heading (<code>besideParagraph</code> in <code>domain/from-markdown.mjs</code>).
+            </td>
+            <td data-no-revise>
+              <code>test/spill.test.mjs</code>, <code>test/browser-paragraphs.test.mjs</code>
+            </td>
+          </tr>
+          <tr>
             <td>Editing an svg label</td>
             <td>
               In edit mode a click on a <code>&lt;text&gt;</code> holding only text lays a field over it, in its font at its drawn size, its fill, aligned and growing from its <code>text-anchor</code>; the label hides under it. Enter, a click away, or the tag's <code>✎ ⌘\</code> saves; <code>Esc</code> leaves it. It saves as an edit in place does, its text escaped, so the label keeps its tag, attributes, ID, and directive (<code>svgLabel</code> in <code>domain/scopes.mjs</code>). A label holding a <code>&lt;tspan&gt;</code> edits as markdown in the box.

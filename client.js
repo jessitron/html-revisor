@@ -1978,8 +1978,16 @@
     if (!el) return;
     var seat = standIn || field;
     var typing = document.activeElement === field;
-    if (seat.nextSibling !== el) el.parentNode.insertBefore(seat, el);
-    el.setAttribute(HIDDEN, '');
+    // The field holds the markdown of its spill too, so the spill hides with the element. A
+    // spill can start before it, and the field goes before them all.
+    var stoodFor = [el].concat(((spills[boxId] || {}).ids || []).map(elementFor).filter(function (e) {
+      return e && e.parentNode === el.parentNode;
+    }));
+    var first = stoodFor.reduce(function (a, b) {
+      return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING ? b : a;
+    });
+    if (seat.nextSibling !== first) first.parentNode.insertBefore(seat, first);
+    stoodFor.forEach(function (e) { e.setAttribute(HIDDEN, ''); });
     if (typing && document.activeElement !== field) field.focus({ preventScroll: true });
   }
 
