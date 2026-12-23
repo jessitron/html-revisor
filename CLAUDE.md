@@ -63,4 +63,4 @@ When you want the human to do something, make me a yak! Start the name with 👩
 
 ### Mountains
 
-The work climbs three mountains: fidelity, ergonomics, performance. Tag a new yak with the one it climbs: `yx tag add <id> @mountain:fidelity`. A yak can carry two, or none (upkeep, publishing). OVERVIEW.html's "Where it's headed" draws the mountains with a few example yaks on each trail; when one of those is done, swap in another open yak from the same mountain.
+The work climbs three mountains: fidelity, ergonomics, performance. Tag a new yak with the one it climbs: `yx tag add <id> @mountain:fidelity`. A yak can carry two, or none (upkeep, publishing). Two more tags say how much Jess wants it: `@priority:low`, and `@maybe` for an idea she hasn't agreed to. Don't start a `@maybe` yak unless she asks for it. OVERVIEW.html's "Where it's headed" draws the mountains with a few example yaks on each trail; when one of those is done, swap in another open yak from the same mountain.
