@@ -49,7 +49,7 @@ HRV_TELEMETRY=1 OTEL_EXPORTER_OTLP_ENDPOINT=https://api.honeycomb.io OTEL_EXPORT
 
 The words in your pages stay on your machine unless you also set `HRV_TELEMETRY_TEXT=1`. With it, a save's span carries its element's HTML, markdown, and directive, before and after; without it, their lengths alone. Page paths (`hrv.page`) go either way. The startup line says `with page text` when it's on.
 
-`./run` takes these from this repo's `.be`, whatever directory you run it from, unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set already. It does that through `with-be`, in Jess's dotfiles, `bin/`, which runs a command with the variables from `.be` at the repo root (in a worktree, the main checkout's). Without `with-be` or a `.be`, the environment stands as it is. `node server.mjs` skips `.be`.
+`./run` takes these from a `.be` file of `export` lines, if there is one, whatever directory you run it from: the one at this repo's root (in a worktree, the main checkout's), or, in the copy inside iterate-on-docs, the one at the plugin's root. `HRV_TELEMETRY` and `OTEL_EXPORTER_OTLP_ENDPOINT` both set in the environment win over it. `node server.mjs` reads no `.be`.
 
 What it traces:
 
@@ -97,9 +97,9 @@ The skills and the README in iterate-on-docs run and describe this tool. They re
 
 | What | Value |
 | --- | --- |
-| Server path | `../../html-revisor/server.mjs`, from the skill's base directory |
+| Server path | `../../html-revisor/run`, from the skill's base directory: a bash script that reads the plugin root's `.be`, if there is one, then becomes `node server.mjs` with the same arguments. Without bash, `node ../../html-revisor/server.mjs` |
 | Runtime | Node 20 or later. No `npm install`: the output runs as copied, its dependencies are in `vendor/` |
-| CLI | `node <server> <file> --port 0`. On startup it formats `<file>` the way the formatter CLI does, then serves the file's directory. If the formatter fails, the server exits 1 with the formatter's stderr and serves nothing |
+| CLI | `<server> <file> --port 0`. On startup it formats `<file>` the way the formatter CLI does, then serves the file's directory. If the formatter fails, the server exits 1 with the formatter's stderr and serves nothing |
 | Default author | `@AI` (the skill passes no `--author`) |
 | Startup line | `html-revisor: <page URL> serving <dir>`, as in `html-revisor: http://localhost:4123/OVERVIEW.html serving /path/to/repo` |
 | Page URL | the second word of the startup line: `http://localhost:<port>/<file name, URL-encoded>` |
