@@ -10,11 +10,7 @@ import { fingerprint, baseOf, basesOf, threadBaseOf, around } from './bases.mjs'
 import { markdownsNear, saveMarkdown, spillOf, settle, spillIds, servedHTML, holderOf } from './markdown-edits.mjs';
 import { saveHTML, saveAttributes } from './html-edits.mjs';
 import { isField, fieldType, fieldValueOf, fitsField, fieldShape, setField } from './fields.mjs';
-
-// The step port: step(name, fn) runs fn and returns what it returns. The caller supplies it to
-// observe each step, as a span, and hands fn a note(attributes) for what the step found out;
-// left out, the steps just run.
-const justRun = (name, fn) => fn(() => {});
+import { justRun } from './step-port.mjs';
 
 // The saves of a scope's content, whose answer carries its HTML and markdowns, and whose box
 // session keeps the markdown before and after for the Announcement.

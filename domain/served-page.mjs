@@ -4,10 +4,7 @@
 import { ID } from './identity.mjs';
 import { collectDirectives, threadsOf, removeThreads } from './directives.mjs';
 import { basesOf } from './bases.mjs';
-
-// The step port: step(name, fn) runs fn and returns what it returns. The caller supplies it to
-// observe each step, as a span; left out, the steps just run.
-const justRun = (name, fn) => fn();
+import { justRun } from './step-port.mjs';
 
 // What a tab keeps of the page besides its HTML: each element's directive, the settled turns of
 // each thread, and every element's base. Lifts the threads out of the document.

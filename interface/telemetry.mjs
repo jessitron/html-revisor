@@ -133,7 +133,7 @@ export function recordBrowserSpans(list) {
   return kept;
 }
 
-// The adapter for the domain's step port (domain/served-page.mjs, domain/revision.mjs): each step
+// The adapter for the domain's step port (domain/step-port.mjs): each step
 // is a span, and what the step notes goes on it.
 export const step = (name, fn) => inSpan(name, {}, (span) => fn((attributes) => span.setAttributes(attributes)));
 

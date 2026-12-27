@@ -13,10 +13,7 @@ import { takePlace } from './html-edits.mjs';
 import { meaningful } from './scopes.mjs';
 import { baseOf } from './bases.mjs';
 import { readRevision } from './revision.mjs';
-
-// The step port: step(name, fn) runs fn and returns what it returns, handing fn a
-// note(attributes) for what the step found out; left out, the steps just run.
-const justRun = (name, fn) => fn(() => {});
+import { justRun } from './step-port.mjs';
 
 export const KINDS = ['replace', 'add', 'remove', 'move'];
 export const WHERE = ['after', 'before', 'into'];
