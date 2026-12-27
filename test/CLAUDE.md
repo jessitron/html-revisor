@@ -23,6 +23,7 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 
 ## Server tests
 
+- A test that spawns `server.mjs` puts `...exitWithParent` (`exit-with-parent.mjs`) before the server's file in the arguments. A killed test process runs no `finally`, and without it the server lives on.
 - fs.watch on macOS drops writes: libuv makes its one FSEvents stream again whenever any watch in the process starts or stops, and a write in that gap fires nothing. Tests start and stop servers all the time, so a test that writes the file and waits for the disk notice met it about 1 run in 20. `watchFile` in `interface/files.mjs` polls the file's stat every 250 ms beside the watch, so a dropped write comes 250 ms late. Don't take the poll out to speed a test, and don't wait less than about 500 ms for a disk notice.
 
 - A box session's saves are drafts the server keeps (`boxSessions` in server.mjs) until Done takes them. A test that posts Done and wants a revision sends the same `session` on its markdown PUTs and on the Done; without one, Done announces no revision.
