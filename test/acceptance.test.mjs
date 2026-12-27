@@ -12,6 +12,7 @@ import path from 'node:path';
 import { parseHTML } from '../vendor/linkedom.mjs';
 import { normalize } from '../domain/format.mjs';
 import { here, serverFile, env, withServer, idOf, countOf, announcements, directAndAnnounce } from './acceptance-lib.mjs';
+import { exitWithParent } from './exit-with-parent.mjs';
 
 test('1. normalize is idempotent', () =>
   withServer(async (s) => {
@@ -724,7 +725,7 @@ test('a page without html, head or body gets them, and the client lands in them'
 function startOnFile(name) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'html-revisor-'));
   fs.cpSync(path.join(here, 'fixtures'), dir, { recursive: true });
-  const child = spawn(process.execPath, [serverFile, path.join(dir, name), '--port', '0'], { env });
+  const child = spawn(process.execPath, [...exitWithParent, serverFile, path.join(dir, name), '--port', '0'], { env });
   let stdout = '';
   let stderr = '';
   child.stdout.on('data', (d) => (stdout += d));

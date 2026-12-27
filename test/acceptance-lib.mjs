@@ -12,6 +12,7 @@ import { format } from 'node:util';
 import { parseHTML } from '../vendor/linkedom.mjs';
 import './dom-inspect.mjs';   // a failing assert on a node prints one line, not the tree
 import { createServer } from '../server.mjs';
+import { exitWithParent } from './exit-with-parent.mjs';
 
 export const here = path.dirname(fileURLToPath(import.meta.url));
 export const serverFile = path.join(here, '..', 'server.mjs');
@@ -115,7 +116,7 @@ function inProcess(dir) {
 
 // server.mjs as the CLI runs it, in a child process; started resolves to the URL its startup line names.
 function spawned(dir, args) {
-  const child = spawn(process.execPath, [serverFile, dir, '--port', '0', ...args], { env });
+  const child = spawn(process.execPath, [...exitWithParent, serverFile, dir, '--port', '0', ...args], { env });
   const run = { stdout: '', stderr: '' };
   child.stdout.on('data', (d) => (run.stdout += d));
   child.stderr.on('data', (d) => (run.stderr += d));

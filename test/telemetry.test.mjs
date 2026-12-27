@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseHTML } from '../vendor/linkedom.mjs';
+import { exitWithParent } from './exit-with-parent.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -58,7 +59,7 @@ const attrs = (list = []) => Object.fromEntries(list.map(({ key, value }) => [ke
 async function withServer(env, fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'html-revisor-'));
   fs.cpSync(path.join(here, 'fixtures'), dir, { recursive: true });
-  const child = spawn(process.execPath, [serverFile, dir, '--port', '0'], { env });
+  const child = spawn(process.execPath, [...exitWithParent, serverFile, dir, '--port', '0'], { env });
   let stdout = '', stderr = '';
   child.stdout.on('data', (d) => (stdout += d));
   child.stderr.on('data', (d) => (stderr += d));
