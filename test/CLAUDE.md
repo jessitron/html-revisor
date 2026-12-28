@@ -42,7 +42,7 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 - `console.log` is the server's log (`withServer` captures it), so a scratch script's `console.log` prints nothing. Write to `process.stdout` to see it.
 - linkedom has no focus model: `focus()` fires an event and nothing more, and `document.activeElement` is undefined. The tab fakes it; a focus test reads the fake. It has no `execCommand` either, so the browser's undo (⌘Z after Clear or Revert) is out of the tab's reach.
 - An element the box closed on holds `tabindex="-1"` until it loses focus (`returnFocus`). Code comparing the tab's attributes with the file's (`sameElement` in the swap) has to look past it.
-- `getBoundingClientRect` gives zeros, so every mark reads as hidden. To test placement, stub `window.HTMLElement.prototype.getBoundingClientRect` after `openTab` and trigger a reposition.
+- `getBoundingClientRect` gives zeros, so every mark reads as hidden. To test placement, stub `window.HTMLElement.prototype.getBoundingClientRect` after `openTab` and trigger a reposition. `layoutOf` in `client-placement.test.mjs` does it for the window, the box, and any element.
 - The client hangs its copy of the scope rules on the layer, `tab.layer.hrvRules`, for `client-scope-rules.test.mjs`. No test page held `data-no-revise` until `fixtures/switching.html`; a rule about a shape the pages lack passes the parity test however it's broken.
 - A test of what the client puts on a span goes in the tab: `withServer(fn, { telemetry: true })` and `tab.spans()`. `telemetry.test.mjs` hands the server made-up spans, so it can't see what the client writes.
 

@@ -156,6 +156,27 @@
           </tr>
           <tr>
             <td>Tab</td>
+            <td><code>client-requests.test.mjs</code></td>
+            <td>
+              What the tab sends, word for word: each kind of change with its extras, Done, and an ack.
+            </td>
+          </tr>
+          <tr>
+            <td>Tab</td>
+            <td><code>client-thread.test.mjs</code></td>
+            <td>
+              When the file's thread moves on under what you typed, which words were sent and which are your next turn: a table of both.
+            </td>
+          </tr>
+          <tr>
+            <td>Tab</td>
+            <td><code>client-placement.test.mjs</code></td>
+            <td>
+              Tables of places for an element, and where its box, the notch, and its marker go. The tab has no layout, so the test gives it one.
+            </td>
+          </tr>
+          <tr>
+            <td>Tab</td>
             <td><code>client-scope-rules.test.mjs</code></td>
             <td>
               The client's copy of the scope rules (which scopes edit text in place, which put markdown in the page, which switch) answers as <code>domain/scopes.mjs</code> does, for every element with an ID on the fixtures and the frozen pages.
