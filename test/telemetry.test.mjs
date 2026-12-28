@@ -202,7 +202,7 @@ test('the span clock has a fraction of a millisecond and follows the wall clock'
   assert.equal(clock(), wall, 'after a sleep, the clock reads the wall clock');
 });
 
-// The browser's spans for one directive save, as client.js posts them, around a real PUT that
+// The browser's spans for one directive save, as the client posts them, around a real PUT that
 // carries the client PUT span as its traceparent.
 test('with HRV_TELEMETRY, spans the browser posts join the trace of the PUT they sent', () =>
   withCollector(async (collector) => {
@@ -250,7 +250,7 @@ test('with HRV_TELEMETRY, spans the browser posts join the trace of the PUT they
     assert.ok(!spans.some((s) => s.name === 'POST'), 'posting spans makes no span');
   }));
 
-// Done, as client.js sends it: the browser's done span is the POST's traceparent.
+// Done, as the client sends it: the browser's done span is the POST's traceparent.
 for (const [value, sent] of [[undefined, false], ['0', false], ['1', true]]) {
   test(`with HRV_TELEMETRY_TEXT ${value ?? 'unset'}, the page's text ${sent ? 'goes' : 'does not go'}, and its length does`, () =>
     withCollector(async (collector) => {

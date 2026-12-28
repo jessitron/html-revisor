@@ -156,7 +156,7 @@
         <section>
           <h4><code>PUT</code></h4>
           <p>
-            PUT sent → answer received. Its <code>traceparent</code> makes the server span its child. <code>client.js</code> makes it; no instrumentation library.
+            PUT sent → answer received. Its <code>traceparent</code> makes the server span its child. The client makes it; no instrumentation library.
           </p>
           <ul>
             <li><code>hrv.queued</code>: changes behind it</li>
@@ -282,7 +282,7 @@
     </section>
     <section>
       <h2>How the browser's spans get there</h2>
-      <svg viewBox="0 0 900 190" role="img" aria-label="The browser's client.js sends each PUT with a traceparent header, and posts its finished spans to /.hrv/spans; the server makes them OTel spans and sends them with its own to Honeycomb over OTLP, with the ingest key">
+      <svg viewBox="0 0 900 190" role="img" aria-label="The client, in the browser, sends each PUT with a traceparent header, and posts its finished spans to /.hrv/spans; the server makes them OTel spans and sends them with its own to Honeycomb over OTLP, with the ingest key">
         <defs>
           <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
             <path d="M0 0 L10 5 L0 10 z" class="head"></path>
@@ -290,7 +290,7 @@
         </defs>
         <rect class="box browser-box" x="20" y="40" width="200" height="90" rx="8"></rect>
         <text x="120" y="78" text-anchor="middle">browser</text>
-        <text x="120" y="98" text-anchor="middle" class="muted">client.js: spans as</text>
+        <text x="120" y="98" text-anchor="middle" class="muted">the client: spans as</text>
         <text x="120" y="114" text-anchor="middle" class="muted">plain objects</text>
         <rect class="box server-box" x="370" y="40" width="200" height="90" rx="8"></rect>
         <text x="470" y="78" text-anchor="middle">server</text>
@@ -311,10 +311,10 @@
         <text x="470" y="165" text-anchor="middle" class="muted">server spans join the same trace</text>
       </svg>
       <p>
-        The browser has no OpenTelemetry SDK. <code>client.js</code> records each span as a plain object (trace ID, span ID, parent, start and end, attributes, events) and posts a batch to <code>/.hrv/spans</code> every 2 s and when the tab hides. The server makes each one an OTel span with the browser's IDs and times, and sends it with its own spans. That route makes no span of its own.
+        The browser has no OpenTelemetry SDK. The client records each span as a plain object (trace ID, span ID, parent, start and end, attributes, events) and posts a batch to <code>/.hrv/spans</code> every 2 s and when the tab hides. The server makes each one an OTel span with the browser's IDs and times, and sends it with its own spans. That route makes no span of its own.
       </p>
       <p>
-        Two reasons for no SDK. <code>client.js</code> is a plain script inlined into every page, with no build, and the web SDK would need a bundle. And a browser exporting to Honeycomb would need the ingest key in the page; through the server, the key stays on the server.
+        Two reasons for no SDK. The client is modules the server joins into one script in every page, with no build, and the web SDK would need a bundle. And a browser exporting to Honeycomb would need the ingest key in the page; through the server, the key stays on the server.
       </p>
     </section>
     <section>

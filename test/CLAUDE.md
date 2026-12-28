@@ -30,7 +30,7 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 
 ## The client test tab
 
-`client-lib.mjs` builds it; `client.test.mjs` and `client-sync.test.mjs` share it.
+`client-lib.mjs` builds it; `client.test.mjs` and `client-sync.test.mjs` share it. It runs the script the served page carries, so a change to the client reaches it through the joiner. A test of a module in `client/domain/` needs no tab: import it in plain node.
 
 - `withServer` there checks every body its tabs send and every answer and event they hear against `protocol-lib.mjs`, once the test's own function is done. A field new to a body or an answer goes in that file first; without it, tab tests fail with `has "x", which its shape doesn't`.
 - A page opens in directive mode, so `tab.open` opens a box in sight. Pass `{ mode: 'edit' }` and `openTab` presses `m` for edit mode; there a click on an editable scope opens its box tucked, which `tab.tucked()` finds and `tab.box()` doesn't.
@@ -38,12 +38,12 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 - linkedom has no capture phase: a capture listener on the document hears an event in bubble order, after any `stopPropagation`. The box, the markdown field, and an image's or label's field stop their keys, so the tab can't hear `⌘\` from them; press it on the body, and test those in the browser.
 - It runs a fast clock: its `setTimeout` divides every length by `FAST` (10), so the save debounce and the green ring take a tenth of their real time. A test that needs a timer's real length gives it its own there.
 - The file can change before the tab applies the server's answer. Wait on the tab's DOM, not only the file. An assert on the tab right after `until(() => s.read(...))` is a race: the Revert test lost it 6 times in 60 loaded runs.
-- Waiting on the file before Done lets a save's answer land first, and hides a race a person meets by pressing Done on the keystroke. A held box lost the agent's change that way (staleBases in client.js). When a test waits before Done, ask whether a test without the wait belongs beside it.
+- Waiting on the file before Done lets a save's answer land first, and hides a race a person meets by pressing Done on the keystroke. A held box lost the agent's change that way (`staleBases` in the client). When a test waits before Done, ask whether a test without the wait belongs beside it.
 - `console.log` is the server's log (`withServer` captures it), so a scratch script's `console.log` prints nothing. Write to `process.stdout` to see it.
 - linkedom has no focus model: `focus()` fires an event and nothing more, and `document.activeElement` is undefined. The tab fakes it; a focus test reads the fake. It has no `execCommand` either, so the browser's undo (⌘Z after Clear or Revert) is out of the tab's reach.
 - An element the box closed on holds `tabindex="-1"` until it loses focus (`returnFocus`). Code comparing the tab's attributes with the file's (`sameElement` in the swap) has to look past it.
 - `getBoundingClientRect` gives zeros, so every mark reads as hidden. To test placement, stub `window.HTMLElement.prototype.getBoundingClientRect` after `openTab` and trigger a reposition.
-- `client.js` hangs its copy of the scope rules on the layer, `tab.layer.hrvRules`, for `client-scope-rules.test.mjs`. No test page held `data-no-revise` until `fixtures/switching.html`; a rule about a shape the pages lack passes the parity test however it's broken.
+- The client hangs its copy of the scope rules on the layer, `tab.layer.hrvRules`, for `client-scope-rules.test.mjs`. No test page held `data-no-revise` until `fixtures/switching.html`; a rule about a shape the pages lack passes the parity test however it's broken.
 - A test of what the client puts on a span goes in the tab: `withServer(fn, { telemetry: true })` and `tab.spans()`. `telemetry.test.mjs` hands the server made-up spans, so it can't see what the client writes.
 
 ## The browser files
@@ -52,7 +52,7 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 
 - Never run `playwright install`: the files use `channel: 'chrome'`, the Chrome in `/Applications`. With no Chrome or no `playwright-core` (deploy's copy in iterate-on-docs has no `node_modules`), each test skips with the reason.
 - Measure elements that move together in one `look(page, [selectors])`. The editing tag repositions on a frame, so two separate `look`s can catch it in two places, and under load the tag's key read as outside the tag.
-- Chrome gives a `contenteditable="plaintext-only"` element `white-space: pre-wrap` in its style adjuster; no author rule, `!important` or not, moves it. That's why `collapseSpace` in client.js exists. Check computed style before you trust a CSS fix for editing.
+- Chrome gives a `contenteditable="plaintext-only"` element `white-space: pre-wrap` in its style adjuster; no author rule, `!important` or not, moves it. That's why `collapseSpace` in the client exists. Check computed style before you trust a CSS fix for editing.
 - On a Mac, `End` scrolls the page and leaves the caret where it was. Press `Meta+ArrowRight` for the end of a line.
 - Directive mode edits nothing: a click gives focus to the box's directive, and no text goes in place. To edit a scope from directive mode, press `Meta+Backslash`, or click the scope again: a second click on the scope the box is on switches to edit mode, so `clickId` twice edits.
 - Playwright sends a key straight to the page, so a key the browser or the OS takes first passes here and does nothing in a person's Chrome. ⌥⌘↑ stepped the box in every test while Chrome on a Mac took it to cycle focus through its toolbars. Before a new hotkey, check Chrome's and macOS's published shortcut lists, and have Jess press it in her Chrome. A passing browser test doesn't show the key reaches the page.

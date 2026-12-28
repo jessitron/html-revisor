@@ -1,5 +1,5 @@
 // Where the caret goes when the text under it changes from what the page shows to its markdown,
-// or back: client.js's offsetIn, on made-up texts. browser-caret-spot.test.mjs clicks and types.
+// or back: the client's offsetIn, on made-up texts. browser-caret-spot.test.mjs clicks and types.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withServer, openTab } from './client-lib.mjs';

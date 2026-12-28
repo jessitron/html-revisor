@@ -301,7 +301,7 @@
       <p class="sub">
         ⌘-click a box for its <a href="#details">step below</a>. (A plain click opens a directive box.)
       </p>
-      <svg viewBox="0 0 900 755" role="img" aria-label="GET, PUT, and Done pipelines, then the modules by tier: server.mjs and the CLIs orchestrate; domain/ holds the pure functions, scopes among them; interface/ holds the filesystem, HTTP, stdout, and telemetry, beside the vendored linkedom, markdown-it, and OpenTelemetry; client.js and client.css run in the browser">
+      <svg viewBox="0 0 900 755" role="img" aria-label="GET, PUT, and Done pipelines, then the modules by tier: server.mjs and the CLIs orchestrate; domain/ holds the pure functions, scopes among them; interface/ holds the filesystem, HTTP, stdout, and telemetry, beside the vendored linkedom, markdown-it, and OpenTelemetry; client/, joined into one script, and client.css run in the browser">
         <text x="20" y="28" font-size="15" font-weight="600">GET page.html</text>
         <rect class="box" x="20" y="45" width="120" height="50" rx="8"></rect>
         <text x="80" y="75" text-anchor="middle" font-size="13">file on disk</text>
@@ -449,15 +449,15 @@
           <rect x="680" y="270" width="205" height="230" rx="8" fill="none" stroke="var(--line)"></rect>
           <text x="782" y="294" text-anchor="middle" font-size="13" font-weight="600">browser</text>
           <rect class="box" x="695" y="308" width="175" height="50" rx="8"></rect>
-          <text x="782" y="330" text-anchor="middle" font-size="13" font-weight="600" class="mono">client.js</text>
+          <text x="782" y="330" text-anchor="middle" font-size="13" font-weight="600" class="mono">client/</text>
           <text x="782" y="347" text-anchor="middle" font-size="11" class="muted">box, docket, PUT, Done, spans</text>
           <a href="DESIGN.html">
             <rect class="box" x="695" y="370" width="175" height="50" rx="8"></rect>
             <text x="782" y="392" text-anchor="middle" font-size="13" font-weight="600" class="mono">client.css</text>
             <text x="782" y="409" text-anchor="middle" font-size="11" class="muted">every style the tool adds</text>
           </a>
-          <text x="782" y="452" text-anchor="middle" font-size="11" class="muted">server.mjs inlines both</text>
-          <text x="782" y="468" text-anchor="middle" font-size="11" class="muted">into each page on GET</text>
+          <text x="782" y="452" text-anchor="middle" font-size="11" class="muted">server.mjs joins client/, inlines</text>
+          <text x="782" y="468" text-anchor="middle" font-size="11" class="muted">both into each page on GET</text>
           <text x="395" y="628" text-anchor="middle" font-size="12" class="muted">Dependencies point down, with no cycles; test/architecture.test.mjs checks. Yellow: vendored libraries.</text>
         </g>
       </svg>
@@ -715,7 +715,7 @@ first.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;one&lt;/li&gt;&lt;li&gt;two&lt;/li&gt;&lt;/u
           <div class="rail">
             <div class="node">inject client</div>
             <div class="subnode">client.css</div>
-            <div class="subnode">client.js</div>
+            <div class="subnode">client/, joined</div>
             <div class="subnode">three JSON scripts</div>
           </div>
           <div class="body">
@@ -734,7 +734,7 @@ first.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;one&lt;/li&gt;&lt;li&gt;two&lt;/li&gt;&lt;/u
             data-version="3f9a0c1b2d4e"&gt; {…} &lt;/script&gt;
     &lt;script type="application/json" id="hrv-bases"&gt; {"4":"a1c4…"} &lt;/script&gt;
     &lt;script type="application/json" id="hrv-markdown"&gt; {"4":"Ship the **formatter** first."} &lt;/script&gt;
-    &lt;script&gt; client.js: hover · box · docket · PUT &lt;/script&gt;</span>
+    &lt;script id="hrv-client"&gt; client/, joined: hover · box · docket · PUT &lt;/script&gt;</span>
   &lt;/body&gt;
 &lt;/html&gt;</pre>
           </div>

@@ -66,10 +66,14 @@ export function readCommitted(file) {
   });
 }
 
-// Client assets, injected into each served page. Read on each GET, so a change to client.css
-// or client.js shows on reload without a restart.
+// Client assets, for each served page: css, and modules, {path: text}, the client's modules and
+// the protocol they share with the server, by their paths from the root. Read on each GET, so a
+// change to client.css or client/ shows on reload without a restart.
 const readAsset = (name) => fs.readFile(new URL(`../${name}`, import.meta.url), 'utf8');
 export async function readClientAssets() {
-  const [css, js] = await Promise.all([readAsset('client.css'), readAsset('client.js')]);
-  return { css, js };
+  const names = await fs.readdir(new URL('../client/', import.meta.url), { recursive: true });
+  const paths = names.filter((name) => name.endsWith('.mjs')).map((name) => `client/${name.split(path.sep).join('/')}`);
+  paths.push('domain/protocol.mjs');
+  const [css, ...texts] = await Promise.all(['client.css', ...paths].map(readAsset));
+  return { css, modules: Object.fromEntries(paths.map((p, i) => [p, texts[i]])) };
 }

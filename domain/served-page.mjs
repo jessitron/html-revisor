@@ -21,7 +21,8 @@ export function tabStateOf(document, author, step = justRun) {
 
 // directives: {id: text}, each element's open turn. threads: {id: [{prefix, text}]}, the settled
 // turns of each thread with a reply. bases: {id: base}, sent back with each change. markdowns:
-// {id: markdown}. committed: {id: markdown} at the last commit. css, js: the client assets.
+// {id: markdown}. committed: {id: markdown} at the last commit. css, js: the client's
+// stylesheet and its joined script (client-script.mjs).
 // notices: [{id, kind}], what changed since you last saw it (notices.mjs).
 // replies: an agent answers in the page, so a turn sent is the agent's to work on.
 // telemetry: the client records spans for its saves.

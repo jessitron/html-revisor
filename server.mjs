@@ -13,6 +13,7 @@ import { fingerprint } from './domain/bases.mjs';
 import { markdownsOf, committedMarkdowns } from './domain/markdown-edits.mjs';
 import { announcementOf, fieldAnnouncementOf } from './domain/announcements.mjs';
 import { injectClient, tabStateOf } from './domain/served-page.mjs';
+import { joinModules } from './domain/client-script.mjs';
 import { SPANS_PATH, CHANGE_EVENT, NOTICES_EVENT, CONTENT, changeKind, wrongChange, wrongReply, wrongAgentChange, wrongAck, wrongDone } from './domain/protocol.mjs';
 import { readRevision, revise, answerOf, reviseThread, landed } from './domain/revision.mjs';
 import { seenOf, noticesOf, explained, ack, absorb, directed, overlook } from './domain/notices.mjs';
@@ -359,9 +360,10 @@ async function getPage(res, file, urlPath, { author, replies, telemetry, inTurn,
     child.setAttribute('hrv.scope.count', Object.keys(found).length);
     return found;
   });
-  const assets = await readClientAssets();
+  const { css, modules } = await readClientAssets();
+  const js = joinModules(modules, 'client/main.mjs');
   const html = inSpan('serialize', {}, () => {
-    injectClient(document, { directives, threads, bases, markdowns, committed, notices, replies, telemetry }, fingerprint(formatted), assets);
+    injectClient(document, { directives, threads, bases, markdowns, committed, notices, replies, telemetry }, fingerprint(formatted), { css, js });
     return document.toString();
   });
   span?.setAttributes({

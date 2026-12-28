@@ -103,6 +103,13 @@
             </td>
           </tr>
           <tr>
+            <td>Plain calls</td>
+            <td><code>client-script.test.mjs</code></td>
+            <td>
+              The joiner that makes the client's modules one script: made-up modules run in the order they should, and each form it doesn't take is refused by name. The real client compiles, and a served page carries it whole.
+            </td>
+          </tr>
+          <tr>
             <td>Server</td>
             <td><code>acceptance.test.mjs</code></td>
             <td>
@@ -137,7 +144,7 @@
             <td>Tab</td>
             <td><code>client.test.mjs</code></td>
             <td>
-              <code>client.js</code> in a tab made of linkedom, against a real server: what the box, the markers, and the docket say, and what reaches the file.
+              The client, as the server serves it, in a tab made of linkedom, against a real server: what the box, the markers, and the docket say, and what reaches the file.
             </td>
           </tr>
           <tr>
@@ -158,7 +165,7 @@
             <td>Browser</td>
             <td><code>browser-*.test.mjs</code></td>
             <td>
-              <code>client.js</code> in installed Google Chrome, headless, through <code>playwright-core</code> (<code>browser-lib.mjs</code>): what a person sees. An element shows and is painted, its text fits on the lines it should, focus is where the next key goes, the page around an edit holds still. <a href="#tiers">Below.</a>
+              The client in installed Google Chrome, headless, through <code>playwright-core</code> (<code>browser-lib.mjs</code>): what a person sees. An element shows and is painted, its text fits on the lines it should, focus is where the next key goes, the page around an edit holds still. <a href="#tiers">Below.</a>
             </td>
           </tr>
           <tr>
@@ -216,7 +223,7 @@
     <section id="tiers">
       <h2>Domain, tab, or browser</h2>
       <p>
-        A rule goes in the domain and its test in an example table, with no browser: which scopes are text scopes, whose markdown can go in the page, which switch (<code>scopes.test.mjs</code>). While <code>client.js</code> keeps a copy of a rule, a tab test holds the copy to the domain's answers on every element of real pages (<code>client-scope-rules.test.mjs</code>).
+        A rule goes in the domain and its test in an example table, with no browser: which scopes are text scopes, whose markdown can go in the page, which switch (<code>scopes.test.mjs</code>). While the client keeps a copy of a rule, a tab test holds the copy to the domain's answers on every element of real pages (<code>client-scope-rules.test.mjs</code>).
       </p>
       <p>
         The tab (linkedom) tests what the client says and what reaches the file: the box, markers, docket, saves and their answers, the keys it takes. It has no layout, paint, focus, <code>contenteditable</code>, or <code>execCommand</code>, and <code>getBoundingClientRect</code> gives zeros, so it passed while the editing tag's key wrapped and clipped, and while a long paragraph doubled in height the moment its text went in place.

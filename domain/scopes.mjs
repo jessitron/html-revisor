@@ -86,7 +86,7 @@ export function scopeElements(document) {
 
 // A text scope is an editable scope whose text edits where it sits on the page: one of these
 // blocks, holding phrasing content only (text, inline markup, br, img), and no svg, field, or
-// other shown thing that isn't text. client.js holds the same rule, to know where to edit in place;
+// other shown thing that isn't text. client/ holds the same rule, to know where to edit in place;
 // the server holds this one, and refuses an HTML save anywhere else.
 export const TEXT_SCOPE_TAGS = new Set('p h1 h2 h3 h4 h5 h6 li dt dd td th pre figcaption caption'.split(' '));
 
@@ -104,7 +104,7 @@ export function textScope(el) {
 // ---- Where an editable scope edits ---------------------------------------
 
 // These answer for an editable scope: an element scopeElements finds, under the 4 KB limit, not
-// body. client.js holds the same rules (isTextScope, canGoInPage, canSwitch), and a tab test
+// body. client/ holds the same rules (isTextScope, canGoInPage, canSwitch), and a tab test
 // holds the two copies to the same answers.
 
 // Its markdown can go in the page: ⌘/ puts the markdown field where the element sits, and the

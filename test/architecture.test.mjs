@@ -6,6 +6,11 @@
 //   Tier III interface: interface/, the gateways to the world, and vendor/, the libraries
 // The domain imports no gateway. A domain module that needs one partway through declares a port,
 // a parameter of the shape it needs, and orchestration passes the adapter in: no import.
+//
+// The client is an app of its own with the same tiers, under client/: client/*.mjs is Tier I,
+// client/domain/ Tier II, client/interface/ Tier III. It runs in the page, and shares one file
+// with the server, domain/protocol.mjs. The server reads it as text (domain/client-script.mjs
+// joins it) and never imports it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -39,12 +44,25 @@ const graph = () => new Map(sources().map((f) => [f, importsOf(f)]));
 // ---- Tiers ----------------------------------------------------------------
 
 const TIER_DIRS = { domain: 2, interface: 3, vendor: 3 };
-const tierOf = (file) => (file.includes('/') ? TIER_DIRS[file.split('/')[0]] : 1);
+const isClient = (file) => file.startsWith('client/');
+const tierOf = (file) => {
+  const within = isClient(file) ? file.slice('client/'.length) : file;
+  return within.includes('/') ? TIER_DIRS[within.split('/')[0]] : 1;
+};
+const PROTOCOL = 'domain/protocol.mjs';
 
 // The domain is pure: it computes, and these are the only builtins it needs to.
 const DOMAIN_BUILTINS = new Set(['node:crypto']);
 // The world outside the process. Only the gateways in interface/ reach it.
 const OUTSIDE = new Set(['node:fs', 'node:fs/promises', 'node:child_process']);
+
+// The client's domain has no page, network, or clock: those come through ports.
+const PAGE_NAMES = /\b(document|window|fetch|location|navigator|localStorage|setTimeout|performance|EventSource|crypto)\b/g;
+
+// Source with its comments, strings, and regexes out. A template literal keeps what is in its
+// ${}, which is code.
+const NOT_CODE = /\/\*[\s\S]*?\*\/|\/\/.*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|(?<=(?:[(,=:[!&|?{};]|\breturn)\s*)\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\/[a-z]*/g;
+const codeOf = (text) => text.replace(NOT_CODE, (s) => (s[0] === '`' ? (s.match(/\$\{[^}]*\}/g) ?? []).join(' ') : ' '));
 
 // Each rule broken, as "<file>: <what>". text: a file's source, for the purity check.
 function violations(edges, text = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8')) {
@@ -55,7 +73,16 @@ function violations(edges, text = (file) => fs.readFileSync(path.join(ROOT, file
       found.push(`${file}: in no tier`);
       continue;
     }
+    if (file === PROTOCOL && imports.length) found.push(`${file}: the protocol imports ${imports.join(', ')}`);
     for (const target of imports) {
+      if (isClient(file) && !isClient(target) && target !== PROTOCOL) {
+        found.push(`${file}: the client imports ${target}`);
+        continue;
+      }
+      if (!isClient(file) && isClient(target)) {
+        found.push(`${file}: the server imports ${target}`);
+        continue;
+      }
       if (target.startsWith('node:')) {
         if (tier === 2 && !DOMAIN_BUILTINS.has(target)) found.push(`${file}: domain imports ${target}`);
         if (tier !== 3 && OUTSIDE.has(target)) found.push(`${file}: only interface/ imports ${target}`);
@@ -64,10 +91,13 @@ function violations(edges, text = (file) => fs.readFileSync(path.join(ROOT, file
       const to = tierOf(target);
       if (!to) found.push(`${file}: imports ${target}, in no tier`);
       else if (to < tier) found.push(`${file}: Tier ${tier} imports ${target}, Tier ${to}`);
-      else if (tier === 2 && !/^(domain|vendor)\//.test(target)) found.push(`${file}: domain imports ${target}`);
+      else if (tier === 2 && !/^((client\/)?domain|vendor)\//.test(target)) found.push(`${file}: domain imports ${target}`);
       else if (tier === 1 && target.startsWith('vendor/')) found.push(`${file}: orchestration imports ${target}`);
     }
     if (tier === 2 && /\b(process|console)\./.test(text(file))) found.push(`${file}: domain uses process or console`);
+    if (tier === 2 && isClient(file)) {
+      for (const name of new Set(codeOf(text(file)).match(PAGE_NAMES))) found.push(`${file}: domain uses ${name}`);
+    }
   }
   return found;
 }
@@ -96,6 +126,46 @@ test('the tier rules catch each kind of violation', () => {
     'server.mjs: orchestration imports vendor/lib.mjs',
     'scripts/x.mjs: in no tier',
   ]);
+});
+
+test('the client\'s rules catch each kind of violation', () => {
+  const edges = new Map([
+    ['client/main.mjs', ['client/box.mjs', 'client/domain/a.mjs', 'client/interface/x.mjs', 'domain/protocol.mjs', 'domain/scopes.mjs', 'server.mjs', 'node:crypto', 'vendor/lib.mjs']],
+    ['client/domain/a.mjs', ['client/domain/b.mjs', 'domain/protocol.mjs', 'client/interface/x.mjs', 'client/main.mjs', 'domain/bases.mjs', 'node:crypto']],
+    ['client/domain/b.mjs', []],
+    ['client/interface/x.mjs', ['client/interface/y.mjs', 'client/domain/a.mjs', 'domain/protocol.mjs', 'interface/files.mjs', 'node:fs']],
+    ['client/other/z.mjs', []],
+    ['server.mjs', ['client/main.mjs']],
+    ['domain/bases.mjs', ['client/domain/a.mjs']],
+    ['domain/protocol.mjs', ['domain/bases.mjs']],
+  ]);
+  const uses = ['document', 'window', 'fetch', 'location', 'navigator', 'localStorage', 'setTimeout', 'performance', 'EventSource', 'crypto'];
+  const text = (file) => (file === 'client/domain/b.mjs' ? uses.map((name) => `${name}.x;`).join('\n') : '');
+  assert.deepEqual(violations(edges, text), [
+    'client/main.mjs: the client imports domain/scopes.mjs',
+    'client/main.mjs: the client imports server.mjs',
+    'client/main.mjs: the client imports node:crypto',
+    'client/main.mjs: the client imports vendor/lib.mjs',
+    'client/domain/a.mjs: domain imports client/interface/x.mjs',
+    'client/domain/a.mjs: Tier 2 imports client/main.mjs, Tier 1',
+    'client/domain/a.mjs: the client imports domain/bases.mjs',
+    'client/domain/a.mjs: the client imports node:crypto',
+    ...uses.map((name) => `client/domain/b.mjs: domain uses ${name}`),
+    'client/interface/x.mjs: Tier 3 imports client/domain/a.mjs, Tier 2',
+    'client/interface/x.mjs: Tier 3 imports domain/protocol.mjs, Tier 2',
+    'client/interface/x.mjs: the client imports interface/files.mjs',
+    'client/interface/x.mjs: the client imports node:fs',
+    'client/other/z.mjs: in no tier',
+    'server.mjs: the server imports client/main.mjs',
+    'domain/bases.mjs: the server imports client/domain/a.mjs',
+    'domain/protocol.mjs: the protocol imports domain/bases.mjs',
+  ]);
+});
+
+test('the page\'s names count in code, and not in comments, strings, or regexes', () => {
+  const names = (text) => codeOf(text).match(PAGE_NAMES) ?? [];
+  assert.deepEqual(names("// window\n/* the\n document */ say('fetch', \"it's crypto\", `location ${x}`, /['\"/]window/g);"), []);
+  assert.deepEqual(names("var a = b / c; window.x = /'/; say(`at ${location.href}`); document.y = 'https://z';"), ['window', 'location', 'document']);
 });
 
 // Each cycle as the list of files around it, first file repeated at the end.

@@ -1,6 +1,6 @@
 // Rich edits in place: in a text scope edited where it sits, ⌘B and ⌘I mark the selection
 // strong or em, and take the mark off; the browser's own formatting is refused. The tab has no
-// execCommand, so the new content is set and an input fires, as client.js does without one.
+// execCommand, so the new content is set and an input fires, as the client does without one.
 // A file of its own, so it runs beside the other tab tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

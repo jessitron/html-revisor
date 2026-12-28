@@ -1,7 +1,7 @@
 // The client's copy of the scope rules answers as the domain does, for every element with an ID
 // on the fixtures and the frozen pages: which are editable scopes, which are text scopes, whose
 // markdown can go in the page, and which switch between the two. The domain's rules have their
-// own table in scopes.test.mjs; this holds client.js to them, until the server tells the tab.
+// own table in scopes.test.mjs; this holds the client to them, until the server tells the tab.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

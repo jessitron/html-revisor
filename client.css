@@ -262,7 +262,7 @@ td#hrv-stand-in, th#hrv-stand-in { padding: 0 !important; }
 /* The pencil the markers wear, then ⌘\: leave a directive. */
 :is(#hrv-layer, .hrv-layer) .hrv-btn.hrv-to-directive { display: inline-flex; align-items: center; gap: 4px; }
 :is(#hrv-layer, .hrv-layer) .hrv-to-directive .hrv-icon { width: 12px; height: 12px; }
-/* An svg label's field lies over the label, in its type at its drawn size (client.js sets
+/* An svg label's field lies over the label, in its type at its drawn size (the client sets
    those), with the dashed rule text edited in place wears; the label hides under it. */
 :is(#hrv-layer, .hrv-layer) .hrv-label-ask {
   position: absolute; box-sizing: content-box; margin: 0; padding: 0; border: 0; background: transparent;

@@ -36,8 +36,10 @@ const $1 = (function () { const { joinTurn, pastSent: past } = $0; /* body */ re
 ```
 
 - Accepted, at column 0 only: `import { a, b as c } from './x.mjs';` (names may span lines) and `export function|async function|const|class name`.
-- It throws, naming the file, on: any other column-0 `import` or `export` (default, `*`, `export {}`, `export let`), `import(`, `import.meta`, a missing file, a name the target doesn't export, a cycle, or `</script` in a source.
-- `readClientAssets` in `interface/files.mjs` returns `{ css, modules }`: `client.css`, every `.mjs` under `client/`, and `domain/protocol.mjs`. Interface can't import domain, so `getPage` in `server.mjs` calls `joinModules` and passes `{ css, js }` to `injectClient`, which doesn't change.
+- It throws, naming the file, on: any other column-0 `import` or `export` (default, `*`, `export {}`, `export let`), `import(`, `import.meta`, a missing file, a name the target doesn't export, a cycle, `</script` in a source, or a `<!--` with no `-->` after it, which can hide the script's end from the HTML parser. An import takes single quotes, a semicolon, and nothing after it on its line but a comment.
+- It is text matching, so a comment or template literal with a line starting `import` or `export` throws too, and so does `import(` in a comment.
+- A module keeps its lines: an import leaves its newlines behind, and its names arrive on the line above the module's first.
+- `readClientAssets` in `interface/files.mjs` returns `{ css, modules }`: `client.css`, every `.mjs` under `client/`, and `domain/protocol.mjs`. Interface can't import domain, so `getPage` in `server.mjs` calls `joinModules` and passes `{ css, js }` to `injectClient`. The joiner reports only on modules `main.mjs` reaches.
 - `client.css` stays at the root; the doc pages link it.
 
 ## 2. Module map
@@ -182,12 +184,10 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 
 **Stage 1. Protocol, server side.** Done: `domain/protocol.mjs`, `test/protocol.test.mjs`, `test/protocol-lib.mjs`. The suite after it is 612 tests: 611 pass, 1 skipped. `node --test` counts every `.mjs` in `test/`, so a new library file adds one to the total.
 
-**Stage 2. Delivery and tiers.**
-- `git mv client.js client/main.mjs` with its function wrapper kept, so git shows a rename. Add the joiner; edit `files.mjs`, `server.mjs`, and the architecture test (section 5).
-- `client-lib.mjs` stops reading the file and runs `document.getElementById('hrv-client').textContent`, so the tests run what is served.
-- Protected by: the whole tab and browser suite.
-- Add `test/client-script.test.mjs`: order, renamed imports, two modules sharing a private name, a shared dependency run once, every refusal, the real client compiling with `vm.Script`, and the served script reading back equal.
-- This stage makes `client.js` wrong in many docs. Do the CLAUDE.md, README, `scopes.mjs` comment and OVERVIEW edits here.
+**Stage 2. Delivery and tiers.** Done: `client/main.mjs` is the old `client.js`, unchanged, wrapper and all; `domain/client-script.mjs` joins; the architecture test holds the client's rules; the tab tests run the script out of the served page. The suite after it is 650 tests: 649 pass, 1 skipped.
+
+- `client/main.mjs` still has a wrapper around everything. An `import` goes above it, at column 0.
+- The docs say "the client" or `client/` where they place a function, so moving one between client files makes few of them false. README's Design says the client is all in `client/main.mjs`, and CLAUDE.md says most of it is: update both as modules leave.
 
 **Stage 3. Pure leaves.**
 - Move `caret-spot`, `thread`, `keys`, `placement`, `widgets`, `rich-text`, `swap`, and the stateless part of `page`. Functions that read a shared variable take it as an argument. The tab starts using the protocol's names (`REPLY`, `KEEP`, `PAGE_DATA`, `SPANS_PATH`, the events) and the builders. Commit domain leaves and interface leaves separately if it gets big.
@@ -231,27 +231,27 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 
 ## 5. Architecture test, docs, deploy
 
-**`test/architecture.test.mjs`** (stage 2)
+**`test/architecture.test.mjs`** (built, in stage 2)
 
 - Tiers: `client/x.mjs` 1, `client/domain/` 2, `client/interface/` 3.
 - A client file imports only client files or `domain/protocol.mjs`; never `node:` or `vendor/`.
 - No server file imports `client/`. Only the joiner reads it, as text.
 - `domain/protocol.mjs` imports nothing.
 - `client/domain/`, with comments and strings stripped, names no `document`, `window`, `fetch`, `location`, `navigator`, `localStorage`, `setTimeout`, `performance`, `EventSource` or `crypto`.
-- Add a made-up violation of each to the existing "catches each kind" test. Don't loosen a rule.
+- Add a made-up violation of each to the existing "catches each kind" test. Don't loosen a rule. The rule that Tier I modules don't import each other, `main.mjs` aside, isn't in the test: add it with the first of them, in stage 5.
 
 **Docs**
 
 | File | Change |
 |---|---|
-| README Design | "plain script" becomes "modules the server joins into one inline script"; add the client's tiers; replace Tier I's long run of body shapes with a short table linking `domain/protocol.mjs`; fix `client.js` mentions. It names `showTucked`, which doesn't exist. Leave the Contract and Directive format alone |
+| README Design | "plain script" becomes "modules the server joins into one inline script"; add the client's tiers; replace Tier I's long run of body shapes with a short table linking `domain/protocol.mjs`; fix `client.js` mentions (stage 2 did all of this). Leave the Contract and Directive format alone |
 | CLAUDE.md | the "plain browser script" gotcha, "a PUT change touches `client.js`", the tier paragraph, and "two that touch the client collide", which narrows to the same module |
 | test/CLAUDE.md, TESTING.html | the harness runs the served script; client domain tests run in plain node |
 | OVERVIEW.html | the browser box in the modules diagram, and "inject client" with its sample. Same commit as stage 2, and tell Jess. Use the `edit-doc-pages` skill |
 | OBSERVABILITY.html | "plain script inlined with no build": still no build, now joined modules |
 | SCOPES-DESIGN, NAVIGATION-DESIGN, `domain/scopes.mjs` comments | file names |
-| ASSESSMENT.html | mark recommendations 3 and 4 done; leave its numbers |
-| CLEANUP.md | remove item 5; item 6 is then unblocked |
+| ASSESSMENT.html | at stage 9, mark recommendations 3 and 4 done; leave its numbers |
+| CLEANUP.md | at stage 9, remove item 5; item 6 is then unblocked |
 
 **deploy** archives everything but its `dev_only` list, so `client/` ships with no change. Check that this file does not ship.
 

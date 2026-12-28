@@ -1,4 +1,4 @@
-// The browser: client.js in Jess's installed Google Chrome, headless, driven by playwright-core,
+// The browser: the client in Jess's installed Google Chrome, headless, driven by playwright-core,
 // against a real server on a copy of the fixtures. For what the tab (client-lib.mjs) can't see:
 // layout, paint, real focus, contenteditable, and real keys. A test here checks what a person
 // sees: an element shows, its text fits, focus is where the next key goes.

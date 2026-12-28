@@ -7,6 +7,9 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { joinModules } from '../domain/client-script.mjs';
+import { parse } from '../domain/canonical.mjs';
+import { readClientAssets } from '../interface/files.mjs';
+import { withServer } from './client-lib.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -134,3 +137,22 @@ test('domain/protocol.mjs joins, and what the page runs is what the server impor
   });
   assert.deepEqual(JSON.parse(said), [...names.map((n) => String(protocol[n])), protocol.changeBody('directive', '1', 'b', 'words', { session: 's' })]);
 });
+
+test('the client\'s files are read by their paths from the root, the protocol among them', async () => {
+  const { css, modules } = await readClientAssets();
+  assert.match(css, /#hrv-layer/);
+  for (const p of ['client/main.mjs', 'domain/protocol.mjs']) assert.equal(modules[p], fs.readFileSync(path.join(root, p), 'utf8'));
+  assert.deepEqual(Object.keys(modules).filter((p) => !/^client\/.+\.mjs$/.test(p)), ['domain/protocol.mjs']);
+});
+
+test('the real client joins and compiles, and a served page carries it whole, as its last script', () =>
+  withServer(async (s) => {
+    const { modules } = await readClientAssets();
+    const script = joinModules(modules, 'client/main.mjs');
+    new vm.Script(script);
+    const document = parse(await (await fetch(`${s.base}/page.html`)).text());
+    const served = [...document.querySelectorAll('script')].at(-1);
+    assert.equal(served.id, 'hrv-client');
+    assert.equal(served.getAttribute('type'), null, 'a classic script, which runs in place');
+    assert.ok(served.textContent === script, 'the page carries the script as it was joined');
+  }));
