@@ -2,6 +2,7 @@
 // takes and bodies it refuses for their shape, with the exact words, and a checker for each
 // answer and event. The tab's harness (client-lib.mjs) runs what the tab sends and hears through
 // wrongExchange and wrongEvent, so every tab test is a test of the protocol too.
+import { changeKind, wrongChange, wrongAck, wrongDone } from '../domain/protocol.mjs';
 
 // What a body of the wrong shape gets, with a 400.
 export const REFUSALS = {
@@ -153,8 +154,6 @@ const CAUSES = ['directive', 'markdown', 'html', 'attributes', 'resolve', 'field
 const EVENTS = { change: { version: string, cause: oneOf(...CAUSES), 'id?': string }, notices: { notices } };
 export const wrongEvent = (name, data) => (EVENTS[name] ? misfit(EVENTS[name], data, `the ${name} event`) : `no event is named ${name}`);
 
-const KINDS = ['directive', 'markdown', 'html', 'attributes', 'resolve', 'field'];
-
 // One exchange of the tab's with the server: what it sent, and the status and text that came
 // back. What's wrong with it, or null.
 export function wrongExchange({ url, method = 'GET', body, status, text }) {
@@ -163,11 +162,12 @@ export function wrongExchange({ url, method = 'GET', body, status, text }) {
 }
 
 function wrongIn({ url, method, sent, status, text }) {
-  if (Object.values(REFUSALS).includes(text)) return text;
+  const ill = method === 'PUT' ? wrongChange(sent) : method === 'POST' ? ('ack' in sent ? wrongAck(sent) : wrongDone(sent)) : null;
+  if (ill) return ill;
   if (status === 412) return wrongConflict(JSON.parse(text));
   if (status !== 200) return null;   // words, for the docket
   const answer = JSON.parse(text);
-  if (method === 'PUT') return wrongSave(KINDS.find((k) => k in sent), answer);
+  if (method === 'PUT') return wrongSave(changeKind(sent), answer);
   if (method === 'POST') return 'ack' in sent ? wrongAcked(answer) : wrongDoneAnswer(answer);
   return url.includes('?since=') ? wrongCaughtUp(answer) : wrongState(answer);
 }

@@ -144,16 +144,19 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
 
 ## 3. `domain/protocol.mjs`
 
-Imports nothing, runs on both sides, and fits the joiner's syntax. The server imports it at startup, so changing it needs a restart.
+Built, in stage 1: the file is the reference for every shape. It imports nothing, can run on both sides, and fits the joiner's syntax. The tab doesn't use it yet. The server imports it at startup, so changing it needs a restart.
 
 **Owns**
 
-- Constants: `REPLY` (`@Human`), the page's JSON script IDs, `SPANS_PATH`, event names `change` and `notices`, `CONTENT`, agent-change `KINDS` and `WHERE`, `KEEP`. `directives.mjs`, `revision.mjs`, `agent-change.mjs` and `catch-up.mjs` import them from here.
+- Constants: `REPLY` (`@Human`), `PAGE_DATA` (the page's JSON script IDs), `SPANS_PATH`, `CHANGE_EVENT` and `NOTICES_EVENT`, `CONTENT`, agent-change `KINDS` and `WHERE`, `KEEP` (the word alone; the tab's pattern adds the ID). The server and the domain import them from here. `change.mjs` still holds its own `WHERE`.
 - Request shapes, each with a comment and a check beside it: a PUT change (directive, markdown, html, attributes, resolve, field), the PUT reply, the PUT agent change, POST ack, POST Done.
 - A field change's two extras, which no other kind takes: `draft` (boolean), a save as you type, which prints no Announcement; and `over` (string), the value the tab last sent, on which the save lands whatever its base. The shape is the protocol's; keeping the value from before the first draft is `fieldDrafts` in `server.mjs`, and what `over` allows is `check` in `revision.mjs`.
-- Answer shapes as comments: save, 412, reply, agent change, state with swaps, ack, Done, and both events.
+- Answer shapes as comments: save, 412, reply, agent change, scope read, state with swaps, ack, Done, and both events.
 
-**Exports:** `changeKind(body)`; `wrongChange`, `wrongReply`, `wrongAgentChange`, `wrongAck`, `wrongDone`, each returning null or today's exact 400 text; and the builders the tab uses (`changeBody`, `doneBody`, `ackBody`).
+**Exports:** `changeKind(body)`; `wrongChange`, `wrongReply`, `wrongAgentChange`, `wrongAck`, `wrongDone`, each returning null or today's exact 400 text; and the builders for the tab, which give the bodies it sends today, names in the same order:
+
+- `changeBody(kind, id, base, value, extras)`. `extras` holds any of `replies, ancestors, session, spill, paragraphs, draft, over`; the body takes those that go with its kind and aren't null or undefined, so `bodyFor` can pass `session` for every kind. The caller still decides whether a spill is this session's, passes `true` or nothing for `paragraphs` and `draft`, and gives `''` for a base it lacks.
+- `doneBody(id, {session, directive, saw, ancestors})` and `ackBody(id)`.
 
 | Who | Checks |
 |---|---|
@@ -161,9 +164,9 @@ Imports nothing, runs on both sides, and fits the joiner's syntax. The server im
 | `server.mjs` | calls the checks, turns a message into a 400, and 409 when replies are off |
 | `revision.mjs`, `html-edits.mjs`, `fields.mjs`, `agent-change.mjs` | meaning: stale base, gone ID, not a text scope, blank text |
 | The tab | builds through the builders and trusts answers, as today |
-| Tests | `test/protocol-lib.mjs` has a checker for each answer. `openTab`'s fetch checks every body the tab sends and every answer, so every tab test is a contract test |
+| Tests | `test/protocol-lib.mjs` has a checker for each answer and event. `openTab`'s fetch and EventSource record what's wrong with each body, answer and event, and `withServer` asserts there was nothing once the test's function is done, so every tab test is a contract test. (Thrown inside the fetch, it would read as a failed save.) The browser tests don't check |
 
-Keep the quirk: `putChange` tests `'change' in change` before knowing the body is an object, so a JSON string or number gives a 500 and null gives the 400.
+Keep the quirk: `putChange` tests `'change' in change` before knowing the body is an object, so a JSON string, a number other than 0, or true gives a 500 and null gives the 400.
 
 ## 4. Stages
 
@@ -177,10 +180,7 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 
 **Stage 0. Start line.** Done: the field fix is committed, and what it added has its place in the tables and the order list above. The suite at the start line is 598 tests: 597 pass, 0 fail, 1 skipped (the Honeycomb export, which needs a key), in 12 s. Two of its files guard the field saves through every stage below: `test/client-fields.test.mjs` in the tab (each way of leaving, the pagehide save beside one in flight, a refused field, "saving…"), and `test/browser-fields.test.mjs` in Chrome (the tab closes or goes elsewhere right after a keystroke). Run both at stages 3, 4, 5, 7 and 9.
 
-**Stage 1. Protocol, server side.**
-- New `domain/protocol.mjs`, `test/protocol.test.mjs`, `test/protocol-lib.mjs`; edit `server.mjs`, `directives.mjs`, `revision.mjs`, `agent-change.mjs`, `catch-up.mjs`, `test/client-lib.mjs`.
-- Protected by: acceptance (its 400, 412 and Done cases), agent-change-server, revision, live-notice, threads.
-- Tests first: a table of good and bad bodies per shape, pinned to the current 400 texts.
+**Stage 1. Protocol, server side.** Done: `domain/protocol.mjs`, `test/protocol.test.mjs`, `test/protocol-lib.mjs`. The suite after it is 612 tests: 611 pass, 1 skipped. `node --test` counts every `.mjs` in `test/`, so a new library file adds one to the total.
 
 **Stage 2. Delivery and tiers.**
 - `git mv client.js client/main.mjs` with its function wrapper kept, so git shows a rename. Add the joiner; edit `files.mjs`, `server.mjs`, and the architecture test (section 5).
@@ -190,7 +190,7 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 - This stage makes `client.js` wrong in many docs. Do the CLAUDE.md, README, `scopes.mjs` comment and OVERVIEW edits here.
 
 **Stage 3. Pure leaves.**
-- Move `caret-spot`, `thread`, `keys`, `placement`, `widgets`, `rich-text`, `swap`, and the stateless part of `page`. Functions that read a shared variable take it as an argument. The tab starts using `REPLY`, `KEEP` and the builders. Commit domain leaves and interface leaves separately if it gets big.
+- Move `caret-spot`, `thread`, `keys`, `placement`, `widgets`, `rich-text`, `swap`, and the stateless part of `page`. Functions that read a shared variable take it as an argument. The tab starts using the protocol's names (`REPLY`, `KEEP`, `PAGE_DATA`, `SPANS_PATH`, the events) and the builders. Commit domain leaves and interface leaves separately if it gets big.
 - Protected by: client-caret-spot, client-rich-edits, client-agent, client-text-in-place, and the browser caret and paragraph files.
 - Tests first: a node table for `placement` (each side, no side fits, the notch, markers stacking), written against today's numbers, since no test covers box placement; a small table for `pastSent` and `extendsThread`.
 - `client-caret-spot.test.mjs` imports `offsetIn`; drop the `layer.hrvOffsetIn` hook.

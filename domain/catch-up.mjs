@@ -15,8 +15,8 @@ import { scopeElements } from './scopes.mjs';
 import { around } from './bases.mjs';
 import { ownOf, unitsIn } from './notices.mjs';
 import { markdownsOf, markdownsNear } from './markdown-edits.mjs';
+import { KEEP } from './protocol.mjs';
 
-export const KEEP = 'hrv-keep';
 const idOf = (el) => el.getAttribute(ID);
 const bodyOf = (document) => document.querySelector('body');
 

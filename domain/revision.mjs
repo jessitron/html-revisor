@@ -1,6 +1,6 @@
 // A revision: one change to a page file, from the file's text to the text to write, or to a
 // conflict that writes nothing. Tier II, pure functions over a file's text. Orchestration reads
-// the file, writes what comes back, and answers; server.mjs names the bodies these take.
+// the file, writes what comes back, and answers; protocol.mjs names the bodies these take.
 import { parse, serialize } from './canonical.mjs';
 import { ID, elementById, assignIds } from './identity.mjs';
 import { collectDirectives, threadOf, removeThreads, removeThread, setDirective, placeReply, replyCount, escapeDirectiveText } from './directives.mjs';
@@ -10,11 +10,8 @@ import { fingerprint, baseOf, basesOf, threadBaseOf, around } from './bases.mjs'
 import { markdownsNear, saveMarkdown, spillOf, settle, spillIds, servedHTML, holderOf } from './markdown-edits.mjs';
 import { saveHTML, saveAttributes } from './html-edits.mjs';
 import { isField, fieldType, fieldValueOf, fitsField, fieldShape, setField } from './fields.mjs';
+import { CONTENT } from './protocol.mjs';
 import { justRun } from './step-port.mjs';
-
-// The saves of a scope's content, whose answer carries its HTML and markdowns, and whose box
-// session keeps the markdown before and after for the Announcement.
-export const CONTENT = ['markdown', 'html', 'attributes'];
 
 // A change that can't land, and nothing is written. why: what kind of conflict, for telemetry.
 // error: what the answer says. log: the line for the server's log, on a change that was not

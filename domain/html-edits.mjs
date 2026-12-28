@@ -5,7 +5,8 @@
 // yours, and so is the tab.
 import { canonicalize, VOID } from './canonical.mjs';
 import { ID, elementById, assignIds, reconcile } from './identity.mjs';
-import { allComments, isTurn, REPLY, pinTurns, repinTurns } from './directives.mjs';
+import { allComments, isTurn, pinTurns, repinTurns } from './directives.mjs';
+import { REPLY } from './protocol.mjs';
 import { isBlock, meaningful, scopeElements, textScope, svgLabel } from './scopes.mjs';
 
 const idOf = (el) => el.getAttribute(ID);

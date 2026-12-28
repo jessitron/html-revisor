@@ -4,6 +4,7 @@
 import { ID } from './identity.mjs';
 import { collectDirectives, threadsOf, removeThreads } from './directives.mjs';
 import { basesOf } from './bases.mjs';
+import { PAGE_DATA } from './protocol.mjs';
 import { justRun } from './step-port.mjs';
 
 // What a tab keeps of the page besides its HTML: each element's directive, the settled turns of
@@ -34,7 +35,7 @@ export function injectClient(document, { directives, threads = {}, bases, markdo
 
   const data = document.createElement('script');
   data.setAttribute('type', 'application/json');
-  data.setAttribute('id', 'hrv-directives');
+  data.setAttribute('id', PAGE_DATA.directives);
   if (version) data.setAttribute('data-version', version);
   if (replies) data.setAttribute('data-replies', '');
   if (telemetry) data.setAttribute('data-telemetry', '');
@@ -43,31 +44,31 @@ export function injectClient(document, { directives, threads = {}, bases, markdo
 
   const threadData = document.createElement('script');
   threadData.setAttribute('type', 'application/json');
-  threadData.setAttribute('id', 'hrv-threads');
+  threadData.setAttribute('id', PAGE_DATA.threads);
   threadData.textContent = JSON.stringify(threads).replace(/</g, '\\u003c');
   body.appendChild(threadData);
 
   const baseData = document.createElement('script');
   baseData.setAttribute('type', 'application/json');
-  baseData.setAttribute('id', 'hrv-bases');
+  baseData.setAttribute('id', PAGE_DATA.bases);
   baseData.textContent = JSON.stringify(bases);
   body.appendChild(baseData);
 
   const markdownData = document.createElement('script');
   markdownData.setAttribute('type', 'application/json');
-  markdownData.setAttribute('id', 'hrv-markdown');
+  markdownData.setAttribute('id', PAGE_DATA.markdown);
   markdownData.textContent = JSON.stringify(markdowns).replace(/</g, '\\u003c');
   body.appendChild(markdownData);
 
   const committedData = document.createElement('script');
   committedData.setAttribute('type', 'application/json');
-  committedData.setAttribute('id', 'hrv-committed');
+  committedData.setAttribute('id', PAGE_DATA.committed);
   committedData.textContent = JSON.stringify(committed).replace(/</g, '\\u003c');
   body.appendChild(committedData);
 
   const noticeData = document.createElement('script');
   noticeData.setAttribute('type', 'application/json');
-  noticeData.setAttribute('id', 'hrv-notices');
+  noticeData.setAttribute('id', PAGE_DATA.notices);
   noticeData.textContent = JSON.stringify(notices);
   body.appendChild(noticeData);
 

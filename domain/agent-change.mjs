@@ -1,6 +1,6 @@
 // The agent's change: new content for one scope, or a scope added, removed, or moved, handed to
 // the server instead of written into the file. Tier II, pure functions over a file's text.
-// Orchestration reads the file, writes what comes back, and answers; server.mjs names the bodies.
+// Orchestration reads the file, writes what comes back, and answers; protocol.mjs names the bodies.
 //
 // A scope's version is what the code calls its base (bases.mjs): the hash of its content, which
 // directives, replies, and IDs leave alone. The agent hands it back unread. Your words never
@@ -8,15 +8,13 @@
 // moves up to the nearest element that holds it now.
 import { parse, serialize, canonicalize, formatElement, VOID, RAW } from './canonical.mjs';
 import { ID, elementById, assignIds } from './identity.mjs';
-import { allComments, isTurn, REPLY, removeThreads, pinTurns, repinTurns } from './directives.mjs';
+import { allComments, isTurn, removeThreads, pinTurns, repinTurns } from './directives.mjs';
 import { takePlace } from './html-edits.mjs';
 import { meaningful } from './scopes.mjs';
 import { baseOf } from './bases.mjs';
 import { readRevision } from './revision.mjs';
+import { REPLY } from './protocol.mjs';
 import { justRun } from './step-port.mjs';
-
-export const KINDS = ['replace', 'add', 'remove', 'move'];
-export const WHERE = ['after', 'before', 'into'];
 
 const conflict = (why, error, log, now = {}) => ({ conflict: { why, error, log, now } });
 const refused = (why) => ({ refused: why });

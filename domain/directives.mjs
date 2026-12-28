@@ -3,6 +3,7 @@
 // markdown save (carryDirectives) both use the placement rule.
 import { VOID, RAW, trimAscii } from './canonical.mjs';
 import { ID } from './identity.mjs';
+import { REPLY } from './protocol.mjs';
 
 // Directives go before these elements; for everything else a directive is the first child.
 // Elements whose content is parsed as plain text (title, iframe, ...) cannot hold a comment.
@@ -67,10 +68,8 @@ export function collectDirectives(document, author) {
   return directives;
 }
 
-// A reply is the agent's turn, in the file as <!-- @Human: text -->: the prefix names who the
-// words are for. An element's thread is its directives and replies, in file order
-// (REPLY-DESIGN.html).
-export const REPLY = '@Human';
+// A reply is the agent's turn, in the file as <!-- @Human: text --> (REPLY in protocol.mjs). An
+// element's thread is its directives and replies, in file order (REPLY-DESIGN.html).
 export const isTurn = (node, author) => isDirective(node, author) || isDirective(node, REPLY);
 
 // [{ prefix, text }], in order: the author's turns and the replies on this element.

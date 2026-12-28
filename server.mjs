@@ -13,9 +13,10 @@ import { fingerprint } from './domain/bases.mjs';
 import { markdownsOf, committedMarkdowns } from './domain/markdown-edits.mjs';
 import { announcementOf, fieldAnnouncementOf } from './domain/announcements.mjs';
 import { injectClient, tabStateOf } from './domain/served-page.mjs';
-import { readRevision, revise, answerOf, reviseThread, landed, CONTENT } from './domain/revision.mjs';
+import { SPANS_PATH, CHANGE_EVENT, NOTICES_EVENT, CONTENT, changeKind, wrongChange, wrongReply, wrongAgentChange, wrongAck, wrongDone } from './domain/protocol.mjs';
+import { readRevision, revise, answerOf, reviseThread, landed } from './domain/revision.mjs';
 import { seenOf, noticesOf, explained, ack, absorb, directed, overlook } from './domain/notices.mjs';
-import { KINDS, WHERE, readScope, reviseByAgent } from './domain/agent-change.mjs';
+import { readScope, reviseByAgent } from './domain/agent-change.mjs';
 import { catchUp } from './domain/catch-up.mjs';
 import { readText, readBytes, writeText, listDirectory, isDirectory, readCommitted, readClientAssets, watchFile } from './interface/files.mjs';
 import {
@@ -230,16 +231,12 @@ function recentTexts() {
 // element. A write that goes around the server, such as an agent's edit, the server finds by
 // watching the file. Every notice carries the file's version after the change, its fingerprint,
 // so a tab that already holds that version, the one whose save it was, ignores it.
-//   event: change
-//   data: {"version": "<fingerprint>", "cause": "directive"|"markdown"|"html"|"resolve"|"field"|"reply"|"agent"|"format"|"disk"|"connect", "id"?: "<id>"}
-// "agent" is the agent's change through change.mjs, with the ID of the scope it named.
-// "connect" is the first event on each stream: the version now, for a tab that loaded an
-// older one or reconnects after a restart. An ack changes no file; it goes out as
-//   event: notices
-//   data: {"notices": [{"id", "kind": "changed"|"new"}]}
+// The first event on each stream is the version now, for a tab that loaded an older one or
+// reconnects after a restart. An ack changes no file; it goes out as an event of its own. The
+// events and what they hold are in domain/protocol.mjs.
 function liveNotices(inTurn, texts) {
   const pages = new Map();  // file -> {streams, known: the version the server last wrote or told, stop}
-  const tell = (page, notice) => page.streams.forEach((stream) => stream.send('change', notice));
+  const tell = (page, notice) => page.streams.forEach((stream) => stream.send(CHANGE_EVENT, notice));
 
   // The watcher reads in turn, so it never sees a write of the server's half done. A version the
   // server already told is its own write, not news.
@@ -272,7 +269,7 @@ function liveNotices(inTurn, texts) {
         pages.delete(file);
       });
       page.streams.add(stream);
-      stream.send('change', { version: fingerprint(text), cause: 'connect' });
+      stream.send(CHANGE_EVENT, { version: fingerprint(text), cause: 'connect' });
     },
     // The server wrote text to the file, for cause, on element id.
     wrote(file, text, cause, id) {
@@ -283,7 +280,7 @@ function liveNotices(inTurn, texts) {
     },
     // You acked a notice: the file's version stays, so this is its own event.
     noticed(file, notices) {
-      pages.get(file)?.streams.forEach((stream) => stream.send('notices', { notices }));
+      pages.get(file)?.streams.forEach((stream) => stream.send(NOTICES_EVENT, { notices }));
     },
     close() {
       for (const page of pages.values()) {
@@ -302,9 +299,6 @@ async function streamEvents(req, res, { root, live }) {
   if (!/\.html?$/i.test(urlPath)) throw new HttpError(404, 'not found');
   await live.subscribe(file, res);
 }
-
-// Where the page's client posts its spans. A dot path: no file under the root can be served there.
-const SPANS_PATH = '/.hrv/spans';
 
 async function receiveSpans(req, res) {
   if (req.method !== 'POST') throw new HttpError(405, 'method not allowed');
@@ -425,76 +419,44 @@ async function getScope(res, file, urlPath, id, { author, inTurn }) {
   sendJson(res, 200, { ok: true, ...scope });
 }
 
-// PUT: the body is one change to one element, with the base the tab started from:
-//   {"id": "7", "base": "…", "directive": "text"}   sets the element's directive; "" removes it.
-//     "replies": n, the replies the tab has seen on the element, makes it 412 if more came since
-//     "ancestors": ["5", "2"], the element's ancestors nearest first: where it lands if it's gone
-//   {"id": "7", "base": "…", "markdown": "…"}       replaces a scope with what its markdown says
-//     "spill": ["8", "9"], the other elements the box's last save made, replaces them too
-//   {"id": "7", "base": "…", "html": "…"}           a text scope's inner HTML, edited in place on the page:
-//     cleaned (domain/html-edits.mjs), it becomes the scope's content; the answer is a markdown save's
-//   {"id": "7", "base": "…", "field": value}       writes an input, textarea, or select's value into the file
-//     (domain/fields.mjs): true or false for a checkbox or radio, an array for a multiple select,
-//     a string for the rest. A field save that changed the value prints an Announcement.
-//     "draft": true, a save as you type in a text field: it prints none, and the field's next save
-//       without it announces the whole change, even when that save writes nothing new
-//     "over": "…", the value the tab last sent for the field: the save lands on that value too,
-//       whatever its base says
-//   {"id": "7", "base": "…", "resolve": true}     Resolve: removes the element's thread; Done announces its turns
-// A directive, markdown, or html save carries "session", its box session, which Done names.
+// PUT: the body is one change to one element, with the base the tab started from. The kinds of
+// change, their extras, and the answers are in domain/protocol.mjs, which checks the shape.
+// A field save that changed the value prints an Announcement. A draft, a save as you type, prints
+// none, and the field's next save without it announces the whole change, even when that save
+// writes nothing new. A Resolve's turns, Done announces.
 // The directive is the element's open turn: after a reply, setting it adds a turn to the thread.
 // A directive is a turn, not a change to content: it lands whatever happened to the content.
 // When its element is gone, it lands on the nearest ancestor the page holds, after the directive
-// there, and the answer adds "id" (where it landed), "from", and "directive" (what it holds now).
+// there.
 // IDs come first, so elements an agent added since the last format have them. For a content
 // change, a base that doesn't match the element now, or an ID that isn't there, is a conflict:
 // 412, nothing written. So is a directive with nowhere to land.
 // The answer carries the new bases of the element and the elements around it, and the file's
-// fingerprint before and after, so the tab can notice an outside change. A markdown save also
-// answers with the HTML that replaced the scope, as served and as the file reads back, the ID
-// now holding the scope, the spill (the other elements it made, as when a typed <p> splits a
-// paragraph), and the new markdown of the scopes around it.
+// fingerprint before and after, so the tab can notice an outside change. A markdown save's HTML
+// is as the file reads back, and its spill is the other elements it made, as when a typed <p>
+// splits a paragraph.
 //
-// The agent's reply is a PUT too, from reply.mjs, with the thread's base instead of the element's:
-//   {"id": "7", "thread": "…", "reply": "text"}      adds <!-- @Human: text --> to the thread
-// And so is the agent's change, from change.mjs, with the scope's version (its base):
-//   {"change": "replace", "id": "7", "version": "…", "html": "<p>…</p>"}
-//   {"change": "add", "where": "after"|"before"|"into", "id": "7", "html": "…"}
-//   {"change": "remove", "id": "7", "version": "…"}
-//   {"change": "move", "id": "7", "where": "after"|"before"|"into", "to": "9"}
-// Any of the four may add "because": "…", what the change is for, which its notice shows you.
+// The agent's reply is a PUT too, from reply.mjs, with the thread's base instead of the element's,
+// and so is the agent's change, from change.mjs, with the scope's version (its base).
 // Every change to a file takes its turn, so a reply and a save never overwrite each other.
 async function putChange(req, res, file, urlPath, config) {
   const change = await readJson(req);
   if (change && 'change' in change) {
-    if (!agentChangeShaped(change)) {
-      throw new HttpError(400, 'an agent change must look like {"change": "replace", "id", "version", "html"}, {"change": "add", "where", "id", "html"}, {"change": "remove", "id", "version"}, or {"change": "move", "id", "where", "to"}, where is after, before, or into; any may add "because", a string');
-    }
+    refuse(wrongAgentChange(change));
     return config.inTurn(file, () => putAgentChange(res, file, urlPath, change, config));
   }
   if (change && 'reply' in change) {
     if (!config.replies) throw new HttpError(409, 'replies are off: start the server with --replies');
-    const { id, thread, reply } = change;
-    if (typeof id !== 'string' || typeof thread !== 'string' || typeof reply !== 'string' || !reply.trim() || Object.keys(change).length !== 3) {
-      throw new HttpError(400, 'a reply must look like {"id": "<id>", "thread": "<thread base>", "reply": "text"}, with text');
-    }
+    refuse(wrongReply(change));
     return config.inTurn(file, () => putReply(res, file, urlPath, change, config));
   }
-  const { id, base, directive, markdown, html, attributes, resolve, field, draft, over, replies, spill, ancestors, paragraphs, session } = change ?? {};
-  const isAttributes = attributes !== null && typeof attributes === 'object' && !Array.isArray(attributes);
-  const kinds = [typeof directive === 'string' && 'directive', typeof markdown === 'string' && 'markdown', typeof html === 'string' && 'html', isAttributes && 'attributes', resolve === true && 'resolve', field !== undefined && 'field'].filter(Boolean);
-  const ids = (list) => Array.isArray(list) && list.every((s) => typeof s === 'string' && s !== id);
-  const repliesOk = replies === undefined || (kinds[0] === 'directive' && Number.isInteger(replies) && replies >= 0);
-  const spillOk = spill === undefined || (kinds[0] === 'markdown' && ids(spill));
-  const ancestorsOk = ancestors === undefined || (kinds[0] === 'directive' && ids(ancestors));
-  const sessionOk = session === undefined || (['directive', 'markdown', 'html', 'attributes'].includes(kinds[0]) && typeof session === 'string' && session !== '');
-  const paragraphsOk = paragraphs === undefined || (kinds[0] === 'html' && typeof paragraphs === 'boolean');
-  const draftOk = draft === undefined || (kinds[0] === 'field' && typeof draft === 'boolean');
-  const overOk = over === undefined || (kinds[0] === 'field' && typeof over === 'string');
-  if (typeof id !== 'string' || typeof base !== 'string' || kinds.length !== 1 || !draftOk || !overOk || !repliesOk || !spillOk || !ancestorsOk || !paragraphsOk || !sessionOk) {
-    throw new HttpError(400, 'body must look like {"id": "<id>", "base": "<base>", "directive": "text", "replies"?: <n>, "ancestors"?: ["<id>"], "session"?: "<box session>"}, or with "markdown": "…", "spill"?: ["<id>"], "session"?: "<box session>"; "html": "…", "paragraphs"?: true, "session"?: "<box session>"; "attributes": {"<name>": "value"}, "session"?: "<box session>"; "resolve": true; or "field": <value>, "draft"?: true, "over"?: "<value>" instead');
-  }
-  return config.inTurn(file, () => applyChange(res, file, urlPath, change, kinds[0], config));
+  refuse(wrongChange(change));
+  return config.inTurn(file, () => applyChange(res, file, urlPath, change, changeKind(change), config));
+}
+
+// A body of the wrong shape is a 400, in the words of the protocol.
+function refuse(wrong) {
+  if (wrong) throw new HttpError(400, wrong);
 }
 
 // Reply: the agent answers the element's thread. The thread base is the one the agent's
@@ -515,17 +477,6 @@ async function putReply(res, file, urlPath, change, { author, live, texts }) {
   live.wrote(file, revised.written, 'reply', id);
   span?.setAttribute('hrv.directive.count', revised.answer.count);
   sendJson(res, 200, revised.answer);
-}
-
-const AGENT_FIELDS = { replace: ['id', 'version', 'html'], add: ['where', 'id', 'html'], remove: ['id', 'version'], move: ['id', 'where', 'to'] };
-
-// Any of them may carry "because": the agent's words for what the change is for.
-function agentChangeShaped({ because, ...change }) {
-  const fields = AGENT_FIELDS[change.change];
-  if (!KINDS.includes(change.change) || !fields) return false;
-  if (because !== undefined && typeof because !== 'string') return false;
-  if (Object.keys(change).length !== fields.length + 1) return false;
-  return fields.every((f) => typeof change[f] === 'string') && (!('where' in change) || WHERE.includes(change.where));
 }
 
 // The agent's change: the server makes it, in turn, or refuses it. A scope that moved past the
@@ -619,14 +570,12 @@ async function postPage(req, res, file, urlPath, config, named) {
   return postDone(res, body, file, urlPath, config);
 }
 
-// POST ack: you've seen what changed in a scope, and its mark comes off.
-//   {"ack": "7"}     the element with ID 7 and everything in it
-//   {"ack": "all"}   the whole page
-// It writes nothing to the file. The answer is the notices now, {"notices": [{"id", "kind"}]},
-// and every open tab on the page hears them as a notices event.
+// POST ack: you've seen what changed in a scope, and its mark comes off. It writes
+// nothing to the file. The answer is the notices now, and every open tab on the page hears them
+// as a notices event.
 async function postAck(res, body, file, urlPath, { inTurn, seen, live }) {
+  refuse(wrongAck(body));
   const { ack: id } = body;
-  if (typeof id !== 'string' || Object.keys(body).length !== 1) throw new HttpError(400, 'body must look like {"ack": "<id>"} or {"ack": "all"}');
   const span = trace.getActiveSpan();
   span?.setAttributes({ 'hrv.page': urlPath, 'hrv.scope.id': id });
   const notices = await inTurn(file, async () => {
@@ -639,21 +588,13 @@ async function postAck(res, body, file, urlPath, { inTurn, seen, live }) {
   sendJson(res, 200, { notices });
 }
 
-// POST: Done, the box closed, ending its box session:
-//   {"id": "7", "session": "…", "directive": "text", "saw": "…", "ancestors": ["5", "2"]}
-// directive is what the box opened with, saw the element's version as the tab showed it, and
-// ancestors the element's, nearest first, for a directive that landed on one. Only id and
-// directive are required. The tab sends it after the box's last change, so the server has
-// every save of the session. What the session did goes out as an Announcement, with the turns
-// a Resolve took; nothing done announces nothing. The answer says which: {"announced": true},
-// for the tab's telemetry.
+// POST: Done, the box closed, ending its box session. The tab sends it after the box's last
+// change, so the server has every save of the session. What the session did goes out as an
+// Announcement, with the turns a Resolve took; nothing done announces nothing. The answer says
+// which.
 async function postDone(res, body, file, urlPath, { author, inTurn, resolved, sessions }) {
-  const { id, directive, session, saw, ancestors = [] } = body ?? {};
-  const optional = (value, ok) => value === undefined || ok(value);
-  if (typeof id !== 'string' || typeof directive !== 'string' || !optional(session, (v) => typeof v === 'string') ||
-      !optional(saw, (v) => typeof v === 'string') || !(Array.isArray(ancestors) && ancestors.every((a) => typeof a === 'string'))) {
-    throw new HttpError(400, 'body must look like {"id": "<id>", "directive": "text", "session"?: "<box session>", "saw"?: "<version>", "ancestors"?: ["<id>"]}');
-  }
+  refuse(wrongDone(body));
+  const { id, directive, session, saw, ancestors } = body;
   const span = trace.getActiveSpan();
   span?.setAttributes({ 'hrv.page': urlPath, 'hrv.scope.id': id });
   if (session) span?.setAttribute('hrv.box.session', session);

@@ -3,11 +3,66 @@
 // means, and whether it lands, is in acceptance.test.mjs and the domain's tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withServer, idOf, agentEdit, announcements } from './acceptance-lib.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { here, withServer, idOf, agentEdit, announcements } from './acceptance-lib.mjs';
 import {
   BODIES, REFUSALS, wrongSave, wrongConflict, wrongReplied, wrongAgentChanged, wrongAgentRefused, wrongScope, wrongScopeGone,
   wrongState, wrongCaughtUp, wrongAcked, wrongDoneAnswer, wrongEvent,
 } from './protocol-lib.mjs';
+import { changeKind, wrongChange, wrongReply, wrongAgentChange, wrongAck, wrongDone, changeBody, ackBody, doneBody } from '../domain/protocol.mjs';
+
+// ---- The checks ----
+
+const CHECKS = { change: wrongChange, reply: wrongReply, agentChange: wrongAgentChange, ack: wrongAck, done: wrongDone };
+
+test('each check passes the well-shaped bodies, and gives the words of the 400 for the others', () => {
+  for (const [shape, wrong] of Object.entries(CHECKS)) {
+    for (const body of BODIES[shape].good) assert.equal(wrong(body), null, JSON.stringify(body));
+    for (const body of BODIES[shape].bad) assert.equal(wrong(body), REFUSALS[shape], JSON.stringify(body));
+  }
+});
+
+test('a body holds one kind of change, or none that counts', () => {
+  for (const [body, kind] of [
+    [{ directive: '' }, 'directive'], [{ markdown: 'a' }, 'markdown'], [{ html: 'a' }, 'html'], [{ attributes: {} }, 'attributes'],
+    [{ resolve: true }, 'resolve'], [{ field: false }, 'field'], [{ field: null }, 'field'], [{ directive: 'a', html: null }, 'directive'],
+    [{}, null], [null, null], [{ resolve: false }, null], [{ directive: 'a', markdown: 'b' }, null],
+  ]) assert.equal(changeKind(body), kind, JSON.stringify(body));
+});
+
+// As text, so the names come in the order the tab sends them today.
+test('the builders make the bodies the tab sends', () => {
+  const all = { replies: 0, ancestors: ['5'], session: 's', spill: ['8'], paragraphs: true, draft: true, over: '' };
+  for (const [kind, value, text] of [
+    ['directive', 'a', '"directive":"a","replies":0,"ancestors":["5"],"session":"s"'],
+    ['markdown', 'a', '"markdown":"a","session":"s","spill":["8"]'],
+    ['html', 'a', '"html":"a","paragraphs":true,"session":"s"'],
+    ['attributes', { alt: 'a' }, '"attributes":{"alt":"a"},"session":"s"'],
+    ['field', false, '"field":false,"draft":true,"over":""'],
+    ['resolve', undefined, '"resolve":true'],
+  ]) {
+    const body = changeBody(kind, '7', 'x', value, all);
+    assert.equal(JSON.stringify(body), `{"id":"7","base":"x",${text}}`);
+    assert.equal(wrongChange(body), null);
+    const bare = changeBody(kind, '7', '', value, { session: null, spill: undefined });
+    assert.deepEqual(Object.keys(bare), ['id', 'base', kind]);
+    assert.equal(wrongChange(bare), null);
+  }
+  assert.equal(JSON.stringify(ackBody('all')), '{"ack":"all"}');
+  const done = doneBody('7', { session: 's', directive: '', saw: 'x', ancestors: [] });
+  assert.equal(JSON.stringify(done), '{"id":"7","session":"s","directive":"","saw":"x","ancestors":[]}');
+  assert.equal(wrongDone(done), null);
+});
+
+// So the client's script can take this file in: a joiner that reads the text knows these forms
+// alone.
+test('protocol.mjs keeps to what the page can take: no imports, and named exports that start their lines', () => {
+  const text = fs.readFileSync(path.join(here, '..', 'domain', 'protocol.mjs'), 'utf8');
+  assert.doesNotMatch(text, /^\s*import\b|\bimport[(.]|<\/script/m);
+  const odd = text.split('\n').filter((line) => /^\s*export\b/.test(line) && !/^export (function|const) \w+/.test(line));
+  assert.deepEqual(odd, []);
+});
 
 // ---- The server, over HTTP ----
 
