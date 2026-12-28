@@ -33,9 +33,11 @@ export function readRevision(text, step = justRun) {
 
 // A change to content holds when it starts from the element as it stands: the base matches and
 // the spill sits beside the element. A directive is a turn, not a change to content: no base
-// refuses it, and it holds unless a reply came since it was typed. Gives the spill's elements,
-// or a conflict.
-function check(el, { id, base, replies, spill = [] }, kind, author) {
+// refuses it, and it holds unless a reply came since it was typed. A field save writes the value
+// alone, so it holds too when the field has the value the tab last sent (over): the tab sends one
+// as its page goes away, without waiting for the answer to the save before it, and so without the
+// base that answer brings. Gives the spill's elements, or a conflict.
+function check(el, { id, base, replies, over, spill = [] }, kind, author) {
   if (!el) return conflict('no such element', 'that element is gone from the file', `conflict on element ${id} (no such element)`);
   if (kind === 'directive') {
     // A turn typed before a reply came in: the tab catches up and sends what's left after the reply.
@@ -43,7 +45,8 @@ function check(el, { id, base, replies, spill = [] }, kind, author) {
     if (repliesNow !== replies) return conflict('replied since', 'a reply came in on that thread', undefined, { replies: repliesNow });
     return { spilled: [] };
   }
-  if (baseOf(el, author) !== base) {
+  const overOwn = kind === 'field' && over !== undefined && isField(el) && fieldValueOf(el) === over;
+  if (!overOwn && baseOf(el, author) !== base) {
     return conflict('changed on disk', 'that element changed on disk', `conflict on element ${id} (it changed on disk)`);
   }
   const spilled = spillOf(el, spill);

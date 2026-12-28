@@ -46,7 +46,7 @@ export function parseArgs(argv) {
 export function createServer({ root, author, replies = false, telemetry = false }) {
   const inTurn = oneAtATime();
   const texts = recentTexts();
-  const config = { root: path.resolve(root), author, replies, telemetry, inTurn, texts, resolved: resolvedTurns(), sessions: boxSessions(), live: liveNotices(inTurn, texts), seen: seenPages(author) };
+  const config = { root: path.resolve(root), author, replies, telemetry, inTurn, texts, resolved: resolvedTurns(), sessions: boxSessions(), drafts: fieldDrafts(), live: liveNotices(inTurn, texts), seen: seenPages(author) };
   const server = http.createServer((req, res) => {
     // Spans from the browser get no span of their own: one per batch would be noise.
     if (req.url === SPANS_PATH) return receiveSpans(req, res).catch((err) => sendError(res, err));
@@ -121,6 +121,23 @@ function boxSessions() {
       const record = get(file, session);
       sessions.delete(key(file, session));
       return record;
+    },
+  };
+}
+
+// The value each text field held before its drafts, the saves the tab makes as you type, until
+// the save that ends the typing announces them as one change. Call these in the file's turn.
+// note(file, id, before) after a draft: the first draft's before stays. take(file, id) gives it
+// once, undefined when there were no drafts.
+function fieldDrafts() {
+  const befores = new Map();
+  const key = (file, id) => `${file}\n${id}`;
+  return {
+    note: (file, id, before) => befores.has(key(file, id)) || befores.set(key(file, id), before),
+    take: (file, id) => {
+      const before = befores.get(key(file, id));
+      befores.delete(key(file, id));
+      return before;
     },
   };
 }
@@ -418,7 +435,11 @@ async function getScope(res, file, urlPath, id, { author, inTurn }) {
 //     cleaned (domain/html-edits.mjs), it becomes the scope's content; the answer is a markdown save's
 //   {"id": "7", "base": "…", "field": value}       writes an input, textarea, or select's value into the file
 //     (domain/fields.mjs): true or false for a checkbox or radio, an array for a multiple select,
-//     a string for the rest. A field save that changed the file prints an Announcement.
+//     a string for the rest. A field save that changed the value prints an Announcement.
+//     "draft": true, a save as you type in a text field: it prints none, and the field's next save
+//       without it announces the whole change, even when that save writes nothing new
+//     "over": "…", the value the tab last sent for the field: the save lands on that value too,
+//       whatever its base says
 //   {"id": "7", "base": "…", "resolve": true}     Resolve: removes the element's thread; Done announces its turns
 // A directive, markdown, or html save carries "session", its box session, which Done names.
 // The directive is the element's open turn: after a reply, setting it adds a turn to the thread.
@@ -459,7 +480,7 @@ async function putChange(req, res, file, urlPath, config) {
     }
     return config.inTurn(file, () => putReply(res, file, urlPath, change, config));
   }
-  const { id, base, directive, markdown, html, attributes, resolve, field, replies, spill, ancestors, paragraphs, session } = change ?? {};
+  const { id, base, directive, markdown, html, attributes, resolve, field, draft, over, replies, spill, ancestors, paragraphs, session } = change ?? {};
   const isAttributes = attributes !== null && typeof attributes === 'object' && !Array.isArray(attributes);
   const kinds = [typeof directive === 'string' && 'directive', typeof markdown === 'string' && 'markdown', typeof html === 'string' && 'html', isAttributes && 'attributes', resolve === true && 'resolve', field !== undefined && 'field'].filter(Boolean);
   const ids = (list) => Array.isArray(list) && list.every((s) => typeof s === 'string' && s !== id);
@@ -468,8 +489,10 @@ async function putChange(req, res, file, urlPath, config) {
   const ancestorsOk = ancestors === undefined || (kinds[0] === 'directive' && ids(ancestors));
   const sessionOk = session === undefined || (['directive', 'markdown', 'html', 'attributes'].includes(kinds[0]) && typeof session === 'string' && session !== '');
   const paragraphsOk = paragraphs === undefined || (kinds[0] === 'html' && typeof paragraphs === 'boolean');
-  if (typeof id !== 'string' || typeof base !== 'string' || kinds.length !== 1 || !repliesOk || !spillOk || !ancestorsOk || !paragraphsOk || !sessionOk) {
-    throw new HttpError(400, 'body must look like {"id": "<id>", "base": "<base>", "directive": "text", "replies"?: <n>, "ancestors"?: ["<id>"], "session"?: "<box session>"}, or with "markdown": "…", "spill"?: ["<id>"], "session"?: "<box session>"; "html": "…", "paragraphs"?: true, "session"?: "<box session>"; "attributes": {"<name>": "value"}, "session"?: "<box session>"; "resolve": true; or "field": <value> instead');
+  const draftOk = draft === undefined || (kinds[0] === 'field' && typeof draft === 'boolean');
+  const overOk = over === undefined || (kinds[0] === 'field' && typeof over === 'string');
+  if (typeof id !== 'string' || typeof base !== 'string' || kinds.length !== 1 || !draftOk || !overOk || !repliesOk || !spillOk || !ancestorsOk || !paragraphsOk || !sessionOk) {
+    throw new HttpError(400, 'body must look like {"id": "<id>", "base": "<base>", "directive": "text", "replies"?: <n>, "ancestors"?: ["<id>"], "session"?: "<box session>"}, or with "markdown": "…", "spill"?: ["<id>"], "session"?: "<box session>"; "html": "…", "paragraphs"?: true, "session"?: "<box session>"; "attributes": {"<name>": "value"}, "session"?: "<box session>"; "resolve": true; or "field": <value>, "draft"?: true, "over"?: "<value>" instead');
   }
   return config.inTurn(file, () => applyChange(res, file, urlPath, change, kinds[0], config));
 }
@@ -536,8 +559,8 @@ async function putAgentChange(res, file, urlPath, { because, ...change }, { auth
 // and on those around it.
 // A save in a box session is a draft: the session keeps what it landed, for the next draft and
 // for Done.
-async function applyChange(res, file, urlPath, change, kind, { author, resolved, live, seen, texts, sessions }) {
-  const { id, directive, markdown, html, attributes, spill = [], session } = change;
+async function applyChange(res, file, urlPath, change, kind, { author, resolved, live, seen, texts, sessions, drafts }) {
+  const { id, directive, markdown, html, attributes, draft, spill = [], session } = change;
   const span = trace.getActiveSpan();
   span?.setAttributes({ 'hrv.page': urlPath, 'hrv.change.kind': kind, 'hrv.scope.id': id, 'hrv.change.bytes': (directive ?? markdown ?? html ?? (attributes && JSON.stringify(attributes)) ?? '').length });
   if (session) span?.setAttribute('hrv.box.session', session);
@@ -560,8 +583,11 @@ async function applyChange(res, file, urlPath, change, kind, { author, resolved,
   const answer = answerOf(revised, author, step);
   if (kind === 'directive') sessions.said(file, session, landed(directive));
   if (CONTENT.includes(kind)) sessions.wrote(file, session, answer.id ?? id, revised.contentBefore, answer.markdowns?.[answer.id ?? id]);
-  if (kind === 'field' && revised.wrote) {
-    const announcement = inSpan('announcement', {}, () => fieldAnnouncementOf(revised.document, id, revised.fieldBefore, author));
+  if (kind === 'field' && draft) {
+    if (revised.wrote) drafts.note(file, id, revised.fieldBefore);
+  } else if (kind === 'field') {
+    const before = drafts.take(file, id) ?? revised.fieldBefore;
+    const announcement = inSpan('announcement', {}, () => fieldAnnouncementOf(revised.document, id, before, author));
     span?.setAttribute('hrv.announced', !!announcement);
     if (announcement) announce({ page: urlPath, ...announcement });
   }

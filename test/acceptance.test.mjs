@@ -821,6 +821,24 @@ test('fields: a save writes the value into the file and announces it; a stale ba
     ], 'the same value again announces nothing');
   }));
 
+test('fields: drafts write the file and print nothing; the save that ends them announces the whole change, and an own value stands in for the base', () =>
+  withServer(async (s) => {
+    s.write('list.html', CHECKLIST);
+    const { bases, document } = await s.page('list.html');
+    const id = document.querySelector('input[name=store]').getAttribute('data-hrv');
+    const put = (rest) => s.put('list.html', { id, base: bases[id], ...rest });
+    assert.equal((await put({ field: 'Al', draft: true })).status, 200);
+    assert.match(s.read('list.html'), /value="Al"/);
+    assert.equal((await put({ field: 'Aldi', draft: true })).status, 412, 'the base moved');
+    assert.equal((await put({ field: 'Aldi', draft: true, over: 'Lidl' })).status, 412, 'the field holds another value');
+    assert.equal((await put({ field: 'Aldi', draft: true, over: 'Al' })).status, 200);
+    assert.deepEqual(announcements(s.stdout), []);
+    assert.equal((await put({ field: 'Aldi', over: 'Aldi' })).status, 200, 'it writes nothing new, and ends the typing');
+    assert.equal((await put({ field: 'Aldi', over: 'Aldi' })).status, 200);
+    assert.deepEqual(announcements(s.stdout).map((a) => [a.field.before, a.field.after]), [['Kroger', 'Aldi']]);
+    assert.equal((await s.put('list.html', { id, base: bases[id], markdown: 'x', draft: true })).status, 400);
+  }));
+
 test('fields: checking a radio unchecks its group, and the answer carries the group\'s new bases', () =>
   withServer(async (s) => {
     s.write('list.html', CHECKLIST);
