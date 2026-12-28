@@ -1,4 +1,4 @@
-// The tab: client.js run in a page made of linkedom, against a real server on a copy of the
+// The tab: the client run in a page made of linkedom, against a real server on a copy of the
 // fixtures. No browser: the tab has no layout, so a test checks what the box, the markers, and
 // the docket say and what reaches the file, not where anything sits.
 import assert from 'node:assert/strict';
@@ -15,7 +15,6 @@ import { agentEdit as agentChange } from './acceptance-lib.mjs';
 import { wrongExchange, wrongEvent } from './protocol-lib.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const clientSource = fs.readFileSync(path.join(here, '..', 'client.js'), 'utf8');
 export const FAST = 10;   // how much faster the tab's timers run than a browser's
 
 // The agent's change through the server, as change.mjs makes it, on the innermost element of
@@ -97,7 +96,7 @@ async function exchange({ base, wrongs }, url, options = {}) {
   return res;
 }
 
-// Open a page in a tab: GET it, parse it, and run client.js on it. The tab's fetches go to the
+// Open a page in a tab: GET it, parse it, and run the script it carries. The tab's fetches go to the
 // server; its localStorage is a Map that a second tab can share. A page opens in directive
 // mode, where most tests here open a box with a click; { mode: 'edit' } switches (m).
 export async function openTab(s, name, { storage = new Map(), mode = 'directive' } = {}) {
@@ -179,7 +178,7 @@ export async function openTab(s, name, { storage = new Map(), mode = 'directive'
   };
   Object.assign(window, { scrollX: 0, scrollY: 0, innerHeight: 800, EventSource: context.EventSource });
   vm.createContext(context);
-  vm.runInContext(clientSource, context);
+  vm.runInContext(document.getElementById('hrv-client').textContent, context);
   const layer = document.getElementById('hrv-layer');
   const el = (selector) => document.querySelector(selector);
   const tab = {
