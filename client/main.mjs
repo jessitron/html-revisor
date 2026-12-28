@@ -4,6 +4,8 @@
 import {
   PAGE_DATA, REPLY, KEEP, SPANS_PATH, CHANGE_EVENT, NOTICES_EVENT, changeBody, doneBody, ackBody,
 } from '../domain/protocol.mjs';
+import { offsetIn } from './domain/caret-spot.mjs';
+import { joinTurn, extendsThread, pastSent } from './domain/thread.mjs';
 
 (function () {
   'use strict';
@@ -94,11 +96,6 @@ import {
   // it. The file says it; the agent's reply ends it.
   function isWorking(id) {
     return replying && hasText(id) && id !== boxId;
-  }
-
-  // Your open turn as the file will hold it: the turn the box opened on, then what the field adds.
-  function joinTurn(sent, added) {
-    return sent.trim() && added.trim() ? sent + '\n' + added : sent.trim() ? sent : added;
   }
 
   function elementFor(id) {
@@ -1722,19 +1719,6 @@ import {
     syncMarker(boxId);
   }
 
-  function extendsThread(now, before) {
-    return now.length > before.length && JSON.stringify(now.slice(0, before.length)) === JSON.stringify(before);
-  }
-
-  // What you typed past the turn the file held, sent: that turn is settled now, under a reply.
-  function pastSent(typed, sent) {
-    var s = sent.replace(/\s+$/, '');
-    if (!s) return typed;
-    if (typed.trim() === s.trim()) return '';
-    if (typed.indexOf(s) === 0) return typed.slice(s.length).replace(/^\s+/, '');
-    return typed;
-  }
-
   // A closed box's turn the server refused, because a reply came first: what's left of it goes
   // out next, ahead of the box's Done, and Done tells what's new since the reply.
   function sendLeft(id, left, now) {
@@ -2785,67 +2769,6 @@ import {
   // as far into it.
   var placed = null;        // {spot, text, at}: the spot the caret was last put for, and where it went
 
-  // What markdown holds that the page doesn't show, for hideSyntax: an image, a tag, a link's
-  // address, a stand-in, an entity. An escape or code comes first, and shows as it is.
-  var SYNTAX = /\\[^\n]|(`+|~{3,})[^]*?\1|(!\[(?:\\.|[^\]\\])*\]\((?:<[^>]*>|[^\s()]*)(?:\s+"(?:\\.|[^"\\])*")?\)|<[^>]*>|\]\((?:<[^>]*>|[^\s()]*)(?:\s+"(?:\\.|[^"\\])*")?\)|⟦[^⟧]*⟧|&#?[a-zA-Z0-9]+;)/g;
-
-  // The markdown with its syntax blank, each character in its place.
-  function hideSyntax(md) {
-    return md.replace(SYNTAX, function (all, ticks, syntax) { return syntax ? ' '.repeat(all.length) : all; });
-  }
-
-  // The words of a spot's text. An underscore parts them, since markdown escapes it.
-  function wordsOf(text, markdown) {
-    return Array.from((markdown ? hideSyntax(text) : text).matchAll(/[\p{L}\p{N}]+/gu), function (m) {
-      return { word: m[0], start: m.index, end: m.index + m[0].length };
-    });
-  }
-
-  // The words two texts share, in order, paired: their longest common subsequence.
-  function pairWords(a, b) {
-    var wide = b.length + 1;
-    var longest = new Uint16Array((a.length + 1) * wide);
-    for (var i = a.length - 1; i >= 0; i--) {
-      for (var j = b.length - 1; j >= 0; j--) {
-        longest[i * wide + j] = a[i].word === b[j].word ? longest[(i + 1) * wide + j + 1] + 1
-          : Math.max(longest[(i + 1) * wide + j], longest[i * wide + j + 1]);
-      }
-    }
-    var pairs = [];
-    for (i = 0, j = 0; i < a.length && j < b.length;) {
-      if (a[i].word === b[j].word) pairs.push([a[i++], b[j++]]);
-      else if (longest[(i + 1) * wide + j] >= longest[i * wide + j + 1]) i++;
-      else j++;
-    }
-    return pairs;
-  }
-
-  // The spot's offset in another text: by the nearest word both hold, past the characters
-  // beside it that are the same in both. The end stays the end; with no word shared, it's the end.
-  function offsetIn(spot, text, markdown) {
-    if (!spot || !/\S/.test(spot.text.slice(spot.at))) return text.length;
-    if (spot.text === text) return spot.at;
-    var at = spot.at, near = null, least = Infinity;
-    pairWords(wordsOf(spot.text, spot.markdown), wordsOf(text, markdown)).forEach(function (pair) {
-      var away = Math.max(pair[0].start - at, at - pair[0].end, 0);
-      if (away < least) { least = away; near = pair; }
-    });
-    if (!near) return text.length;
-    var from = near[0], to = near[1];
-    if (!least) return to.start + at - from.start;
-    var same = function (i, j) {
-      var c = spot.text.charAt(i), d = text.charAt(j);
-      return c === d || (/\s/.test(c) && /\s/.test(d));
-    };
-    var n = 0;
-    if (at > from.end) {
-      while (n < least && same(from.end + n, to.end + n)) n++;
-      return to.end + n;
-    }
-    while (n < least && same(from.start - 1 - n, to.start - 1 - n)) n++;
-    return to.start - n;
-  }
-
   // The element's text nodes, each with its place in the element's text. A newline parts them,
   // so words in two blocks, or on two sides of a mark, stay two.
   function textRuns(el) {
@@ -3557,8 +3480,6 @@ import {
   // The scope rules this script holds a copy of, for the tab test that holds them to the
   // domain's (client-scope-rules.test.mjs), until the server tells the tab.
   layer.hrvRules = { editable: isScope, textScope: isTextScope, markdownInPage: canGoInPage, switchesPlace: canSwitch };
-  // And where a spot's caret goes in another text (client-caret-spot.test.mjs).
-  layer.hrvOffsetIn = offsetIn;
 
   // ---- start ----
 

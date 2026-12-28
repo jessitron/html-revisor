@@ -2,6 +2,7 @@
 // words were sent, and are settled now, and which are your next turn.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { joinTurn, extendsThread, pastSent } from '../client/domain/thread.mjs';
 import { withServer, openTab, until, reply } from './client-lib.mjs';
 
 // What the file held of your turn, what your field holds when a reply comes, and what is left in
@@ -17,6 +18,31 @@ const PAST_SENT = [
   ['cut short', 'add a diagram', 'add a', 'add a'],
   ['emptied', 'add a diagram', '', ''],
 ];
+
+test('what you typed past the turn you sent', () => {
+  for (const [what, sent, typed, left] of PAST_SENT) assert.equal(pastSent(typed, sent), left, what);
+  assert.equal(pastSent(' all of it\n', ''), ' all of it\n', 'nothing sent: all of it, as typed');
+  assert.equal(pastSent('all of it', ' \n'), 'all of it', 'a blank turn is nothing sent');
+});
+
+test('your open turn: what was sent, then what you add on a line after it', () => {
+  for (const [sent, added, turn] of [['a', 'b', 'a\nb'], ['a', '', 'a'], ['a', ' \n', 'a'], ['', 'b', 'b'], [' ', 'b', 'b'], ['', '', '']]) {
+    assert.equal(joinTurn(sent, added), turn, JSON.stringify([sent, added]));
+  }
+});
+
+test('a thread grew when its turns are the ones before with more after them', () => {
+  const [draw, drawn, more] = [{ prefix: '@AI', text: 'draw' }, { prefix: '@Human', text: 'Drawn.' }, { prefix: '@AI', text: 'more' }];
+  for (const [what, before, now, grew] of [
+    ['the first reply', [], [draw, drawn], true],
+    ['a turn more', [draw, drawn], [draw, drawn, more], true],
+    ['the same turns', [draw, drawn], [draw, drawn], false],
+    ['a turn less', [draw, drawn], [draw], false],
+    ['a turn more, and one that changed', [draw, drawn], [draw, { ...drawn, text: 'Drawn, twice.' }, more], false],
+    ['a turn put in before the last', [draw, drawn], [draw, more, drawn], false],
+    ['the words the same, the speaker not', [draw], [{ ...draw, prefix: '@Human' }, drawn], false],
+  ]) assert.equal(extendsThread(now, before), grew, what);
+});
 
 test('a reply to the open box leaves in the field what you typed past the turn you sent', () =>
   withServer(async (s) => {

@@ -2,7 +2,7 @@
 // or back: the client's offsetIn, on made-up texts. browser-caret-spot.test.mjs clicks and types.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withServer, openTab } from './client-lib.mjs';
+import { offsetIn } from '../client/domain/caret-spot.mjs';
 
 // The page's text and its markdown, the caret written as | in each.
 const CASES = [
@@ -23,18 +23,15 @@ const CASES = [
 ];
 const split = (marked) => ({ text: marked.replace('|', ''), at: marked.indexOf('|') });
 
-test('the caret goes to the same place in the markdown as in the page\'s text, and back', () =>
-  withServer(async (s) => {
-    const tab = await openTab(s, 'switching.html', { mode: 'edit' });
-    const go = (from, fromMarkdown, to, toMarkdown) => {
-      const at = tab.layer.hrvOffsetIn({ ...split(from), markdown: fromMarkdown }, split(to).text, toMarkdown);
-      return `${split(to).text.slice(0, at)}|${split(to).text.slice(at)}`;
-    };
-    for (const [what, page, markdown] of CASES) {
-      assert.equal(go(page, false, markdown, true), markdown, `${what}: to markdown`);
-      assert.equal(go(markdown, true, page, false).trimEnd(), page.trimEnd(), `${what}: to text`);
-    }
-    assert.equal(go('new w|ord', false, 'other text', true), 'other text|', 'no word shared: the end');
-    assert.equal(go('one typed| two', false, 'one two', true), 'one| two', 'a word not there yet: beside its neighbor');
-    tab.close();
-  }));
+test('the caret goes to the same place in the markdown as in the page\'s text, and back', () => {
+  const go = (from, fromMarkdown, to, toMarkdown) => {
+    const at = offsetIn({ ...split(from), markdown: fromMarkdown }, split(to).text, toMarkdown);
+    return `${split(to).text.slice(0, at)}|${split(to).text.slice(at)}`;
+  };
+  for (const [what, page, markdown] of CASES) {
+    assert.equal(go(page, false, markdown, true), markdown, `${what}: to markdown`);
+    assert.equal(go(markdown, true, page, false).trimEnd(), page.trimEnd(), `${what}: to text`);
+  }
+  assert.equal(go('new w|ord', false, 'other text', true), 'other text|', 'no word shared: the end');
+  assert.equal(go('one typed| two', false, 'one two', true), 'one| two', 'a word not there yet: beside its neighbor');
+});
