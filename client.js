@@ -771,13 +771,14 @@
     docketModeKey.textContent = modeKey() + ' ' + (directing ? EDIT_MODE : DIRECTIVE_MODE);
     repliesCount.textContent = r + (r === 1 ? ' new reply' : ' new replies');
     changesCount.textContent = c + (c === 1 ? ' change' : ' changes');
-    docketMsg.textContent = problem || '';
+    var saves = !problem && typingUnsaved();
+    docketMsg.textContent = problem || (saves ? 'saving…' : '');
     docketMain.title = directing
       ? 'Directive mode: a click leaves a directive. Click, ' + modeKey() + ', or m, for edit mode'
       : 'Edit mode: a click edits. Click, ' + modeKey() + ', or m, for directive mode';
     docket.className = 'hrv-docket' + (n === 0 ? ' hrv-none' : '') + (r > 0 || c > 0 ? ' hrv-stacked' : '') +
       (r > 0 ? ' hrv-replying' : '') + (c > 0 ? ' hrv-changing' : '') +
-      (directing ? ' hrv-directing' : '') + (problem ? ' hrv-error' : '') + (arrived ? ' hrv-arrived' : '');
+      (directing ? ' hrv-directing' : '') + (problem ? ' hrv-error' : '') + (saves ? ' hrv-saving' : '') + (arrived ? ' hrv-arrived' : '');
   }
 
   // A reply just came: the docket takes a green ring for 2 s, since its element may be off screen.
@@ -1148,7 +1149,7 @@
   function bodyFor(change) {
     var body = { id: change.id, base: bases[change.id] || '' };
     if (change.kind === 'resolve') body.resolve = true;
-    else if (change.kind === 'field') body.field = fieldValue(elementFor(change.id));
+    else if (change.kind === 'field') fieldBody(body, elementFor(change.id));
     else if (change.kind === 'html') {
       body.html = htmls[change.id];
       if (splitting[change.id]) body.paragraphs = true;
@@ -1289,6 +1290,11 @@
     if (change.kind === 'done') return sendDone(change);
     if (change.kind === 'refresh') return refresh(change);
     if (change.kind === 'ack') return sendAck(change);
+    if (change.kind === 'field' && !elementFor(change.id)) {
+      saving = false;
+      refused(change, 'that element is gone from the page');
+      return saveNow();
+    }
     var failed = false, unreachable = false;
     var fromBox = !!box;   // a save made while a box is open reports in the box
     inFlight = change;
@@ -1298,11 +1304,7 @@
     var headers = { 'Content-Type': 'application/json' };
     if (put) headers.traceparent = '00-' + put.traceId + '-' + put.spanId + '-01';
     var body = bodyFor(change);
-    fetch(location.pathname, {
-      method: 'PUT',
-      headers: headers,
-      body: JSON.stringify(body)
-    }).then(function (res) {
+    fetch(location.pathname, putOptions(change, body, headers)).then(function (res) {
       if (put) put.attributes['http.response.status_code'] = res.status;
       endSpan(put);
       apply = startSpan('apply', change.span);
@@ -1354,6 +1356,7 @@
       endSpan(change.span, failed);
       saving = false;
       inFlight = null;
+      if (change.kind === 'field') updateDocket();   // "saving…" goes
       takeHeld();   // an answer that came after its text left place waited only for its own save to end
       // No answer: the next edit tries again. A refusal is an answer: the queue goes on.
       if (!unreachable) saveNow();
@@ -1366,6 +1369,10 @@
   // A save from no box (a field) says so and suggests a reload.
   function refused(change, error) {
     if (change.kind === 'html') delete splitting[change.id];
+    if (change.kind === 'field') {
+      delete drafts[change.id];
+      delete sentValues[change.id];   // it isn't in the file, so the same text is worth another try
+    }
     var inBox = box && change.session && boxOpened && change.session === boxOpened.session;
     if (!inBox) {
       boxStatus('not saved');
@@ -3375,7 +3382,7 @@
   // A field (an input, textarea, or select; domain/fields.mjs says which) and its label are the
   // page's to click. A change to it, which the browser fires when a checkbox ticks or a text
   // field loses focus, saves its value into the file, a change like any other: it queues, one PUT
-  // at a time, and the server announces it.
+  // at a time, and the server announces it. A text field saves as you type, too (below).
   var FIELD = 'input:not([type="button" i], [type="submit" i], [type="reset" i], [type="image" i], [type="hidden" i], [type="file" i], [type="password" i]), textarea, select';
   function isField(node) {
     if (!(node instanceof Element)) return false;
@@ -3395,10 +3402,96 @@
 
   document.addEventListener('change', function (e) {
     var t = e.target;
-    if (inLayer(t) || !(t instanceof Element) || !t.matches(FIELD) || !t.hasAttribute('data-hrv')) return;
-    addUnsent('field', t.getAttribute('data-hrv'), null);
+    if (!isPageField(t)) return;
+    var id = t.getAttribute('data-hrv');
+    if (isTyped(t)) {
+      // Leaving the window sent this already.
+      if (!drafts[id] && sentValues[id] === t.value && !waiting(id)) return;
+      delete drafts[id];
+    }
+    addUnsent('field', id, null);
     saveNow();
+    updateDocket();
   });
+
+  // Typing in a text field saves at each pause. Those saves are drafts: they reach the file, and
+  // the server announces nothing. The save as you finish, on the change event or as you leave the
+  // page with the focus still in the field, ends them, and the server announces the whole change.
+  var drafts = {};       // id -> true: text fields typed in since the last save that ended typing
+  var sentValues = {};   // id -> the text field's value as last sent
+
+  function isPageField(t) {
+    return t instanceof Element && !inLayer(t) && t.matches(FIELD) && t.hasAttribute('data-hrv');
+  }
+
+  // A field you type in, whose edits the change event is late for: not a tick, not a pick.
+  function isTyped(el) {
+    return !!el && el.localName !== 'select' && !/^(checkbox|radio)$/i.test(el.getAttribute('type') || '');
+  }
+
+  function isTypedSave(change) {
+    return !!change && change.kind === 'field' && isTyped(elementFor(change.id));
+  }
+
+  // What you typed in a field is not in the file yet.
+  function typingUnsaved() {
+    return isTypedSave(inFlight) || unsent.some(isTypedSave);
+  }
+
+  // over: the value sent before this one. The save may land on it, with an old base, when the
+  // page goes before that one's answer comes.
+  function fieldBody(body, el) {
+    body.field = fieldValue(el);
+    if (!isTyped(el)) return;
+    if (drafts[body.id]) body.draft = true;
+    if (body.id in sentValues) body.over = sentValues[body.id];
+    sentValues[body.id] = body.field;
+  }
+
+  // The save that ends typing may be the page's last act, so its request outlives the page
+  // (keepalive). The browser refuses such a request once those on their way pass 64 KB in all, so
+  // a big one goes as a plain request, which a page that closes at once can still lose.
+  var KEEPALIVE_MAX = 60000;
+  function putOptions(change, body, headers) {
+    var options = { method: 'PUT', headers: headers, body: JSON.stringify(body) };
+    if (isTypedSave(change) && !body.draft && new Blob([options.body]).size < KEEPALIVE_MAX) options.keepalive = true;
+    return options;
+  }
+
+  document.addEventListener('input', function (e) {
+    if (!isPageField(e.target) || !isTyped(e.target)) return;
+    var id = e.target.getAttribute('data-hrv');
+    drafts[id] = true;
+    addUnsent('field', id, null);
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 400);
+    updateDocket();
+  });
+
+  // You leave with the focus still in a text field: no change event comes, so its typing ends
+  // here, ahead of whatever else waits. going: the page may not live to hear an answer, so what
+  // the queue still holds goes out beside the save on its way, and stays queued in case it does.
+  function finishTyping(going) {
+    unsent.filter(isTypedSave).forEach(function (c) { drafts[c.id] = true; });   // a failed save tries again
+    var ids = Object.keys(drafts);
+    if (ids.length === 0) return;
+    drafts = {};
+    ids.forEach(function (id) { addUnsent('field', id, null); });
+    var typed = unsent.filter(isTypedSave);
+    unsent = typed.concat(unsent.filter(function (c) { return typed.indexOf(c) < 0; }));
+    saveNow();
+    if (going) unsent.filter(isTypedSave).forEach(function (c) {
+      fetch(location.pathname, putOptions(c, bodyFor(c), { 'Content-Type': 'application/json' })).catch(function () {});
+    });
+    updateDocket();
+  }
+
+  // In capture, so these saves go ahead of the telemetry's beacons, which share the 64 KB.
+  window.addEventListener('blur', function () { finishTyping(false); });   // the window's own: an element's blur doesn't bubble
+  window.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') finishTyping(false);
+  }, true);
+  window.addEventListener('pagehide', function () { finishTyping(true); }, true);
 
   // A form's values go to the file, and nowhere else: Enter in a text field saves it, and the
   // page stays.

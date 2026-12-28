@@ -639,9 +639,7 @@
           </svg>
           <div class="hrv-layer">
             <div class="hrv-box" data-side="below" style="left: 24px; top: 92px; --hrv-notch: 40px;">
-              <div class="hrv-head">
-                <span class="hrv-icon"></span>
-              </div>
+              <div class="hrv-head"><span class="hrv-icon"></span></div>
               <div class="hrv-up" title="Move the box out to what holds this (⌘>, ⌘< back)">
                 <button type="button" class="hrv-up-step" tabindex="-1" title="text · Ingest">text</button> <span class="hrv-up-sep" aria-hidden="true">›</span> <button type="button" class="hrv-up-step" tabindex="-1" title="g · Ingest" aria-current="true">g</button> <span class="hrv-up-sep" aria-hidden="true">›</span> <button type="button" class="hrv-up-step" tabindex="-1" title="svg · Ingest Store">svg</button> <span class="hrv-up-sep" aria-hidden="true">›</span> <button type="button" class="hrv-up-step" tabindex="-1" title="section · Pipeline">section</button>
               </div>
@@ -818,7 +816,7 @@
     </div>
     <h2>Docket</h2>
     <p class="note">
-      <code>.hrv-docket</code>: bottom right of the window, always there. The count follows each keystroke. ↑ and ↓ (or ⌥↑ and ⌥↓, when the focus isn't in a text field) step through the directives in document order, wrapping at the ends: the element scrolls to the middle of the window, shows its crop marks for 2 s, and its marker shows its tip, so you read each directive as you step. The tip stays until the next click. Stepping doesn't open the box, since the box takes the focus and covers the page; the marker is right there to open it. After the count, quieter, the mode: <code>.hrv-mode</code>, "directive mode", where a page opens, or "edit mode"; then the key that switches it from anywhere and the mode it goes to, <code>.hrv-mode-key</code>, "⌘\ directive mode" or "⌘\ edit mode" (Ctrl+\ off a Mac), a quiet button, as the editing tag's key is. Clicking the docket's first row, ⌘\, or <kbd>m</kbd> outside a text field, switches it. In edit mode a click edits what it lands on and the page keeps its own cursors; in directive mode a click opens the box, under the copy cursor, and edits nothing. A switch keeps the open box on its element: to directive mode the box shows beside it, to edit mode the element goes into its editing state and the box tucks out of sight. A save error stays on the docket until a save succeeds; the stale-file warning stays until reload.
+      <code>.hrv-docket</code>: bottom right of the window, always there. The count follows each keystroke. ↑ and ↓ (or ⌥↑ and ⌥↓, when the focus isn't in a text field) step through the directives in document order, wrapping at the ends: the element scrolls to the middle of the window, shows its crop marks for 2 s, and its marker shows its tip, so you read each directive as you step. The tip stays until the next click. Stepping doesn't open the box, since the box takes the focus and covers the page; the marker is right there to open it. After the count, quieter, the mode: <code>.hrv-mode</code>, "directive mode", where a page opens, or "edit mode"; then the key that switches it from anywhere and the mode it goes to, <code>.hrv-mode-key</code>, "⌘\ directive mode" or "⌘\ edit mode" (Ctrl+\ off a Mac), a quiet button, as the editing tag's key is. Clicking the docket's first row, ⌘\, or <kbd>m</kbd> outside a text field, switches it. In edit mode a click edits what it lands on and the page keeps its own cursors; in directive mode a click opens the box, under the copy cursor, and edits nothing. A switch keeps the open box on its element: to directive mode the box shows beside it, to edit mode the element goes into its editing state and the box tucks out of sight. While your typing in the page's own text field is not in the file yet, <code>.hrv-saving</code> shows "saving…" on the docket, quiet. A save error stays on the docket until a save succeeds; the stale-file warning stays until reload.
     </p>
     <div class="row">
       <div>
@@ -877,6 +875,21 @@
           </div>
         </div>
         <p class="note">Save failed. The next edit retries.</p>
+      </div>
+      <div>
+        <div class="stage" style="height: 100px;">
+          <div class="hrv-layer">
+            <div class="hrv-docket hrv-saving" style="position: absolute; right: auto; left: 24px; bottom: auto; top: 24px;">
+              <div class="hrv-docket-msg">saving…</div>
+              <div class="hrv-docket-main">
+                <span class="hrv-icon"></span><span>3 directives</span>
+              </div>
+              <div class="hrv-step">↑</div>
+              <div class="hrv-step">↓</div>
+            </div>
+          </div>
+        </div>
+        <p class="note">Typing in the page's own text field, not in the file yet.</p>
       </div>
       <div>
         <div class="stage" style="height: 100px;">

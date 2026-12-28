@@ -356,4 +356,6 @@ td#hrv-stand-in, th#hrv-stand-in { padding: 0 !important; }
 /* A reply just came: a green ring for 2 s, the way an error takes a red one. */
 :is(#hrv-layer, .hrv-layer) .hrv-docket.hrv-arrived { box-shadow: 0 0 0 1px var(--hrv-reply), 0 4px 16px rgba(0, 0, 0, 0.45); }
 :is(#hrv-layer, .hrv-layer) .hrv-docket.hrv-error { box-shadow: 0 0 0 1px var(--hrv-error), 0 4px 16px rgba(0, 0, 0, 0.45); }
-:is(#hrv-layer, .hrv-layer) .hrv-docket.hrv-error .hrv-docket-msg { display: block; }
+:is(#hrv-layer, .hrv-layer) .hrv-docket:is(.hrv-error, .hrv-saving) .hrv-docket-msg { display: block; }
+/* An edit in the page's own text field, not in the file yet: no error. */
+:is(#hrv-layer, .hrv-layer) .hrv-docket.hrv-saving .hrv-docket-msg { color: var(--hrv-muted); }
