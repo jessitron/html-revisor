@@ -6,10 +6,14 @@ import {
 } from '../domain/protocol.mjs';
 import { offsetIn } from './domain/caret-spot.mjs';
 import { joinTurn, extendsThread, pastSent } from './domain/thread.mjs';
+import { keysFor, isModeKey, isPlaceKey, stepKey, markKey, typingSomewhere } from './interface/keys.mjs';
 import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } from './interface/placement.mjs';
+import { icon, button, label, fieldAction, fit, setField, typeOver } from './interface/widgets.mjs';
 
 (function () {
   'use strict';
+
+  const { HINT, CLEAR_KEY, PLACE_KEY, UP_KEY, DOWN_KEY, modeKey } = keysFor(navigator.platform);
 
   var directives = {};      // id -> text, the full current set: each element's open turn
   var threads = {};         // id -> [{prefix, text}], the settled turns of each thread with a reply
@@ -175,13 +179,6 @@ import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } fro
 
   function isHidden(rect) {
     return rect.width === 0 && rect.height === 0;
-  }
-
-  // The html-revisor icon, for every UI element the tool adds.
-  function icon() {
-    var span = document.createElement('span');
-    span.className = 'hrv-icon';
-    return span;
   }
 
   // ---- crop marks ----
@@ -804,8 +801,6 @@ import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } fro
   // keeps its box in sight. The cursor rule is the one place the mode reaches the page: an
   // attribute on the html element.
   var EDIT_MODE = 'edit mode', DIRECTIVE_MODE = 'directive mode';
-  // ⌘\ (Ctrl+\ off a Mac) switches the mode from anywhere, typing or not; m does outside a text field.
-  function modeKey() { return MAC ? '⌘\\' : 'Ctrl+\\'; }
   // spot: where a click landed (spotUnder), for the caret; with none, the caret goes to the spot
   // the box holds (hrvSpot): the click that opened it, or where the caret was as you left edit
   // mode. With neither, it goes at the end.
@@ -860,10 +855,6 @@ import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } fro
     schedulePosition();
   }
 
-  function isModeKey(e) {
-    return e.key === '\\' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
-  }
-
   // ⌘\ in capture, so it reaches here from the box, the markdown field, and an image's or a
   // label's field, which keep their keys from the page.
   document.addEventListener('keydown', function (e) {
@@ -879,8 +870,7 @@ import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } fro
   // (preventDefault).
   window.addEventListener('keydown', function (e) {
     if (e.defaultPrevented || e.key !== 'm' || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing) return;
-    var t = e.target;
-    if (t instanceof Element && (t.isContentEditable || t.closest('input, textarea, select'))) return;
+    if (typingSomewhere(e.target)) return;
     e.preventDefault();
     setDirecting(!directing);
   });
@@ -889,8 +879,7 @@ import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } fro
   document.addEventListener('keydown', function (e) {
     if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    var t = e.target;
-    if (t instanceof Element && (t.isContentEditable || t.closest('input, textarea, select'))) return;
+    if (typingSomewhere(e.target)) return;
     e.preventDefault();
     step(e.key === 'ArrowDown' ? 1 : -1);
   });
@@ -915,8 +904,7 @@ import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } fro
 
   window.addEventListener('keydown', function (e) {
     if (e.defaultPrevented || box || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    var t = e.target;
-    if (t instanceof Element && (t.isContentEditable || t.closest('input, textarea, select'))) return;
+    if (typingSomewhere(e.target)) return;
     var changes = noticeElements().length > 0;
     if (!changes) flipping = false;
     var key = e.key;
@@ -1664,19 +1652,7 @@ import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } fro
 
   // ---- directive box ----
 
-  var MAC = /Mac|iPhone|iPad/.test(navigator.platform);
-  var HINT = (MAC ? '⌘↵' : 'Ctrl+Enter') + ' or esc to close';
-  // Clear's hotkey: Option-Command-Backspace (Ctrl+Alt+Backspace elsewhere). In a textarea,
-  // ⌘⌫ and ⌥⌫ delete text, and the browser takes ⌘⇧⌫; nothing claims this one.
-  var CLEAR_KEY = MAC ? '⌥⌘⌫' : 'Ctrl+Alt+Backspace';
-  // ⌘/ (Ctrl+/ elsewhere) switches a scope between its text in place and its markdown in the page.
-  var PLACE_KEY = MAC ? '⌘/' : 'Ctrl+/';
   var TEXT = 'Text', MARKDOWN = 'Markdown';
-  // Stepping the box out to the scope that holds its element, and back in: ⌘> and ⌘<, which go
-  // the way the bar's › points (Ctrl+> and Ctrl+< elsewhere). Chrome on a Mac takes ⌥⌘↑ and
-  // ⌥⌘↓ to cycle focus through its toolbars, and ⌘, for its settings; neither Chrome's nor
-  // macOS's shortcut lists name ⌘< or ⌘>.
-  var UP_KEY = MAC ? '⌘>' : 'Ctrl+>', DOWN_KEY = MAC ? '⌘<' : 'Ctrl+<';
   var statusTimer = null;
 
   // The box footer's words: the hint, or the save status while one is current.
@@ -1696,12 +1672,6 @@ import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } fro
       el.getAttribute('alt') || el.getAttribute('aria-label') || el.getAttribute('title') || '';
     if (text.length > 80) text = text.slice(0, 80);
     return el.localName + (text ? ' · ' + text : '');
-  }
-
-  // Grow a textarea to fit its text; CSS max-height caps it, and past that it scrolls.
-  function fit(ta) {
-    ta.style.height = '0px';
-    ta.style.height = ta.scrollHeight + ta.offsetHeight - ta.clientHeight + 'px';
   }
 
   function setDirective(id, text) {
@@ -1793,10 +1763,6 @@ import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } fro
   var inPage = false;       // the open box's markdown field is in the page
   var standIn = null;       // the cell that holds the field in a row, while it stands in for a cell
   var HIDDEN = 'data-hrv-in-markdown';   // on the element the field stands in for; client.css hides it
-
-  function isPlaceKey(e) {
-    return e.key === '/' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
-  }
 
   // The editable scope's markdown can go in the page, and whether it switches there and back
   // with its text in place. The rules are markdownInPage and switchesPlace in domain/scopes.mjs.
@@ -2191,12 +2157,7 @@ import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } fro
   // plaintext-only host inserts the text alone, so the host is contenteditable="true" for the
   // call. With no execCommand (the test tab), the content is set and an input fires. The
   // selection comes back on the text it marked.
-  var MARKS = { b: 'strong', i: 'em' };
   var MARK_INPUTS = { formatBold: 'strong', formatItalic: 'em' };
-
-  function markKey(e) {
-    return (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && MARKS[e.key.toLowerCase()];
-  }
 
   function markText(tag) {
     editSelection(function (copy, start, end, texts, collapsed) {
@@ -2791,15 +2752,6 @@ import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } fro
   // goes in the page too, where it can.
   var boxHit = null;        // ID of the element the open box's bar starts from: the one you hit
 
-  // The step a key asks for: 1 out (⌘>), -1 back in (⌘<), 0 none. ⌘ with the key itself, or
-  // ⌘⇧ with the comma and period keys, where a layout gives the shifted key another name.
-  function stepKey(e) {
-    if (!(e.metaKey || e.ctrlKey) || e.altKey) return 0;
-    if (e.key === '>' || (e.shiftKey && e.code === 'Period')) return 1;
-    if (e.key === '<' || (e.shiftKey && e.code === 'Comma')) return -1;
-    return 0;
-  }
-
   // The scopes from el outward: el, then each element with an ID that holds it, short of body.
   function scopesOut(el) {
     var out = [];
@@ -2833,12 +2785,6 @@ import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } fro
     if (now.length <= start.length || now.slice(0, start.length) !== start) return '';
     var rest = now.slice(start.length).replace(/^[ \t]*\n/, '');
     return rest.trim() ? rest : '';
-  }
-
-  // Type into a field as the box does: its input handler saves.
-  function setField(ta, text) {
-    ta.value = text;
-    ta.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   function moveBox(toId) {
@@ -2889,17 +2835,6 @@ import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } fro
       });
       bar.appendChild(b);
     });
-  }
-
-  // Replace a field's text as if typed: it saves like typing, and the browser's undo takes it back.
-  function typeOver(textArea, text) {
-    textArea.focus();
-    textArea.select();
-    var typed = text ? document.execCommand('insertText', false, text) : document.execCommand('delete');
-    if (!typed) {
-      textArea.value = text;
-      textArea.dispatchEvent(new Event('input', { bubbles: true }));
-    }
   }
 
   // Empty the directive and leave the box open, so the edit goes on.
@@ -3160,39 +3095,6 @@ import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } fro
     }
     ta.focus({ preventScroll: true });
     ta.setSelectionRange(ta.value.length, ta.value.length);
-  }
-
-  // A field's label line: its name, then its actions at the right.
-  function label(text) {
-    var div = document.createElement('div');
-    div.className = 'hrv-label';
-    div.textContent = text;
-    var actions = Array.prototype.slice.call(arguments, 1);
-    if (actions.length === 1) div.appendChild(actions[0]);
-    else if (actions.length) {
-      var group = document.createElement('span');
-      group.className = 'hrv-actions';
-      actions.forEach(function (a) { group.appendChild(a); });
-      div.appendChild(group);
-    }
-    return div;
-  }
-
-  function fieldAction(text, title, onClick) {
-    var b = button();
-    b.className = 'hrv-btn hrv-quiet hrv-field-action';
-    b.textContent = text;
-    b.title = title;
-    b.addEventListener('click', onClick);
-    return b;
-  }
-
-  // A real button, so Tab stops on it and Enter and Space press it. type=button keeps it from
-  // submitting a form on the page.
-  function button() {
-    var b = document.createElement('button');
-    b.type = 'button';
-    return b;
   }
 
   // Tab and Shift-Tab go round the box's fields and buttons in order, Clear,
