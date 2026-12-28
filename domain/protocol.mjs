@@ -6,12 +6,13 @@
 // fields.mjs, html-edits.mjs, agent-change.mjs). Each wrong* function gives null for a body of
 // the right shape, or the words of the 400 for one that isn't.
 //
-// Written so the page can run it too: every export is a named function or const that starts its
-// line.
+// The page runs it too, joined into the client's script (client-script.mjs), so every export is
+// a named function or const that starts its line.
 
 // ---- Names both sides use -----------------------------------------------
 
-// The prefix of a reply, the agent's turn: <!-- @Human: text -->. It names who the words are for.
+// The prefix of a reply, the agent's turn, in the HTML comment that holds it. It names who the
+// words are for. (No such comment is written out here: this text goes into every served page.)
 export const REPLY = '@Human';
 
 // The IDs of the served page's JSON scripts:

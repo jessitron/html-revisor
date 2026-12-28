@@ -1,6 +1,10 @@
 // html-revisor client. Directives live in the file on disk; this script edits them through PUT,
 // and tells the server when a box closes (Done) through POST. An event stream from the server
 // tells it when the file changes, and it catches up (Live notice).
+import {
+  PAGE_DATA, REPLY, KEEP, SPANS_PATH, CHANGE_EVENT, NOTICES_EVENT, changeBody, doneBody, ackBody,
+} from '../domain/protocol.mjs';
+
 (function () {
   'use strict';
 
@@ -39,23 +43,23 @@
   var acking = {};          // id (or 'all') -> acks of it on their way to the server
 
   try {
-    var data = document.getElementById('hrv-directives');
+    var data = document.getElementById(PAGE_DATA.directives);
     directives = JSON.parse(data.textContent) || {};
     for (var d0 in directives) savedDirectives[d0] = directives[d0];
     version = data.getAttribute('data-version');
     shown = version;
-    threads = JSON.parse(document.getElementById('hrv-threads').textContent) || {};
-    bases = JSON.parse(document.getElementById('hrv-bases').textContent) || {};
-    markdowns = JSON.parse(document.getElementById('hrv-markdown').textContent) || {};
-    committed = JSON.parse(document.getElementById('hrv-committed').textContent) || {};
-    notices = JSON.parse(document.getElementById('hrv-notices').textContent) || [];
+    threads = JSON.parse(document.getElementById(PAGE_DATA.threads).textContent) || {};
+    bases = JSON.parse(document.getElementById(PAGE_DATA.bases).textContent) || {};
+    markdowns = JSON.parse(document.getElementById(PAGE_DATA.markdown).textContent) || {};
+    committed = JSON.parse(document.getElementById(PAGE_DATA.committed).textContent) || {};
+    notices = JSON.parse(document.getElementById(PAGE_DATA.notices).textContent) || [];
   } catch (e) {
     directives = directives || {};
   }
 
   // Replies: an agent answers in the page, so a turn you send is its to work on. Off, you and the
   // agent take turns, and the box edits the directive in place.
-  var replying = !!document.querySelector('#hrv-directives[data-replies]');
+  var replying = !!document.querySelector('#' + PAGE_DATA.directives + '[data-replies]');
 
   var layer = document.createElement('div');
   layer.id = 'hrv-layer';
@@ -71,9 +75,6 @@
   function hasThread(id) {
     return hasText(id) || !!threads[id];
   }
-
-  // A reply is the agent's turn; the prefix names who the words are for.
-  var REPLY = '@Human';
 
   // What was said last on the element: your open turn, or the thread's last turn.
   function lastSaid(id) {
@@ -452,7 +453,7 @@
     fetch(location.pathname, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ack: change.id })
+      body: JSON.stringify(ackBody(change.id))
     }).then(function (res) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return res.json();
@@ -1036,7 +1037,7 @@
   // the server, which sends them on with its own. No SDK: a span is a plain object, and the
   // server makes an OTel span with the same IDs and times. Off, startSpan returns null and
   // nothing is recorded.
-  var tracing = !!document.querySelector('#hrv-directives[data-telemetry]');
+  var tracing = !!document.querySelector('#' + PAGE_DATA.directives + '[data-telemetry]');
   var finished = [];        // ended spans, not yet posted
   var flushTimer = null;
 
@@ -1087,7 +1088,7 @@
     if (finished.length === 0) return;
     var body = JSON.stringify(finished);
     finished = [];
-    navigator.sendBeacon('/.hrv/spans', new Blob([body], { type: 'application/json' }));
+    navigator.sendBeacon(SPANS_PATH, new Blob([body], { type: 'application/json' }));
   }
   // A tab going away may not fire pagehide; hidden is the last moment it reliably sees.
   document.addEventListener('visibilitychange', function () {
@@ -1147,23 +1148,22 @@
   // element's ancestors too, for where it lands if the element is gone. A save from a box names
   // its session, which Done names too.
   function bodyFor(change) {
-    var body = { id: change.id, base: bases[change.id] || '' };
-    if (change.kind === 'resolve') body.resolve = true;
-    else if (change.kind === 'field') fieldBody(body, elementFor(change.id));
+    var value, extras = { session: change.session };   // changeBody takes the extras that go with the kind
+    if (change.kind === 'field') value = fieldBody(change.id, elementFor(change.id), extras);
     else if (change.kind === 'html') {
-      body.html = htmls[change.id];
-      if (splitting[change.id]) body.paragraphs = true;
+      value = htmls[change.id];
+      if (splitting[change.id]) extras.paragraphs = true;
     }
-    else if (change.kind === 'attributes') body.attributes = attrs[change.id];
-    else body[change.kind] = change.kind === 'markdown' ? edits[change.id] : (directives[change.id] || '');
-    if (change.kind === 'directive') {
-      body.replies = repliesSeen(change.id);
-      body.ancestors = ancestorIds(change.id);
+    else if (change.kind === 'attributes') value = attrs[change.id];
+    else if (change.kind === 'markdown') value = edits[change.id];
+    else if (change.kind === 'directive') {
+      value = directives[change.id] || '';
+      extras.replies = repliesSeen(change.id);
+      extras.ancestors = ancestorIds(change.id);
     }
-    if (change.session && /^(directive|markdown|html|attributes)$/.test(change.kind)) body.session = change.session;
     var spill = spills[change.id];
-    if (change.kind === 'markdown' && spill && spill.session === change.session) body.spill = spill.ids;
-    return body;
+    if (spill && spill.session === change.session) extras.spill = spill.ids;
+    return changeBody(change.kind, change.id, bases[change.id] || '', value, extras);
   }
 
   // The IDs of the element's ancestors, nearest first; not a table row, which is no scope.
@@ -1405,7 +1405,7 @@
   // started when the box closed, ends with whether the server announced.
   function sendDone(change) {
     var span = change.span;
-    var body = { id: change.id, session: change.opened.session, directive: change.opened.directive, saw: change.saw, ancestors: change.ancestors };
+    var body = doneBody(change.id, { session: change.opened.session, directive: change.opened.directive, saw: change.saw, ancestors: change.ancestors });
     var headers = { 'Content-Type': 'application/json' };
     if (span) headers.traceparent = '00-' + span.traceId + '-' + span.spanId + '-01';
     var failed = false;
@@ -1440,7 +1440,7 @@
   function listen() {
     if (!window.EventSource) return;
     var events = new EventSource(location.pathname);
-    events.addEventListener('change', function (e) {
+    events.addEventListener(CHANGE_EVENT, function (e) {
       var heard;
       try { heard = JSON.parse(e.data); } catch (err) { return; }
       if (heard.version === version) return;
@@ -1448,7 +1448,7 @@
       if (!saving && !saveTimer) saveNow();
     });
     // An ack, from this tab or another: the notices now.
-    events.addEventListener('notices', function (e) {
+    events.addEventListener(NOTICES_EVENT, function (e) {
       var heard;
       try { heard = JSON.parse(e.data); } catch (err) { return; }
       syncNotices(heard.notices || []);
@@ -1616,9 +1616,9 @@
     return only && only.localName === 'body' ? only : fragment;
   }
 
-  var KEEP = /^hrv-keep (\d+)$/;
+  var KEPT = new RegExp('^' + KEEP + ' (\\d+)$');
   function keepOf(node) {
-    var m = node.nodeType === 8 && KEEP.exec(node.data);
+    var m = node.nodeType === 8 && KEPT.exec(node.data);
     return m ? m[1] : null;
   }
 
@@ -3438,14 +3438,15 @@
     return isTypedSave(inFlight) || unsent.some(isTypedSave);
   }
 
-  // over: the value sent before this one. The save may land on it, with an old base, when the
-  // page goes before that one's answer comes.
-  function fieldBody(body, el) {
-    body.field = fieldValue(el);
-    if (!isTyped(el)) return;
-    if (drafts[body.id]) body.draft = true;
-    if (body.id in sentValues) body.over = sentValues[body.id];
-    sentValues[body.id] = body.field;
+  // The value a field's save sends, and its extras. over: the value sent before this one. The
+  // save may land on it, with an old base, when the page goes before that one's answer comes.
+  function fieldBody(id, el, extras) {
+    var value = fieldValue(el);
+    if (!isTyped(el)) return value;
+    if (drafts[id]) extras.draft = true;
+    if (id in sentValues) extras.over = sentValues[id];
+    sentValues[id] = value;
+    return value;
   }
 
   // The save that ends typing may be the page's last act, so its request outlives the page

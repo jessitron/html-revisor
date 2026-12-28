@@ -40,6 +40,7 @@ const $1 = (function () { const { joinTurn, pastSent: past } = $0; /* body */ re
 - It is text matching, so a comment or template literal with a line starting `import` or `export` throws too, and so does `import(` in a comment.
 - A module keeps its lines: an import leaves its newlines behind, and its names arrive on the line above the module's first.
 - `readClientAssets` in `interface/files.mjs` returns `{ css, modules }`: `client.css`, every `.mjs` under `client/`, and `domain/protocol.mjs`. Interface can't import domain, so `getPage` in `server.mjs` calls `joinModules` and passes `{ css, js }` to `injectClient`. The joiner reports only on modules `main.mjs` reaches.
+- A module's comments go into every served page, `domain/protocol.mjs`'s too. An acceptance test says no directive or reply is there as an HTML comment, so none is written out in one.
 - `client.css` stays at the root; the doc pages link it.
 
 ## 2. Module map
@@ -146,7 +147,7 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
 
 ## 3. `domain/protocol.mjs`
 
-Built, in stage 1: the file is the reference for every shape. It imports nothing, can run on both sides, and fits the joiner's syntax. The tab doesn't use it yet. The server imports it at startup, so changing it needs a restart.
+Built, in stage 1: the file is the reference for every shape. It imports nothing, runs on both sides, and fits the joiner's syntax. The tab uses its names and builders since stage 3. The server imports it at startup, so changing it needs a restart.
 
 **Owns**
 
