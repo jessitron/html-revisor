@@ -79,12 +79,12 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
 
 | Module | Functions moving in |
 |---|---|
-| `page.mjs` | reading the served JSON scripts; elementFor, noRevise, targetElement, isField, isPageField, isTyped (both take the element), FIELD, fieldValue, follows, innerFirst, scopesOut, ancestorIds, describe, SPACE, isHidden, isCell, placeInPage, scrollToShow, returnFocus |
+| `page.mjs` | readServed (the served JSON scripts); elementFor, noRevise, targetElement, isField, isPageField (takes `inLayer`), isTyped (both take the element), FIELD, fieldValue, follows, innerFirst, scopesOut, ancestorIds, describe, SPACE, isHidden, isCell, placeInPage, scrollToShow, returnFocus |
 | `scope-rules.mjs` | isScope, isTextScope, isLabel, isImage, canGoInPage, canSwitch, hasEditingState, editScope, and the tag lists. Takes `markdownOf(id)` |
 | `layer.mjs` | the layer; inLayer, layerOrigin, isTool, cropGap, makeCrop, positionCrop |
-| `placement.mjs` | arithmetic only: clamp, overlapMiddle, overlaps, markerSpot, the side, left, top and notch math from positionBox, their constants |
+| `placement.mjs` | arithmetic only: clamp, overlapMiddle, overlaps, markerSpot, and boxWidth and boxSpot, the width, side, left, top and notch math from positionBox; their constants |
 | `widgets.mjs` | icon, button, label, fieldAction, fit, setField, typeOver |
-| `keys.mjs` | `keysFor(platform)`: MAC and the key names, modeKey, isModeKey, isPlaceKey, stepKey, markKey, "typing somewhere" |
+| `keys.mjs` | `keysFor(platform)`: MAC and the key names, modeKey, isModeKey, isPlaceKey, stepKey, markKey, typingSomewhere |
 | `spans.mjs` | randomHex, clock, startSpan, addEvent, setText, endSpan, flushSpans |
 | `gateway.mjs` | the four fetches, the EventSource, traceparent; putOptions and KEEPALIVE_MAX. `put` calls back when headers arrive, before the body is read. The fifth fetch, finishTyping's as the page goes, is `put` with its answer and its failure ignored, and no traceparent |
 | `box-size.mjs` | readBoxSize, saveBoxSize |
@@ -96,7 +96,7 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
 | `selection.mjs` | selectionIn, selectTexts, putContent, textRuns, textOf, spotOf, spotUnder, caretAtEnd |
 | `asks.mjs` | the ⌘K field (askLink and askHostLink), image popover, label field, layOver, askKeys, dropAsk, dropLinkAsk. Each reports its value by callback |
 | `markdown-field.mjs` | wearElement, the stand-in cell, the DOM half of seatInPage and leavePage |
-| `swap.mjs` | fragmentFor, replaceRun, firstElement, bodyContent, keepOf, keepsIn, destroys, swapOne, sameElement, setChildren, the ID walk in keepBasesOf. Takes `isTool`, `textEl` and the keep pattern as arguments |
+| `swap.mjs` | fragmentFor, replaceRun, firstElement, bodyContent, keepOf, keepsIn, destroys, swapOne, sameElement, setChildren, keepBasesOf. Takes `isTool`, `textEl` and the keep pattern as arguments |
 
 ### Tier I, `client/*.mjs`
 
@@ -190,11 +190,11 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 - `client/main.mjs` still has a wrapper around everything. An `import` goes above it, at column 0.
 - The docs say "the client" or `client/` where they place a function, so moving one between client files makes few of them false. README's Design says the client is all in `client/main.mjs`, and CLAUDE.md says most of it is: update both as modules leave.
 
-**Stage 3. Pure leaves.**
-- Move `caret-spot`, `thread`, `keys`, `placement`, `widgets`, `rich-text`, `swap`, and the stateless part of `page`. Functions that read a shared variable take it as an argument. The tab starts using the protocol's names (`REPLY`, `KEEP`, `PAGE_DATA`, `SPANS_PATH`, the events) and the builders. Commit domain leaves and interface leaves separately if it gets big.
-- Protected by: client-caret-spot, client-rich-edits, client-agent, client-text-in-place, and the browser caret and paragraph files.
-- Tests first: a node table for `placement` (each side, no side fits, the notch, markers stacking), written against today's numbers, since no test covers box placement; a small table for `pastSent` and `extendsThread`.
-- `client-caret-spot.test.mjs` imports `offsetIn`; drop the `layer.hrvOffsetIn` hook.
+**Stage 3. Pure leaves.** Done: `caret-spot`, `thread`, `keys`, `placement`, `widgets`, `rich-text`, `swap`, and all of `page`'s row are modules, and the tab uses the protocol's names and builders. The suite after it is 666 tests: 665 pass, 1 skipped.
+
+- `test/client-placement.test.mjs` holds the tables of places, run on `placement.mjs` in node and again in the tab, with a layout made up for it (`layoutOf`). `test/client-requests.test.mjs` pins every body word for word, `test/client-thread.test.mjs` the rules for turns.
+- `readServed(PAGE_DATA)` in `page.mjs` gives the served state, with `replying` and `tracing`. `isPageField(t, inLayer)` takes `inLayer`, still in main with `isTool`: once `layer.mjs` has them, both are interface, but the layer is made when `main.mjs` runs, so they stay arguments.
+- `main.mjs` measures and moves (positionBox, positionMarkers); `boxSpot` and `markerSpot` choose.
 
 **Stage 4. Gateways.**
 - Move `spans`, `gateway`, `box-size`, `layer`, `scope-rules`. The state machine stays in main and calls the gateway.
