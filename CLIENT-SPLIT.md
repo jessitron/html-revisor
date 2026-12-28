@@ -4,7 +4,7 @@ The working plan for the yak "Client as its own small app". Delete this file whe
 
 `client/` is written as ES modules. On each GET the server joins them into the one inline `<script id="hrv-client">` it serves today. The split changes no behavior and nothing in the README's Contract. A bug found along the way gets a yak, not a fix.
 
-Names below come from reading `client.js` at e20aa8b, before the field-saving fix. Refer to functions by name; line numbers move.
+Names below come from reading `client.js` at 7505f7f, with the field-saving fix in. Refer to functions by name; line numbers move.
 
 ## 1. Delivery: joined inline
 
@@ -59,32 +59,34 @@ const $1 = (function () { const { joinTurn, pastSent: past } = $0; /* body */ re
 | `thread.mjs` | Rules for turns | joinTurn, pastSent, extendsThread | those three |
 | `page-copy.mjs` | The tab's copy of the page as the server last said it | hasText, hasThread, lastSaid, isNewReply, repliesSeen; the data half of setDirective, moveId, applyState; taking bases past held ones | `createPageCopy(served)` |
 | `notices.mjs` | Notices heard, and acks on their way | becauseOf, beingAcked, settleAck; the list half of syncNotices and ackNotice. Port: `holds(outerId, innerId)` | `createNotices(list, ports)` |
-| `save-queue.mjs` | What waits, what is in flight, what each PUT carries | addUnsent, bodyFor, saveNow, scheduleSave, refused (queue half), sendDone, sendAck, addRefresh, refresh, waiting, htmlPending, markReverted, sendLeft (queue half), startSave, listen's version check | `createSaveQueue(ports)` |
+| `save-queue.mjs` | What waits, what is in flight, what each PUT carries | addUnsent, bodyFor, saveNow, scheduleSave, refused (queue half), sendDone, sendAck, addRefresh, refresh, waiting, htmlPending, markReverted, sendLeft (queue half), startSave, listen's version check; and a text field's typing: isTypedSave, typingUnsaved, fieldBody, finishTyping, and what the `input` and `change` listeners do to the queue | `createSaveQueue(ports)` |
 | `box-session.mjs` | One opening of the box, data only | draftOf, notice() (the docket's words), isWorking, refused's messages | `createBoxSession()` |
 
 `createSaveQueue` ports, each with a do-nothing default as in `domain/step-port.mjs`:
 
-- `server`: put, done, ack, state
+- `server`: put, done, ack, state. `put(body, {outlive})`: the queue says which save ends typing and should outlive the page; the gateway decides whether it fits in a keepalive request
 - `clock`: now, later, cancel
 - `trace`: start, event, text, end
-- `page`: has, ancestorsOf, fieldValue, tagOf, htmlOf
-- `told`: answered, refused, problem, status, caughtUp, noticesNow
+- `page`: has, ancestorsOf, fieldValue, isTyped, tagOf, htmlOf
+- `told`: answered, refused, problem, status, caughtUp, noticesNow, fieldSaved (updateDocket, so "saving…" goes)
+
+Building a field's body changes the queue's state: fieldBody writes `sentValues`, which the next body for that field reads as `over`. So build one body per request sent, and never one to look at.
 
 ### Tier III, `client/interface/`
 
 | Module | Functions moving in |
 |---|---|
-| `page.mjs` | reading the served JSON scripts; elementFor, noRevise, targetElement, isField, FIELD, fieldValue, follows, innerFirst, scopesOut, ancestorIds, describe, SPACE, isHidden, isCell, placeInPage, scrollToShow, returnFocus |
+| `page.mjs` | reading the served JSON scripts; elementFor, noRevise, targetElement, isField, isPageField, isTyped (both take the element), FIELD, fieldValue, follows, innerFirst, scopesOut, ancestorIds, describe, SPACE, isHidden, isCell, placeInPage, scrollToShow, returnFocus |
 | `scope-rules.mjs` | isScope, isTextScope, isLabel, isImage, canGoInPage, canSwitch, hasEditingState, editScope, and the tag lists. Takes `markdownOf(id)` |
 | `layer.mjs` | the layer; inLayer, layerOrigin, isTool, cropGap, makeCrop, positionCrop |
 | `placement.mjs` | arithmetic only: clamp, overlapMiddle, overlaps, markerSpot, the side, left, top and notch math from positionBox, their constants |
 | `widgets.mjs` | icon, button, label, fieldAction, fit, setField, typeOver |
 | `keys.mjs` | `keysFor(platform)`: MAC and the key names, modeKey, isModeKey, isPlaceKey, stepKey, markKey, "typing somewhere" |
 | `spans.mjs` | randomHex, clock, startSpan, addEvent, setText, endSpan, flushSpans |
-| `gateway.mjs` | the four fetches, the EventSource, traceparent. `put` calls back when headers arrive, before the body is read |
+| `gateway.mjs` | the four fetches, the EventSource, traceparent; putOptions and KEEPALIVE_MAX. `put` calls back when headers arrive, before the body is read. The fifth fetch, finishTyping's as the page goes, is `put` with its answer and its failure ignored, and no traceparent |
 | `box-size.mjs` | readBoxSize, saveBoxSize |
 | `marks.mjs` | hover, markers, tip, notice marks: setHover, positionHover, positionMarkers, showTip, hideTip, positionTip, noticeMark, positionNotices, noticeElements, the drawing half of syncMarker and syncNotices |
-| `docket.mjs` | the docket's DOM, stepButton, updateDocket as `render(facts)`, showProblem, replyArrived |
+| `docket.mjs` | the docket's DOM, stepButton, updateDocket as `render(facts)`, showProblem, showNotice, replyArrived. The facts hold the counts (directiveCount, newReplyCount, the notices), the mode, and `saves`, which is the queue's typingUnsaved: a problem's words win over "saving…" |
 | `box-view.mjs` | openBox's DOM, grip, applyBoxSize, positionBox, threadView, showThread, syncBar's DOM, boxStatus, wrapTab, clearDirective, toEditButton |
 | `editing-tag.mjs` | editingTag, the drawing half of syncEditing, positionEditing, toDirectiveButton |
 | `rich-text.mjs` | tree work on a copy: inOrder, pathTo, nodeAt, cut, textsBetween, markOf, wrapIn, unwrap, unmark, mergeMarks, draftHtml, collapseSpace, takesLines |
@@ -99,7 +101,7 @@ const $1 = (function () { const { joinTurn, pastSent: past } = $0; /* body */ re
 |---|---|
 | `main.mjs` | reads the served state, creates everything, connects ports, registers page listeners in order, starts; positionAll and schedulePosition |
 | `box.mjs` | openBox, closeBox, dropBox, moveBox, stepScope, boxScopes, resolveThread |
-| `editing.mjs` | setDirecting, toDirecting, toEditing, switchPlace, seatText, finishText, markText, editSelection, linkText, setAttributes, revertScope, caretSpot, caretInField, caretInText |
+| `editing.mjs` | setDirecting, toDirecting, toEditing, switchPlace, seatText, finishText, markText, editSelection, linkText, setAttributes, revertScope, revert, shownAs, inText, linkAround, caretSpot, caretInField, caretInText |
 | `answers.mjs` | what the server says goes into the page: applyScope, tookHtml, takeHeld, landedOn, applyState, swapIn, turnInBox, moveId |
 | `stepping.mjs` | step, firstChange, ackCurrent, directiveElements, the c, d, n, p, space and Enter rules |
 
@@ -113,6 +115,7 @@ const $1 = (function () { const { joinTurn, pastSent: past } = $0; /* body */ re
 | bases, version, shown, savedDirectives | saveNow, swapIn, applyState, landedOn, turnInBox | page copy |
 | heldBases, staleBases | swapIn, closeBox | page copy (`hold(ids)`, `boxClosed()`, `caughtUp()`); they outlive the box |
 | unsent, saving, inFlight, saveTimer | about 10 functions | save queue |
+| drafts, sentValues | the `input` and `change` listeners, finishTyping, fieldBody, refused | save queue. moveId moves neither: keep it so |
 | edits, htmls, attrs, spills, splitting | openBox, askLabel, finishText, setAttributes, applyScope, moveId, refused, saveNow | save queue |
 | notices, heardNotices, acking | syncNotices, ackNotice, settleAck | notices |
 | boxId, boxHit, boxOpened, boxSent, boxTucked, boxBehind, boxHeld, boxMovedTo, boxRefused, `box.hrvStart` | openBox, dropBox, moveId, applyState, swapIn, landedOn, refused, closeBox, turnInBox | box session |
@@ -128,11 +131,16 @@ const $1 = (function () { const { joinTurn, pastSent: past } = $0; /* body */ re
 
 ### Order that must not change
 
-1. **Page listeners**, in this order (c = capture): document mouseover c, mouseout c, mousedown c (hideTip); window scroll, resize, ResizeObserver; document keydown c (`⌘\`); window keydown (`m`); document keydown (⌥ arrows); document click c (ends flipping); window keydown (flip keys); visibilitychange, pagehide; document input, beforeinput, keydown c (text in place), change, submit, click c (main). linkedom has no capture phase, so in the test tab this order is the behavior.
+1. **Page listeners**, in this order (c = capture): document mouseover c, mouseout c, mousedown c (hideTip); window scroll, resize, ResizeObserver; document keydown c (`⌘\`); window keydown (`m`); document keydown (⌥ arrows); document click c (ends flipping); window keydown (flip keys); document visibilitychange, window pagehide (flushSpans); document input, beforeinput, keydown c (text in place); document change (a field's save), document input (typing in a field); window blur, window visibilitychange c, window pagehide c (finishTyping); document submit, click c (main). linkedom has no capture phase, so in the test tab this order is the behavior.
+   - The two `c` on window are what puts a field's last save ahead of flushSpans, though flushSpans registers first: a keepalive request and a beacon share one 64 KB allowance, and the save must get it. visibilitychange fires on the document, so window's capture listener hears it first. pagehide fires on the window itself, where Chrome runs capture listeners before the others. Drop either `c`, or move flushSpans into capture, and the telemetry can cost you the edit. In the test tab the beacon goes first; only a browser shows this order.
+   - The window's blur listener takes no capture: with it, it would hear every element's blur.
+   - The two document input listeners each check their own target (inText, isPageField), so their order doesn't show.
 2. **Layer children**: hover crop, selected crop, tip, docket, then markers, then notices.
-3. **A PUT's answer**: bases (not held or stale), savedDirectives, landedOn, resolve, applyScope, splitting cleared, tookHtml, syncNotices, span text, addRefresh if `before !== version`, shown, version, showProblem, boxStatus. Then spans end, `saving = false`, `inFlight = null`, takeHeld, and saveNow if reachable.
+3. **A PUT's answer**: bases (not held or stale), savedDirectives, landedOn, resolve, applyScope, splitting cleared, tookHtml, syncNotices, span text, addRefresh if `before !== version`, shown, version, showProblem, boxStatus. Then spans end, `saving = false`, `inFlight = null`, updateDocket for a field's save, takeHeld, and saveNow if reachable.
 4. **Bodies are built when the PUT goes out**, not when queued. Coalescing depends on it.
-5. **Start**: markers for directives, markers for threads, syncNotices, `data-hrv-mode`, updateDocket, listen.
+5. **One PUT at a time, with one exception**: on pagehide, finishTyping sends the typed saves still queued beside the PUT in flight, since no answer may come to start them. They stay in `unsent`, so a page that lives on sends them again, in turn. `over`, the value the tab last sent, is what lets a save with an old base land. finishTyping also moves typed saves to the front of the queue, before saveNow takes one; on blur and hidden it does that and no more.
+6. **A field's save whose element left the page** is refused in saveNow before any request, and the queue goes on.
+7. **Start**: markers for directives, markers for threads, syncNotices, `data-hrv-mode`, updateDocket, listen.
 
 ## 3. `domain/protocol.mjs`
 
@@ -142,6 +150,7 @@ Imports nothing, runs on both sides, and fits the joiner's syntax. The server im
 
 - Constants: `REPLY` (`@Human`), the page's JSON script IDs, `SPANS_PATH`, event names `change` and `notices`, `CONTENT`, agent-change `KINDS` and `WHERE`, `KEEP`. `directives.mjs`, `revision.mjs`, `agent-change.mjs` and `catch-up.mjs` import them from here.
 - Request shapes, each with a comment and a check beside it: a PUT change (directive, markdown, html, attributes, resolve, field), the PUT reply, the PUT agent change, POST ack, POST Done.
+- A field change's two extras, which no other kind takes: `draft` (boolean), a save as you type, which prints no Announcement; and `over` (string), the value the tab last sent, on which the save lands whatever its base. The shape is the protocol's; keeping the value from before the first draft is `fieldDrafts` in `server.mjs`, and what `over` allows is `check` in `revision.mjs`.
 - Answer shapes as comments: save, 412, reply, agent change, state with swaps, ack, Done, and both events.
 
 **Exports:** `changeKind(body)`; `wrongChange`, `wrongReply`, `wrongAgentChange`, `wrongAck`, `wrongDone`, each returning null or today's exact 400 text; and the builders the tab uses (`changeBody`, `doneBody`, `ackBody`).
@@ -166,7 +175,7 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 - Run `npm test` with no failures and no browser tests skipped; they need Chrome and `node_modules`.
 - Commit code, tests and the docs it makes false together.
 
-**Stage 0. Start line.** The field fix is committed. Place what it added: listeners in `main.mjs`, element reading in `page.mjs`, timer and pending state in the save queue. Add its listeners to the order list above. Record the suite's pass and skip counts.
+**Stage 0. Start line.** Done: the field fix is committed, and what it added has its place in the tables and the order list above. The suite at the start line is 598 tests: 597 pass, 0 fail, 1 skipped (the Honeycomb export, which needs a key), in 12 s. Two of its files guard the field saves through every stage below: `test/client-fields.test.mjs` in the tab (each way of leaving, the pagehide save beside one in flight, a refused field, "saving…"), and `test/browser-fields.test.mjs` in Chrome (the tab closes or goes elsewhere right after a keystroke). Run both at stages 3, 4, 5, 7 and 9.
 
 **Stage 1. Protocol, server side.**
 - New `domain/protocol.mjs`, `test/protocol.test.mjs`, `test/protocol-lib.mjs`; edit `server.mjs`, `directives.mjs`, `revision.mjs`, `agent-change.mjs`, `catch-up.mjs`, `test/client-lib.mjs`.
@@ -188,15 +197,15 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 
 **Stage 4. Gateways.**
 - Move `spans`, `gateway`, `box-size`, `layer`, `scope-rules`. The state machine stays in main and calls the gateway.
-- Protected by: client-sync, client.test, client-scope-rules (keep `layer.hrvRules`), telemetry.
+- Protected by: client-sync, client.test, client-fields and browser-fields (keepalive, and the size past which a save goes without it), client-scope-rules (keep `layer.hrvRules`), telemetry.
 - Tests first, in the tab: span names, parents and attributes for a directive save, a Done, and a refresh, plus the `close box` event; a failed ack puts its mark back and says `ack failed`; a failed Done and a failed refresh leave the queue running; box size survives a reload and a double-click clears it.
 
-**Stage 5. The sync engine.** The riskiest coupling and the best covered: client-sync, client-agent, client.test's reply and spill tests, two text-in-place race tests. Three commits, suite green at each:
+**Stage 5. The sync engine.** The riskiest coupling and the best covered: client-sync, client-agent, client-fields, browser-fields, client.test's reply and spill tests, two text-in-place race tests. Three commits, suite green at each:
 - **5a.** Create `page-copy` and `notices`. Replace the loose variables with `copy.x` in place, then move the functions.
 - **5b.** Create `save-queue` with its ports. The answer order above goes into `told.answered`, still in main.
 - **5c.** Gather applyScope, tookHtml, takeHeld, landedOn, applyState, swapIn, turnInBox and moveId into `client/answers.mjs`.
 - Tests first, in the tab: a refused field save outside a box says "Reload to see the page as it is now"; an ack during a save waits its turn; a state naming an element the tab lacks makes the next catch-up take the whole body.
-- Add with it `test/save-queue.test.mjs` and `test/page-copy.test.mjs` in plain node with a fake server and clock: coalescing, one PUT at a time, Done after its saves, retry after no answer, a 412 dropping queued content saves but not directives, held and stale bases.
+- Add with it `test/save-queue.test.mjs` and `test/page-copy.test.mjs` in plain node with a fake server and clock: coalescing, one PUT at a time, the pagehide exception, typed saves first when you leave, `draft` and `over` across saves, Done after its saves, retry after no answer, a 412 dropping queued content saves but not directives, held and stale bases.
 
 **Stage 6. Box session.**
 - Create `client/domain/box-session.mjs`; replace the box's loose variables, then move draftOf, notice and the refusal words.
