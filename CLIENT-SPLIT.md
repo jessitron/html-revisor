@@ -1,0 +1,253 @@
+# Splitting client.js into modules
+
+The working plan for the yak "Client as its own small app". Delete this file when the last stage lands; what a stage built lives in the code and the README.
+
+`client/` is written as ES modules. On each GET the server joins them into the one inline `<script id="hrv-client">` it serves today. The split changes no behavior and nothing in the README's Contract. A bug found along the way gets a yak, not a fix.
+
+Names below come from reading `client.js` at e20aa8b, before the field-saving fix. Refer to functions by name; line numbers move.
+
+## 1. Delivery: joined inline
+
+ASSESSMENT.html sketched modules served from `/.hrv/client/`. Joining them inline is recommended instead. The source is the same either way, so this can change later in one place.
+
+| | Joined inline | Modules from a route |
+|---|---|---|
+| Timing | As today: runs in place at the end of body | Deferred, so our document capture listeners register later than today |
+| Requests | None extra | About 25 per load, while each open tab already holds an EventSource |
+| Page and client match | One response, always the same version | A restart or upgrade between requests can mix versions |
+| Page saved as a file | As today | Module imports fail on `file://` |
+| Test tab | `vm.runInContext` unchanged, so every tab test guards every stage | Needs a rewritten harness while the tests must hold still |
+
+What it costs: a small joiner to own, a restricted import/export syntax, and stack traces that point into the served page, as now.
+
+**The joiner: `domain/client-script.mjs`**, pure, `joinModules(sources, entry)`, where `sources` is `{path: text}`.
+
+- It follows imports from `entry` and emits each reachable module once, dependencies first. Each module gets its own function scope, so two modules can use the same private name.
+- Output shape:
+
+```js
+(function () {
+'use strict';
+// client/domain/thread.mjs
+const $0 = (function () { /* body */ return { joinTurn, pastSent }; })();
+// client/main.mjs
+const $1 = (function () { const { joinTurn, pastSent: past } = $0; /* body */ return {}; })();
+})();
+```
+
+- Accepted, at column 0 only: `import { a, b as c } from './x.mjs';` (names may span lines) and `export function|async function|const|class name`.
+- It throws, naming the file, on: any other column-0 `import` or `export` (default, `*`, `export {}`, `export let`), `import(`, `import.meta`, a missing file, a name the target doesn't export, a cycle, or `</script` in a source.
+- `readClientAssets` in `interface/files.mjs` returns `{ css, modules }`: `client.css`, every `.mjs` under `client/`, and `domain/protocol.mjs`. Interface can't import domain, so `getPage` in `server.mjs` calls `joinModules` and passes `{ css, js }` to `injectClient`, which doesn't change.
+- `client.css` stays at the root; the doc pages link it.
+
+## 2. Module map
+
+**Rules**
+
+- `client/*.mjs` is Tier I, `client/domain/` Tier II, `client/interface/` Tier III. Client code imports only client code, plus `domain/protocol.mjs` from Tiers I and II.
+- Interface imports no domain. Orchestration passes it values and callbacks.
+- Importing a module does nothing. A stateful module exports a `createX(ports)` factory, and `main.mjs` calls it.
+- Shared state is properties on its owner. Never export a variable that gets reassigned.
+- Tier I modules don't import each other, except that `main.mjs` imports them all. It connects them with callbacks such as `{ takeHeld: () => answers.takeHeld() }`. Today's call loops (closeBox, seatText, takeHeld, applyScope, dropBox) stay, as named ports.
+- Moved code keeps its text and its `var` style, so `git diff --color-moved` shows the real changes.
+
+### Tier II, `client/domain/`: no DOM, no fetch
+
+| Module | Owns | Functions moving in | Exports |
+|---|---|---|---|
+| `caret-spot.mjs` | Where a caret goes in another text | `SYNTAX`, hideSyntax, wordsOf, pairWords, offsetIn | `offsetIn` |
+| `thread.mjs` | Rules for turns | joinTurn, pastSent, extendsThread | those three |
+| `page-copy.mjs` | The tab's copy of the page as the server last said it | hasText, hasThread, lastSaid, isNewReply, repliesSeen; the data half of setDirective, moveId, applyState; taking bases past held ones | `createPageCopy(served)` |
+| `notices.mjs` | Notices heard, and acks on their way | becauseOf, beingAcked, settleAck; the list half of syncNotices and ackNotice. Port: `holds(outerId, innerId)` | `createNotices(list, ports)` |
+| `save-queue.mjs` | What waits, what is in flight, what each PUT carries | addUnsent, bodyFor, saveNow, scheduleSave, refused (queue half), sendDone, sendAck, addRefresh, refresh, waiting, htmlPending, markReverted, sendLeft (queue half), startSave, listen's version check | `createSaveQueue(ports)` |
+| `box-session.mjs` | One opening of the box, data only | draftOf, notice() (the docket's words), isWorking, refused's messages | `createBoxSession()` |
+
+`createSaveQueue` ports, each with a do-nothing default as in `domain/step-port.mjs`:
+
+- `server`: put, done, ack, state
+- `clock`: now, later, cancel
+- `trace`: start, event, text, end
+- `page`: has, ancestorsOf, fieldValue, tagOf, htmlOf
+- `told`: answered, refused, problem, status, caughtUp, noticesNow
+
+### Tier III, `client/interface/`
+
+| Module | Functions moving in |
+|---|---|
+| `page.mjs` | reading the served JSON scripts; elementFor, noRevise, targetElement, isField, FIELD, fieldValue, follows, innerFirst, scopesOut, ancestorIds, describe, SPACE, isHidden, isCell, placeInPage, scrollToShow, returnFocus |
+| `scope-rules.mjs` | isScope, isTextScope, isLabel, isImage, canGoInPage, canSwitch, hasEditingState, editScope, and the tag lists. Takes `markdownOf(id)` |
+| `layer.mjs` | the layer; inLayer, layerOrigin, isTool, cropGap, makeCrop, positionCrop |
+| `placement.mjs` | arithmetic only: clamp, overlapMiddle, overlaps, markerSpot, the side, left, top and notch math from positionBox, their constants |
+| `widgets.mjs` | icon, button, label, fieldAction, fit, setField, typeOver |
+| `keys.mjs` | `keysFor(platform)`: MAC and the key names, modeKey, isModeKey, isPlaceKey, stepKey, markKey, "typing somewhere" |
+| `spans.mjs` | randomHex, clock, startSpan, addEvent, setText, endSpan, flushSpans |
+| `gateway.mjs` | the four fetches, the EventSource, traceparent. `put` calls back when headers arrive, before the body is read |
+| `box-size.mjs` | readBoxSize, saveBoxSize |
+| `marks.mjs` | hover, markers, tip, notice marks: setHover, positionHover, positionMarkers, showTip, hideTip, positionTip, noticeMark, positionNotices, noticeElements, the drawing half of syncMarker and syncNotices |
+| `docket.mjs` | the docket's DOM, stepButton, updateDocket as `render(facts)`, showProblem, replyArrived |
+| `box-view.mjs` | openBox's DOM, grip, applyBoxSize, positionBox, threadView, showThread, syncBar's DOM, boxStatus, wrapTab, clearDirective, toEditButton |
+| `editing-tag.mjs` | editingTag, the drawing half of syncEditing, positionEditing, toDirectiveButton |
+| `rich-text.mjs` | tree work on a copy: inOrder, pathTo, nodeAt, cut, textsBetween, markOf, wrapIn, unwrap, unmark, mergeMarks, draftHtml, collapseSpace, takesLines |
+| `selection.mjs` | selectionIn, selectTexts, putContent, textRuns, textOf, spotOf, spotUnder, caretAtEnd |
+| `asks.mjs` | the ⌘K field (askLink and askHostLink), image popover, label field, layOver, askKeys, dropAsk, dropLinkAsk. Each reports its value by callback |
+| `markdown-field.mjs` | wearElement, the stand-in cell, the DOM half of seatInPage and leavePage |
+| `swap.mjs` | fragmentFor, replaceRun, firstElement, bodyContent, keepOf, keepsIn, destroys, swapOne, sameElement, setChildren, the ID walk in keepBasesOf. Takes `isTool`, `textEl` and the keep pattern as arguments |
+
+### Tier I, `client/*.mjs`
+
+| Module | Holds |
+|---|---|
+| `main.mjs` | reads the served state, creates everything, connects ports, registers page listeners in order, starts; positionAll and schedulePosition |
+| `box.mjs` | openBox, closeBox, dropBox, moveBox, stepScope, boxScopes, resolveThread |
+| `editing.mjs` | setDirecting, toDirecting, toEditing, switchPlace, seatText, finishText, markText, editSelection, linkText, setAttributes, revertScope, caretSpot, caretInField, caretInText |
+| `answers.mjs` | what the server says goes into the page: applyScope, tookHtml, takeHeld, landedOn, applyState, swapIn, turnInBox, moveId |
+| `stepping.mjs` | step, firstChange, ackCurrent, directiveElements, the c, d, n, p, space and Enter rules |
+
+### The shared variables: writers today, owner after
+
+| Variables | Written today by | Owner after |
+|---|---|---|
+| directives | applyScope, applyState, landedOn, moveId, sendLeft, setDirective | page copy |
+| threads | applyScope, applyState, moveId, resolveThread, turnInBox | page copy |
+| markdowns; committed | applyScope, swapIn, tookHtml; never | page copy |
+| bases, version, shown, savedDirectives | saveNow, swapIn, applyState, landedOn, turnInBox | page copy |
+| heldBases, staleBases | swapIn, closeBox | page copy (`hold(ids)`, `boxClosed()`, `caughtUp()`); they outlive the box |
+| unsent, saving, inFlight, saveTimer | about 10 functions | save queue |
+| edits, htmls, attrs, spills, splitting | openBox, askLabel, finishText, setAttributes, applyScope, moveId, refused, saveNow | save queue |
+| notices, heardNotices, acking | syncNotices, ackNotice, settleAck | notices |
+| boxId, boxHit, boxOpened, boxSent, boxTucked, boxBehind, boxHeld, boxMovedTo, boxRefused, `box.hrvStart` | openBox, dropBox, moveId, applyState, swapIn, landedOn, refused, closeBox, turnInBox | box session |
+| box, statusTimer, boxSize, and the `box.hrv*` and `tag.hrv*` expandos | openBox, dropBox, grip | box view and editing tag; the expandos become fields on the view object |
+| directing, textEl, inPage, standIn, fieldTyped, placed, `box.hrvSpot` | setDirecting, seatText, switchPlace, leavePage, the input listeners, caretIn* | `editing.mjs` |
+| heldHtml | tookHtml, takeHeld, applyScope | `answers.mjs` |
+| current, flipping, flashTimer | step, firstChange, the marker click, moveId, clicks | `stepping.mjs` (`startFrom(id)`) |
+| hovered, flashed, tipId, tipOfNotice, markers, noticeMarks | setHover, step, swapIn, showTip, hideTip, sync* | marks (`dropGone()` for swapIn) |
+| problem, problemIsNotice, arrived | showProblem, replyArrived | docket |
+| ask, linkAsk, measure | ask*, drop* | asks |
+
+`placed` is also a local name inside positionMarkers and markerSpot. They are different things.
+
+### Order that must not change
+
+1. **Page listeners**, in this order (c = capture): document mouseover c, mouseout c, mousedown c (hideTip); window scroll, resize, ResizeObserver; document keydown c (`⌘\`); window keydown (`m`); document keydown (⌥ arrows); document click c (ends flipping); window keydown (flip keys); visibilitychange, pagehide; document input, beforeinput, keydown c (text in place), change, submit, click c (main). linkedom has no capture phase, so in the test tab this order is the behavior.
+2. **Layer children**: hover crop, selected crop, tip, docket, then markers, then notices.
+3. **A PUT's answer**: bases (not held or stale), savedDirectives, landedOn, resolve, applyScope, splitting cleared, tookHtml, syncNotices, span text, addRefresh if `before !== version`, shown, version, showProblem, boxStatus. Then spans end, `saving = false`, `inFlight = null`, takeHeld, and saveNow if reachable.
+4. **Bodies are built when the PUT goes out**, not when queued. Coalescing depends on it.
+5. **Start**: markers for directives, markers for threads, syncNotices, `data-hrv-mode`, updateDocket, listen.
+
+## 3. `domain/protocol.mjs`
+
+Imports nothing, runs on both sides, and fits the joiner's syntax. The server imports it at startup, so changing it needs a restart.
+
+**Owns**
+
+- Constants: `REPLY` (`@Human`), the page's JSON script IDs, `SPANS_PATH`, event names `change` and `notices`, `CONTENT`, agent-change `KINDS` and `WHERE`, `KEEP`. `directives.mjs`, `revision.mjs`, `agent-change.mjs` and `catch-up.mjs` import them from here.
+- Request shapes, each with a comment and a check beside it: a PUT change (directive, markdown, html, attributes, resolve, field), the PUT reply, the PUT agent change, POST ack, POST Done.
+- Answer shapes as comments: save, 412, reply, agent change, state with swaps, ack, Done, and both events.
+
+**Exports:** `changeKind(body)`; `wrongChange`, `wrongReply`, `wrongAgentChange`, `wrongAck`, `wrongDone`, each returning null or today's exact 400 text; and the builders the tab uses (`changeBody`, `doneBody`, `ackBody`).
+
+| Who | Checks |
+|---|---|
+| Protocol | shape: which fields, their types, which go together |
+| `server.mjs` | calls the checks, turns a message into a 400, and 409 when replies are off |
+| `revision.mjs`, `html-edits.mjs`, `fields.mjs`, `agent-change.mjs` | meaning: stale base, gone ID, not a text scope, blank text |
+| The tab | builds through the builders and trusts answers, as today |
+| Tests | `test/protocol-lib.mjs` has a checker for each answer. `openTab`'s fetch checks every body the tab sends and every answer, so every tab test is a contract test |
+
+Keep the quirk: `putChange` tests `'change' in change` before knowing the body is an object, so a JSON string or number gives a 500 and null gives the 400.
+
+## 4. Stages
+
+**Every stage**
+
+- Read CLAUDE.md, test/CLAUDE.md and this plan first.
+- Move, don't rewrite.
+- Add the "tests first" and see them pass on the old code, in their own commit.
+- Run `npm test` with no failures and no browser tests skipped; they need Chrome and `node_modules`.
+- Commit code, tests and the docs it makes false together.
+
+**Stage 0. Start line.** The field fix is committed. Place what it added: listeners in `main.mjs`, element reading in `page.mjs`, timer and pending state in the save queue. Add its listeners to the order list above. Record the suite's pass and skip counts.
+
+**Stage 1. Protocol, server side.**
+- New `domain/protocol.mjs`, `test/protocol.test.mjs`, `test/protocol-lib.mjs`; edit `server.mjs`, `directives.mjs`, `revision.mjs`, `agent-change.mjs`, `catch-up.mjs`, `test/client-lib.mjs`.
+- Protected by: acceptance (its 400, 412 and Done cases), agent-change-server, revision, live-notice, threads.
+- Tests first: a table of good and bad bodies per shape, pinned to the current 400 texts.
+
+**Stage 2. Delivery and tiers.**
+- `git mv client.js client/main.mjs` with its function wrapper kept, so git shows a rename. Add the joiner; edit `files.mjs`, `server.mjs`, and the architecture test (section 5).
+- `client-lib.mjs` stops reading the file and runs `document.getElementById('hrv-client').textContent`, so the tests run what is served.
+- Protected by: the whole tab and browser suite.
+- Add `test/client-script.test.mjs`: order, renamed imports, two modules sharing a private name, a shared dependency run once, every refusal, the real client compiling with `vm.Script`, and the served script reading back equal.
+- This stage makes `client.js` wrong in many docs. Do the CLAUDE.md, README, `scopes.mjs` comment and OVERVIEW edits here.
+
+**Stage 3. Pure leaves.**
+- Move `caret-spot`, `thread`, `keys`, `placement`, `widgets`, `rich-text`, `swap`, and the stateless part of `page`. Functions that read a shared variable take it as an argument. The tab starts using `REPLY`, `KEEP` and the builders. Commit domain leaves and interface leaves separately if it gets big.
+- Protected by: client-caret-spot, client-rich-edits, client-agent, client-text-in-place, and the browser caret and paragraph files.
+- Tests first: a node table for `placement` (each side, no side fits, the notch, markers stacking), written against today's numbers, since no test covers box placement; a small table for `pastSent` and `extendsThread`.
+- `client-caret-spot.test.mjs` imports `offsetIn`; drop the `layer.hrvOffsetIn` hook.
+
+**Stage 4. Gateways.**
+- Move `spans`, `gateway`, `box-size`, `layer`, `scope-rules`. The state machine stays in main and calls the gateway.
+- Protected by: client-sync, client.test, client-scope-rules (keep `layer.hrvRules`), telemetry.
+- Tests first, in the tab: span names, parents and attributes for a directive save, a Done, and a refresh, plus the `close box` event; a failed ack puts its mark back and says `ack failed`; a failed Done and a failed refresh leave the queue running; box size survives a reload and a double-click clears it.
+
+**Stage 5. The sync engine.** The riskiest coupling and the best covered: client-sync, client-agent, client.test's reply and spill tests, two text-in-place race tests. Three commits, suite green at each:
+- **5a.** Create `page-copy` and `notices`. Replace the loose variables with `copy.x` in place, then move the functions.
+- **5b.** Create `save-queue` with its ports. The answer order above goes into `told.answered`, still in main.
+- **5c.** Gather applyScope, tookHtml, takeHeld, landedOn, applyState, swapIn, turnInBox and moveId into `client/answers.mjs`.
+- Tests first, in the tab: a refused field save outside a box says "Reload to see the page as it is now"; an ack during a save waits its turn; a state naming an element the tab lacks makes the next catch-up take the whole body.
+- Add with it `test/save-queue.test.mjs` and `test/page-copy.test.mjs` in plain node with a fake server and clock: coalescing, one PUT at a time, Done after its saves, retry after no answer, a 412 dropping queued content saves but not directives, held and stale bases.
+
+**Stage 6. Box session.**
+- Create `client/domain/box-session.mjs`; replace the box's loose variables, then move draftOf, notice and the refusal words.
+- Protected by: client-agent's held-box tests, client-step-up, client-sync, client.test's working and reply tests.
+- Add `test/client-box-session.test.mjs` (`box-session.test.mjs` exists and is the server's): the docket's words and their priority (refused, moved, held, behind).
+- Keep closeBox's order: it reads refused and moved after dropBox, before clearing them.
+
+**Stage 7. Marks and docket.**
+- Move `marks`, `docket`, `client/stepping.mjs`.
+- Protected by: client-notices, client-keys, client.test's docket tests, browser-page-keys, browser-mode-switch.
+- Tests first: the layer's child order, and that a marker's hover and tip follow a moved ID.
+
+**Stage 8. Box view and editing.** Late because linkedom fakes focus and has no layout; by now the state it touches has owners. Two commits:
+- **8a.** `box-view`, `editing-tag`, `client/box.mjs`.
+- **8b.** `selection`, `asks`, `markdown-field`, `client/editing.mjs`.
+- Protected by: client-editing, client-in-page, client-edit-mode, client-mode-switch, client-scope-fields, client-rich-edits, and the browser files.
+- Tests first: Tab and Shift-Tab wrap in the box, hidden buttons skipped; in the browser, the box beside, above and pinned to its element, and a grip drag.
+- askLink and askHostLink are near copies. Move them as they are, then merge them in a separate commit.
+
+**Stage 9. Finish.**
+- `main.mjs` is wiring only: drop its inner wrapper, aim for under 300 lines, no other client file over about 450.
+- Finish the docs, and add a yak for Jess (👩🏽‍🦱) to try the README's manual checklist in Chrome.
+
+## 5. Architecture test, docs, deploy
+
+**`test/architecture.test.mjs`** (stage 2)
+
+- Tiers: `client/x.mjs` 1, `client/domain/` 2, `client/interface/` 3.
+- A client file imports only client files or `domain/protocol.mjs`; never `node:` or `vendor/`.
+- No server file imports `client/`. Only the joiner reads it, as text.
+- `domain/protocol.mjs` imports nothing.
+- `client/domain/`, with comments and strings stripped, names no `document`, `window`, `fetch`, `location`, `navigator`, `localStorage`, `setTimeout`, `performance`, `EventSource` or `crypto`.
+- Add a made-up violation of each to the existing "catches each kind" test. Don't loosen a rule.
+
+**Docs**
+
+| File | Change |
+|---|---|
+| README Design | "plain script" becomes "modules the server joins into one inline script"; add the client's tiers; replace Tier I's long run of body shapes with a short table linking `domain/protocol.mjs`; fix `client.js` mentions. It names `showTucked`, which doesn't exist. Leave the Contract and Directive format alone |
+| CLAUDE.md | the "plain browser script" gotcha, "a PUT change touches `client.js`", the tier paragraph, and "two that touch the client collide", which narrows to the same module |
+| test/CLAUDE.md, TESTING.html | the harness runs the served script; client domain tests run in plain node |
+| OVERVIEW.html | the browser box in the modules diagram, and "inject client" with its sample. Same commit as stage 2, and tell Jess. Use the `edit-doc-pages` skill |
+| OBSERVABILITY.html | "plain script inlined with no build": still no build, now joined modules |
+| SCOPES-DESIGN, NAVIGATION-DESIGN, `domain/scopes.mjs` comments | file names |
+| ASSESSMENT.html | mark recommendations 3 and 4 done; leave its numbers |
+| CLEANUP.md | remove item 5; item 6 is then unblocked |
+
+**deploy** archives everything but its `dev_only` list, so `client/` ships with no change. Check that this file does not ship.
+
+## 6. Open yaks that wait for the split
+
+- Rename code identifiers to match scope / editable scope: right after. Keep today's names during the split.
+- Everything else that edits the client: hold until stage 9.
+- Easier after: the server-is-down notice, the lost save from an out-of-date tab, the half-typed link, ⌘/ right after typing, fetching a scope's markdown when its box opens, Concurrency 4 and 5.
