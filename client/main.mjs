@@ -7,6 +7,10 @@ import {
 import { offsetIn } from './domain/caret-spot.mjs';
 import { joinTurn, extendsThread, pastSent } from './domain/thread.mjs';
 import { keysFor, isModeKey, isPlaceKey, stepKey, markKey, typingSomewhere } from './interface/keys.mjs';
+import {
+  readServed, elementFor, noRevise, targetElement, SPACE, describe, isHidden, isCell, follows, innerFirst, scopesOut, ancestorIds,
+  isField, isPageField, isTyped, fieldValue, placeInPage, scrollToShow, returnFocus,
+} from './interface/page.mjs';
 import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } from './interface/placement.mjs';
 import { icon, button, label, fieldAction, fit, setField, typeOver } from './interface/widgets.mjs';
 
@@ -15,15 +19,16 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
 
   const { HINT, CLEAR_KEY, PLACE_KEY, UP_KEY, DOWN_KEY, modeKey } = keysFor(navigator.platform);
 
-  var directives = {};      // id -> text, the full current set: each element's open turn
-  var threads = {};         // id -> [{prefix, text}], the settled turns of each thread with a reply
-  var markdowns = {};       // id -> markdown of each editable scope, as the server last saw it
-  var committed = {};       // id -> markdown of each editable scope at the file's last commit, for Revert
+  var served = readServed(PAGE_DATA);
+  var directives = served.directives; // id -> text, the full current set: each element's open turn
+  var threads = served.threads;       // id -> [{prefix, text}], the settled turns of each thread with a reply
+  var markdowns = served.markdowns;   // id -> markdown of each editable scope, as the server last saw it
+  var committed = served.committed;   // id -> markdown of each editable scope at the file's last commit, for Revert
   var edits = {};           // id -> markdown typed for an editable scope in this tab, not yet answered
   var htmls = {};           // id -> inner HTML of a text scope as you edited it in place, not yet answered
   var attrs = {};           // id -> {name: value}: an image's alt and src, or a link's href, as you set them, not yet answered
   var spills = {};          // id -> {session, ids}: the other elements a box's last save made, which its next save replaces
-  var bases = {};           // id -> base: the element's content as the server last saw it
+  var bases = served.bases;           // id -> base: the element's content as the server last saw it
   var markers = {};         // id -> marker element
   var box = null;           // the open directive box, if any
   var boxId = null;         // id of the element the open box is for
@@ -33,10 +38,10 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   var saveTimer = null;
   var saving = false;       // a PUT is in flight
   var unsent = [];          // changes not yet sent, oldest first: {kind: 'directive'|'markdown'|'done', id}
-  var version = null;       // fingerprint of the file as this tab last saw it
-  var shown = null;         // the version of the file whose content the page shows; catching up starts from it
+  var version = served.version;       // fingerprint of the file as this tab last saw it
+  var shown = version;      // the version of the file whose content the page shows; catching up starts from it
   var inFlight = null;      // the change the PUT in flight carries
-  var savedDirectives = {}; // id -> directive text as the file on disk holds it
+  var savedDirectives = Object.assign({}, directives); // id -> directive text as the file on disk holds it
   var boxBehind = false;    // the file changed the open box's directive; it catches up when the box closes
   var boxHeld = false;      // the file changed content the open box is on; it swaps in when the box closes
   var heldBases = {};       // id -> true: elements whose base stays as the tab had it until the box closes
@@ -46,27 +51,12 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   var staleBases = {};
   var boxMovedTo = null;    // the ID the open box's directive landed on, its own element being gone
   var boxRefused = null;    // why the open box's saves of a kind stopped: {markdown?: text, directive?: text}
-  var notices = [];         // [{id, kind}]: what changed since you last saw it, in document order
+  var notices = served.notices;       // [{id, kind}]: what changed since you last saw it, in document order
   var acking = {};          // id (or 'all') -> acks of it on their way to the server
-
-  try {
-    var data = document.getElementById(PAGE_DATA.directives);
-    directives = JSON.parse(data.textContent) || {};
-    for (var d0 in directives) savedDirectives[d0] = directives[d0];
-    version = data.getAttribute('data-version');
-    shown = version;
-    threads = JSON.parse(document.getElementById(PAGE_DATA.threads).textContent) || {};
-    bases = JSON.parse(document.getElementById(PAGE_DATA.bases).textContent) || {};
-    markdowns = JSON.parse(document.getElementById(PAGE_DATA.markdown).textContent) || {};
-    committed = JSON.parse(document.getElementById(PAGE_DATA.committed).textContent) || {};
-    notices = JSON.parse(document.getElementById(PAGE_DATA.notices).textContent) || [];
-  } catch (e) {
-    directives = directives || {};
-  }
 
   // Replies: an agent answers in the page, so a turn you send is its to work on. Off, you and the
   // agent take turns, and the box edits the directive in place.
-  var replying = !!document.querySelector('#' + PAGE_DATA.directives + '[data-replies]');
+  var replying = served.replying;
 
   var layer = document.createElement('div');
   layer.id = 'hrv-layer';
@@ -103,31 +93,9 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     return replying && hasText(id) && id !== boxId;
   }
 
-  function elementFor(id) {
-    return document.querySelector('[data-hrv="' + id + '"]');
-  }
-
   function inLayer(node) {
     return node instanceof Node && layer.contains(node);
   }
-
-  // An agent marks an element data-no-revise: it and all inside it stay the page's. The tool
-  // leaves their hover and their clicks alone.
-  function noRevise(node) {
-    return node instanceof Element && !!node.closest('[data-no-revise]');
-  }
-
-  // The scope a click picks: the nearest element with an ID, never html or body, and none in a
-  // data-no-revise element. A table row has an ID, for its notice, and is no scope: a click on it
-  // picks the table. A field is no scope either: a click in it types.
-  function targetElement(node) {
-    if (!(node instanceof Element) || noRevise(node) || isField(node)) return null;
-    var el = node.closest('[data-hrv]:not(tr)');
-    if (!el || el === document.documentElement || el === document.body) return null;
-    return el;
-  }
-
-  var SPACE = /[ \t\n\r\f]+/g;   // the whitespace HTML collapses; not U+00A0
 
   // Whether the element is an editable scope, one that edits as markdown; the server sent the
   // markdown of each one. Every element targetElement finds is a scope and takes a directive.
@@ -175,10 +143,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   function layerOrigin() {
     var r = layer.getBoundingClientRect();
     return { x: r.left + window.scrollX, y: r.top + window.scrollY };
-  }
-
-  function isHidden(rect) {
-    return rect.width === 0 && rect.height === 0;
   }
 
   // ---- crop marks ----
@@ -387,14 +351,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   function noticeElements() {
     return Object.keys(noticeMarks).map(elementFor).filter(Boolean)
       .sort(function (a, b) { return innerFirst(a, b) ? -1 : 1; });
-  }
-
-  // Whether a comes before b among the changes: in document order, except an element comes after
-  // every element inside it. You read the changed parts, then the change around them.
-  function innerFirst(a, b) {
-    if (a.contains(b)) return false;
-    if (b.contains(a)) return true;
-    return follows(a, b);
   }
 
   // An ack takes its element's mark and every mark inside it.
@@ -745,28 +701,12 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     return els.sort(function (a, b) { return follows(a, b) ? -1 : 1; });
   }
 
-  function follows(a, b) {
-    return !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-  }
-
   // Scroll the next (dir 1) or previous (dir -1) directive's element to the middle of the window
   // and show its crop marks for a moment. Its marker's tip shows what it says, until the next click,
   // so you can read through the directives without opening each one. Wraps around at the ends.
   // only narrows the steps, to new replies for the docket's second row. source() gives other
   // elements to step through, the notices' for the third row, whose tip is beside the check
   // tile and says what the agent said the change is for, when it said.
-  // An element that fits the window scrolls to its middle. A taller one scrolls to its top, with
-  // room above for its crop marks, so you see where it starts and not its middle.
-  var SCROLL_ROOM = 48;
-  function scrollToShow(el) {
-    var rect = el.getBoundingClientRect();
-    if (rect.height <= window.innerHeight - 2 * SCROLL_ROOM) {
-      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      return;
-    }
-    window.scrollTo({ top: rect.top + window.scrollY - SCROLL_ROOM, behavior: 'smooth' });
-  }
-
   function step(dir, only, source) {
     var els = source ? source() : directiveElements(only);
     if (!els.length) return;
@@ -943,7 +883,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // the server, which sends them on with its own. No SDK: a span is a plain object, and the
   // server makes an OTel span with the same IDs and times. Off, startSpan returns null and
   // nothing is recorded.
-  var tracing = !!document.querySelector('#' + PAGE_DATA.directives + '[data-telemetry]');
+  var tracing = served.tracing;
   var finished = [];        // ended spans, not yet posted
   var flushTimer = null;
 
@@ -1070,15 +1010,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     var spill = spills[change.id];
     if (spill && spill.session === change.session) extras.spill = spill.ids;
     return changeBody(change.kind, change.id, bases[change.id] || '', value, extras);
-  }
-
-  // The IDs of the element's ancestors, nearest first; not a table row, which is no scope.
-  function ancestorIds(id) {
-    var ids = [], el = elementFor(id);
-    for (var a = el && el.parentNode; a && a.nodeType === 1; a = a.parentNode) {
-      if (a.hasAttribute('data-hrv') && a.localName !== 'tr') ids.push(a.getAttribute('data-hrv'));
-    }
-    return ids;
   }
 
   function repliesSeen(id) {
@@ -1665,15 +1596,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     if (text === 'saved') statusTimer = setTimeout(function () { boxStatus(''); }, 2000);
   }
 
-  // What the header calls the element: its tag, then the start of its text.
-  // An element with no text falls back to its alt, aria-label, or title.
-  function describe(el) {
-    var text = (el.textContent || '').replace(SPACE, ' ').trim() ||
-      el.getAttribute('alt') || el.getAttribute('aria-label') || el.getAttribute('title') || '';
-    if (text.length > 80) text = text.slice(0, 80);
-    return el.localName + (text ? ' · ' + text : '');
-  }
-
   function setDirective(id, text) {
     if (text.trim() === '') delete directives[id];
     else directives[id] = text;
@@ -1715,21 +1637,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     if (inFlight) addEvent(inFlight.span, 'close box', { 'hrv.close.by': by, 'hrv.scope.id': id, 'hrv.pending': unsent.length });
   }
 
-  // Focus goes back to the element the box was for, as a dialog gives it back to what opened it,
-  // so Tab goes on from there. An element that can't take focus (a p, a section) holds
-  // tabindex=-1 until focus leaves it, so the page keeps no mark.
-  function returnFocus(el) {
-    if (!el) return;
-    el.focus({ preventScroll: true });
-    if (document.activeElement === el) return;
-    el.setAttribute('tabindex', '-1');
-    el.addEventListener('blur', function drop() {
-      el.removeAttribute('tabindex');
-      el.removeEventListener('blur', drop);
-    });
-    el.focus({ preventScroll: true });
-  }
-
   // Close the box without committing: its element is gone, and its directive with it.
   function dropBox() {
     clearTimeout(statusTimer);
@@ -1769,10 +1676,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   function canGoInPage(id) {
     var el = elementFor(id);
     return !!el && isScope(id) && !el.closest('svg') && !noRevise(el);
-  }
-
-  function isCell(el) {
-    return el.localName === 'td' || el.localName === 'th';
   }
 
   function canSwitch(id) {
@@ -2752,15 +2655,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // goes in the page too, where it can.
   var boxHit = null;        // ID of the element the open box's bar starts from: the one you hit
 
-  // The scopes from el outward: el, then each element with an ID that holds it, short of body.
-  function scopesOut(el) {
-    var out = [];
-    for (var a = el; a && a.nodeType === 1 && a !== document.body && a !== document.documentElement; a = a.parentNode) {
-      if (a.hasAttribute('data-hrv') && a.localName !== 'tr') out.push(a);
-    }
-    return out;
-  }
-
   // The bar's scopes. When a save took the element you hit away, the bar starts at the box's own.
   function boxScopes() {
     var at = elementFor(boxId), hit = elementFor(boxHit);
@@ -3114,41 +3008,12 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
 
   // ---- click handling ----
 
-  // Where a ⌘-click (Ctrl-click elsewhere) goes when it lands on a link to a place in this page,
-  // or null. A new tab of the same page is no use. Links to other pages keep the browser's new
-  // tab, and Shift or Option keep their meanings.
-  function placeInPage(e) {
-    if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return null;
-    var link = e.target instanceof Element && e.target.closest('a[href]');
-    if (!link) return null;
-    var url = URL.parse(link.getAttribute('href'), document.baseURI);
-    return url && url.hash && url.href.split('#')[0] === location.href.split('#')[0] ? url.href : null;
-  }
-
-  // A field (an input, textarea, or select; domain/fields.mjs says which) and its label are the
-  // page's to click. A change to it, which the browser fires when a checkbox ticks or a text
-  // field loses focus, saves its value into the file, a change like any other: it queues, one PUT
-  // at a time, and the server announces it. A text field saves as you type, too (below).
-  var FIELD = 'input:not([type="button" i], [type="submit" i], [type="reset" i], [type="image" i], [type="hidden" i], [type="file" i], [type="password" i]), textarea, select';
-  function isField(node) {
-    if (!(node instanceof Element)) return false;
-    var label = node.closest('label');
-    return !!node.closest(FIELD) || !!(label && label.querySelector(FIELD));
-  }
-
-  // The field's value, in the shape the server takes.
-  function fieldValue(el) {
-    var type = (el.getAttribute('type') || '').toLowerCase();
-    if (el.localName === 'input' && (type === 'checkbox' || type === 'radio')) return !!el.checked;
-    if (el.localName === 'select' && el.multiple) {
-      return Array.prototype.filter.call(el.options, function (o) { return o.selected; }).map(function (o) { return o.value; });
-    }
-    return el.value;
-  }
-
+  // A change to a field, which the browser fires when a checkbox ticks or a text field loses
+  // focus, saves its value into the file, a change like any other: it queues, one PUT at a time,
+  // and the server announces it. A text field saves as you type, too (below).
   document.addEventListener('change', function (e) {
     var t = e.target;
-    if (!isPageField(t)) return;
+    if (!isPageField(t, inLayer)) return;
     var id = t.getAttribute('data-hrv');
     if (isTyped(t)) {
       // Leaving the window sent this already.
@@ -3165,15 +3030,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // page with the focus still in the field, ends them, and the server announces the whole change.
   var drafts = {};       // id -> true: text fields typed in since the last save that ended typing
   var sentValues = {};   // id -> the text field's value as last sent
-
-  function isPageField(t) {
-    return t instanceof Element && !inLayer(t) && t.matches(FIELD) && t.hasAttribute('data-hrv');
-  }
-
-  // A field you type in, whose edits the change event is late for: not a tick, not a pick.
-  function isTyped(el) {
-    return !!el && el.localName !== 'select' && !/^(checkbox|radio)$/i.test(el.getAttribute('type') || '');
-  }
 
   function isTypedSave(change) {
     return !!change && change.kind === 'field' && isTyped(elementFor(change.id));
@@ -3206,7 +3062,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   }
 
   document.addEventListener('input', function (e) {
-    if (!isPageField(e.target) || !isTyped(e.target)) return;
+    if (!isPageField(e.target, inLayer) || !isTyped(e.target)) return;
     var id = e.target.getAttribute('data-hrv');
     drafts[id] = true;
     addUnsent('field', id, null);
