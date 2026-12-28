@@ -12,6 +12,12 @@ import {
   isField, isPageField, isTyped, fieldValue, placeInPage, scrollToShow, returnFocus,
 } from './interface/page.mjs';
 import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } from './interface/placement.mjs';
+import {
+  inOrder, pathTo, nodeAt, cut, textsBetween, markOf, wrapIn, unwrap, unmark, mergeMarks, draftHtml, collapseSpace, takesLines,
+} from './interface/rich-text.mjs';
+import {
+  fragmentFor, replaceRun, firstElement, bodyContent, destroys, swapOne, keepBasesOf,
+} from './interface/swap.mjs';
 import { icon, button, label, fieldAction, fit, setField, typeOver } from './interface/widgets.mjs';
 
 (function () {
@@ -1071,34 +1077,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     takeHeld();
   }
 
-  // The fragment goes where the first of the elements was; they and everything between them go.
-  function replaceRun(els, fragment) {
-    var first = els[0], last = els[0];
-    els.forEach(function (e) {
-      if (e.parentNode !== first.parentNode) return;
-      if (first.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_PRECEDING) first = e;
-      if (last.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) last = e;
-    });
-    while (first !== last && first.nextSibling && first.nextSibling !== last) first.parentNode.removeChild(first.nextSibling);
-    if (first !== last) last.remove();
-    first.replaceWith(fragment);
-  }
-
-  // A template parses as HTML, where an SVG <text> is an unknown element that doesn't draw.
-  // Inside an SVG, parse in the parent's context so new elements land in its namespace.
-  var SVG_NS = 'http://www.w3.org/2000/svg';
-  function fragmentFor(el, html) {
-    var parent = el.parentNode;
-    if (parent && parent.namespaceURI === SVG_NS) {
-      var range = document.createRange();
-      range.selectNode(el);
-      return range.createContextualFragment(html);
-    }
-    var tpl = document.createElement('template');
-    tpl.innerHTML = html;
-    return tpl.content;
-  }
-
   function moveId(from, to) {
     if (hasText(from) && !hasText(to)) directives[to] = directives[from];
     if (threads[from] && !threads[to]) threads[to] = threads[from];
@@ -1391,6 +1369,9 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
 
   // ---- swapping in content the tab didn't save ----
 
+  // The comment that stands for an element the tab has, its ID in the group.
+  var KEPT = new RegExp('^' + KEEP + ' (\\d+)$');
+
   // The state's swaps: [{id, html}], the outermost elements whose content changed since the
   // version the page shows. In each, <!--hrv-keep N--> stands for an element the tab already has
   // unchanged, wherever it sits now: the tab puts that element itself there, so it stays the same
@@ -1414,10 +1395,10 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
       var made = fragmentFor(el, s.html);
       var root = el === document.body ? bodyContent(made) : firstElement(made);
       if (!root) { lost = true; return; }
-      if (boxEl && destroys(el, root, boxEl, kept)) { held.push(el); return; }
+      if (boxEl && destroys(el, root, boxEl, kept, KEPT)) { held.push(el); return; }
       plans.push({ el: el, root: root });
     });
-    plans.forEach(function (p) { swapOne(p.el, p.root, kept); });
+    plans.forEach(function (p) { swapOne(p.el, p.root, kept, KEPT, textEl, isTool); });
     if (plans.length) {
       seatInPage();
       seatText();
@@ -1441,97 +1422,9 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     return { count: plans.length, held: held.length };
   }
 
-  function firstElement(fragment) {
-    for (var n = fragment.firstChild; n; n = n.nextSibling) if (n.nodeType === 1) return n;
-    return null;
-  }
-
-  // A browser's template drops a <body> tag and keeps what's in it; a parser that keeps it
-  // gives the body element.
-  function bodyContent(fragment) {
-    var only = firstElement(fragment);
-    return only && only.localName === 'body' ? only : fragment;
-  }
-
-  var KEPT = new RegExp('^' + KEEP + ' (\\d+)$');
-  function keepOf(node) {
-    var m = node.nodeType === 8 && KEPT.exec(node.data);
-    return m ? m[1] : null;
-  }
-
-  function keepsIn(root) {
-    var found = [];
-    (function walk(n) {
-      for (var c = n.firstChild; c; c = c.nextSibling) {
-        if (keepOf(c)) found.push(c);
-        else if (c.nodeType === 1) walk(c);
-      }
-    })(root);
-    return found;
-  }
-
-  // The swap would change the box's element, or something in it, or leave it out of the page.
-  function destroys(el, root, boxEl, kept) {
-    if (el === boxEl || boxEl.contains(el)) return true;
-    if (!el.contains(boxEl)) return false;
-    return !keepsIn(root).some(function (c) {
-      var k = kept[keepOf(c)];
-      return k && k.contains(boxEl);
-    });
-  }
-
-  // The swap's content goes in. Keeps become the tab's own elements. An element whose tag and
-  // attributes are the same keeps its node and takes new children, and children already in
-  // place don't move, so the page doesn't jump; body always does this.
-  function swapOne(el, root, kept) {
-    var children = root.nodeType === 1 && el !== document.body && !sameElement(el, root) ? null : Array.prototype.slice.call(root.childNodes);
-    keepsIn(root).forEach(function (c) {
-      if (children && c.parentNode === root) return;
-      var k = kept[keepOf(c)];
-      if (k) c.parentNode.replaceChild(k, c);
-      else c.parentNode.removeChild(c);
-    });
-    if (!children) return el.parentNode.replaceChild(root, el);
-    setChildren(el, children.map(function (c) { return keepOf(c) ? kept[keepOf(c)] : c; }).filter(Boolean));
-  }
-
-  // The tab's element a against the file's b. A tabindex the tab lent for focus (returnFocus)
-  // isn't the file's, nor is the contenteditable of text in place.
-  function sameElement(a, b) {
-    var lent = a === document.activeElement && a.getAttribute('tabindex') === '-1' && !b.hasAttribute('tabindex') ? 1 : 0;
-    if (a === textEl && !b.hasAttribute('contenteditable')) lent++;
-    if (a.localName !== b.localName || a.attributes.length - lent !== b.attributes.length) return false;
-    for (var i = 0; i < b.attributes.length; i++) {
-      if (a.getAttribute(b.attributes[i].name) !== b.attributes[i].value) return false;
-    }
-    return true;
-  }
-
   // The tool's own nodes in the body: the layer, and the scripts the server added.
   function isTool(node) {
     return node === layer || (node.nodeType === 1 && /^hrv-/.test(node.id || ''));
-  }
-
-  function setChildren(parent, nodes) {
-    var wanted = new Set(nodes);
-    Array.prototype.slice.call(parent.childNodes).forEach(function (n) {
-      if (!wanted.has(n) && !isTool(n)) parent.removeChild(n);
-    });
-    var at = parent.firstChild;
-    nodes.forEach(function (n) {
-      if (at === n) { at = n.nextSibling; return; }
-      parent.insertBefore(n, at);
-    });
-  }
-
-  // The IDs whose base and markdown stay as the tab had them: in a held swap, and around it.
-  function keepBasesOf(held) {
-    var stale = {};
-    held.forEach(function (el) {
-      Array.prototype.forEach.call(el.querySelectorAll('[data-hrv]'), function (e) { stale[e.getAttribute('data-hrv')] = true; });
-      for (var a = el; a && a.nodeType === 1; a = a.parentNode) if (a.hasAttribute('data-hrv')) stale[a.getAttribute('data-hrv')] = true;
-    });
-    return stale;
   }
 
   // The thread changed under the open box. It shows in the box. A reply after the turns the file
@@ -1944,38 +1837,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     syncEditing();
   }
 
-  // Chrome edits a plaintext-only element with white-space: pre-wrap, whatever the page says, so
-  // the line breaks and indents the formatter puts in a long paragraph would show. Its text
-  // takes the shape the page showed: each run of whitespace one space, none at its ends. The
-  // element looks the same, and the server trims a save's edges as it is.
-  function collapseSpace(el) {
-    var walker = document.createTreeWalker(el, 5);   // NodeFilter.SHOW_ELEMENT | SHOW_TEXT
-    var nodes = [];
-    for (var n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n);
-    // A line's start, or a space just shown, swallows the next space; text, an image, or any
-    // other element with a box of its own doesn't. An element that wraps text is neither.
-    var edge = function (node) {
-      return node.nodeType === 1 && node.localName === 'br' ? true : node.nodeType === 1 && !node.firstChild ? false : null;
-    };
-    var swallow = true;
-    nodes.forEach(function (node) {
-      var e = edge(node);
-      if (e !== null) { swallow = e; return; }
-      if (node.nodeType !== 3) return;
-      var data = node.data.replace(SPACE, ' ');
-      if (swallow && data.charAt(0) === ' ') data = data.slice(1);
-      if (data) swallow = data.charAt(data.length - 1) === ' ';
-      if (data !== node.data) node.data = data;
-    });
-    for (var i = nodes.length - 1; i >= 0; i--) {
-      var node = nodes[i], e2 = edge(node);
-      if (e2 === false) break;   // a space before an image at the end shows
-      if (e2 === true || node.nodeType !== 3 || !node.data) continue;
-      if (node.data.charAt(node.data.length - 1) === ' ') node.data = node.data.slice(0, -1);
-      break;
-    }
-  }
-
   function takeHeld() {
     for (var id in heldHtml) {
       if ((textEl && textEl === elementFor(id)) || htmlPending(id)) continue;
@@ -2005,26 +1866,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     scheduleSave('html', boxId);
   });
 
-  // Enter in a p types a newline into its text. The file's own whitespace went as the text came
-  // in place (collapseSpace), so a newline there is one you typed, and a <br> is the file's.
-  // While you edit, each save sends the newlines as <br>s, and the p stays one element under the
-  // caret. When the edit is complete (the box closes, ⌘/, or ⌘\), one more save sends them as
-  // newlines with paragraphs: true, and the server makes a div with a p for each line, with this
-  // p's ID. Until its answer the text stays out of place: it's no p in the file any more.
-  function draftHtml(el) {
-    if (el.localName !== 'p' || el.textContent.indexOf('\n') < 0) return el.innerHTML;
-    var copy = el.cloneNode(true);
-    inOrder(copy).forEach(function (n) {
-      if (n.nodeType !== 3 || n.data.indexOf('\n') < 0) return;
-      n.data.split('\n').forEach(function (line, i) {
-        if (i) n.parentNode.insertBefore(document.createElement('br'), n);
-        if (line) n.parentNode.insertBefore(document.createTextNode(line), n);
-      });
-      n.remove();
-    });
-    return copy.innerHTML;
-  }
-
   function finishText() {
     if (!textEl || !box || textEl !== elementFor(boxId) || textEl.localName !== 'p') return;
     if (textEl.textContent.indexOf('\n') < 0 || (boxRefused && boxRefused.markdown)) return;
@@ -2032,10 +1873,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     htmls[boxId] = textEl.innerHTML;
     splitting[boxId] = true;
     scheduleSave('html', boxId);
-  }
-
-  function takesLines(el) {
-    return el.localName === 'p' || el.localName === 'pre';
   }
 
   // plaintext-only gives Enter as insertLineBreak. A heading, an item, or a cell takes no new
@@ -2422,101 +2259,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     range.setEnd(last, last.data.length);
     sel.removeAllRanges();
     sel.addRange(range);
-  }
-
-  function pathTo(node, root) {
-    var path = [];
-    for (var n = node; n && n !== root; n = n.parentNode) path.unshift(Array.prototype.indexOf.call(n.parentNode.childNodes, n));
-    return path;
-  }
-
-  function nodeAt(root, path) {
-    var n = root;
-    for (var i = 0; i < path.length && n; i++) n = n.childNodes[path[i]];
-    return n || null;
-  }
-
-  // A boundary as the place before a node: {parent, before}, before null at the parent's end.
-  // A text node cut in two at offset gives its second half the place.
-  function cut(node, offset) {
-    if (node.nodeType !== 3) return { parent: node, before: node.childNodes[offset] || null };
-    if (offset === 0) return { parent: node.parentNode, before: node };
-    if (offset >= node.data.length) return { parent: node.parentNode, before: node.nextSibling };
-    var tail = node.ownerDocument.createTextNode(node.data.slice(offset));
-    node.data = node.data.slice(0, offset);
-    node.parentNode.insertBefore(tail, node.nextSibling);
-    return { parent: node.parentNode, before: tail };
-  }
-
-  // The nodes of root in document order, each before what it holds.
-  function inOrder(root) {
-    var out = [];
-    (function walk(n) {
-      for (var c = n.firstChild; c; c = c.nextSibling) { out.push(c); walk(c); }
-    })(root);
-    return out;
-  }
-
-  // The text nodes from one boundary to the other.
-  function textsBetween(root, start, end) {
-    var nodes = inOrder(root);
-    var at = function (b) {
-      if (b.before) return nodes.indexOf(b.before);
-      var last = b.parent.lastChild ? inOrder(b.parent).pop() : b.parent;
-      return b.parent === root ? nodes.length : nodes.indexOf(last) + 1;
-    };
-    return nodes.slice(at(start), at(end)).filter(function (n) { return n.nodeType === 3 && n.data !== ''; });
-  }
-
-  // The mark around node, inside root: strong for b too, em for i.
-  function markOf(node, tag, root) {
-    for (var n = node; n && n !== root; n = n.parentNode) {
-      if (n.nodeType === 1 && (n.localName === tag || n.localName === (tag === 'strong' ? 'b' : 'i'))) return n;
-    }
-    return null;
-  }
-
-  function wrapIn(node, tag) {
-    var w = node.ownerDocument.createElement(tag);
-    node.parentNode.insertBefore(w, node);
-    w.appendChild(node);
-  }
-
-  function unwrap(el) {
-    while (el.firstChild) el.parentNode.insertBefore(el.firstChild, el);
-    el.remove();
-  }
-
-  // Take the mark off texts. A mark whose texts sit right inside it splits around them, and
-  // keeps its ID on the part before; any other gives up its tag.
-  function unmark(texts, tag, root) {
-    var marks = [];
-    texts.forEach(function (t) { var m = markOf(t, tag, root); if (m && marks.indexOf(m) < 0) marks.push(m); });
-    marks.forEach(function (m) {
-      var mine = texts.filter(function (t) { return t.parentNode === m; });
-      var all = texts.filter(function (t) { return m.contains(t); });
-      if (mine.length !== all.length) return unwrap(m);
-      var firstIn = mine[0], lastIn = mine[mine.length - 1];
-      var after = m.cloneNode(false);
-      after.removeAttribute('data-hrv');
-      while (lastIn.nextSibling) after.appendChild(lastIn.nextSibling);
-      var middle = [];
-      for (var n = firstIn; n; n = n.nextSibling) middle.push(n);
-      var next = m.nextSibling;
-      middle.forEach(function (n) { m.parentNode.insertBefore(n, next); });
-      if (after.firstChild) m.parentNode.insertBefore(after, next);
-      if (!m.firstChild) m.remove();
-    });
-  }
-
-  // Marks side by side, with nothing between, become one, keeping the first's attributes.
-  function mergeMarks(root, tag) {
-    Array.prototype.slice.call(root.querySelectorAll(tag)).forEach(function (m) {
-      var prev = m.previousSibling;
-      if (!m.parentNode || !prev || prev.nodeType !== 1 || prev.localName !== tag) return;
-      while (m.firstChild) prev.appendChild(m.firstChild);
-      m.remove();
-    });
   }
 
   // Capture, so the page's own shortcuts don't hear keys typed in the text, as they don't hear
