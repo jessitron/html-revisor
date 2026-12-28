@@ -1,8 +1,11 @@
 // Where the box and the markers go: made-up places for elements, and where each thing the tool
-// adds lands. linkedom has no layout, so the tab is given one here: each element's rectangle,
-// the window's size, and the box's height. browser-*.test.mjs see the real thing.
+// adds lands. Each table runs on the client's arithmetic (client/interface/placement.mjs), then in
+// the tab, which shows that what the page measures gets there and the answer reaches the styles.
+// linkedom has no layout, so the tab is given one: each element's rectangle, the window's size,
+// and the box's height. browser-*.test.mjs see the real thing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { BOX_WIDTH, boxSpot, boxWidth, markerSpot } from '../client/interface/placement.mjs';
 import { withServer, openTab } from './client-lib.mjs';
 
 const NOWHERE = [0, 0, 0, 0];
@@ -54,7 +57,17 @@ const BOX_CASES = [
 // A place where only this side has room.
 const ONLY = { above: [100, 680, 300, 700], right: [100, 100, 300, 700], left: [500, 100, 900, 700] };
 
-test('the box goes beside its element, on the side with room, and its notch points at it', () =>
+test('the box\'s spot: the side with room, kept while it fits, and the notch over the element', () => {
+  for (const [what, { el, view: [vw, vh] = [1000, 800], dragged = BOX_WIDTH, height = 200, was }, { side, width = 320, ...spot }] of BOX_CASES) {
+    const w = boxWidth(dragged, vw);
+    assert.equal(w, width, what);
+    const { side: fits, pointing, ...got } = boxSpot(rectOf(el), { width: vw, height: vh }, { width: w, height }, was);
+    assert.deepEqual({ side: pointing, ...got }, { side, ...spot }, what);
+    assert.equal(fits, what.startsWith('no side fits') ? null : side, `${what}: the side to keep`);
+  }
+});
+
+test('the box in the tab goes beside its element, on the side with room, and its notch points at it', () =>
   withServer(async (s) => {
     for (const layerAt of [[0, 0], [-30, 40]]) {
       for (const [what, { el, view = [1000, 800], dragged, height = 200, was }, { width = 320, ...spot }] of BOX_CASES) {
@@ -102,7 +115,17 @@ const MARKER_CASES = [
 ];
 const MARKED = '<html><head><title>t</title></head><body><h1><!-- @AI: a -->One</h1><h2><!-- @AI: b -->Two</h2><h3><!-- @AI: c -->Three</h3></body></html>';
 
-test('a marker sits outside its element, and steps away from one already there', () =>
+test('a marker\'s spot: outside its element, past the ones placed already', () => {
+  for (const [what, at, spots] of MARKER_CASES) {
+    const placed = [];
+    for (const [x, y] of at.toReversed()) placed.push(markerSpot(x, y, placed));
+    assert.deepEqual(placed.reverse().map(({ x, y }) => [x, y]), spots, what);
+  }
+  const row = Array.from({ length: 20 }, (_, i) => ({ x: 980 - 22 * i, y: 50 }));
+  assert.deepEqual(markerSpot(1000, 50, row), { x: 540, y: 50 }, 'past twenty in a row');
+});
+
+test('a marker in the tab sits outside its element, and steps away from one already there', () =>
   withServer(async (s) => {
     s.write('marked.html', MARKED);
     const tab = await openTab(s, 'marked.html');

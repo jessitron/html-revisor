@@ -30,7 +30,7 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 
 ## The client test tab
 
-`client-lib.mjs` builds it; `client.test.mjs` and `client-sync.test.mjs` share it. It runs the script the served page carries, so a change to the client reaches it through the joiner. A test of a module in `client/domain/` needs no tab: import it in plain node.
+`client-lib.mjs` builds it; `client.test.mjs` and `client-sync.test.mjs` share it. It runs the script the served page carries, so a change to the client reaches it through the joiner. A test of a module in `client/domain/`, or of `client/interface/placement.mjs`, needs no tab: import it in plain node.
 
 - `withServer` there checks every body its tabs send and every answer and event they hear against `protocol-lib.mjs`, once the test's own function is done. A field new to a body or an answer goes in that file first; without it, tab tests fail with `has "x", which its shape doesn't`.
 - A page opens in directive mode, so `tab.open` opens a box in sight. Pass `{ mode: 'edit' }` and `openTab` presses `m` for edit mode; there a click on an editable scope opens its box tucked, which `tab.tucked()` finds and `tab.box()` doesn't.
