@@ -111,15 +111,20 @@
           </tr>
           <tr>
             <td>Server</td>
+            <td><code>protocol.test.mjs</code></td>
+            <td>
+              Tables of well-shaped and ill-shaped bodies, with the words each refusal says, and the shape of each answer. The tab tests check every exchange against the same shapes.
+            </td>
+          </tr>
+          <tr>
+            <td>Server</td>
             <td><code>live-notice.test.mjs</code></td>
             <td>The event stream that tells an open tab its page changed.</td>
           </tr>
           <tr>
             <td>Server</td>
             <td><code>files.test.mjs</code></td>
-            <td>
-              The file watch hears a write that fs.watch drops, by its poll.
-            </td>
+            <td>The file watch hears a write that fs.watch drops, by its poll.</td>
           </tr>
           <tr>
             <td>Server</td>
@@ -386,7 +391,9 @@
             <td><code>client-sync</code>: Revert shows once a scope differs</td>
             <td class="n">6</td>
             <td class="n">0</td>
-            <td>Test: it read the tab once the file changed, before the save's answer reached the tab.</td>
+            <td>
+              Test: it read the tab once the file changed, before the save's answer reached the tab.
+            </td>
           </tr>
           <tr>
             <td><code>live-notice</code>: an edit that goes around the server</td>
@@ -405,14 +412,18 @@
             <td><code>dom-inspect</code>: util.inspect gives a node one short line</td>
             <td class="n">0</td>
             <td class="n">1</td>
-            <td>Test: it asserted 50 ms and took 124 under load. Fixed after the first after-run.</td>
+            <td>
+              Test: it asserted 50 ms and took 124 under load. Fixed after the first after-run.
+            </td>
           </tr>
         </tbody>
       </table>
       <p class="note">
         Before: 20 rounds of 3 suites at a84fcbf, 25 of 60 runs failed. After: 20 rounds of 3, 1 of 60 failed, the dom-inspect timing; with that fixed, 20 rounds of 4 suites at once, 0 of 80 failed, each run about 29 s under that load. A 14-core Mac, Node 25.6, with other agents' work on the machine. A suite alone took 9.2 s before and 9.3 s after, median of five: the poll costs nothing to see.
       </p>
-      <h3 id="browser-2026-11-30">2026-11-30: the browser files, and the scope-rules tab file</h3>
+      <h3 id="browser-2026-11-30">
+        2026-11-30: the browser files, and the scope-rules tab file
+      </h3>
       <div class="bars" role="img" aria-label="Wall time per browser file, run alone, on 2026-11-30">
         <div><code>browser-in-page-saves.test.mjs</code></div>
         <div class="bar"><span style="width: 15%"></span>3.0 s</div>

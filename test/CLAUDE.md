@@ -32,6 +32,7 @@ TESTING.html holds the test strategies and how to keep the suite fast. These are
 
 `client-lib.mjs` builds it; `client.test.mjs` and `client-sync.test.mjs` share it.
 
+- `withServer` there checks every body its tabs send and every answer and event they hear against `protocol-lib.mjs`, once the test's own function is done. A field new to a body or an answer goes in that file first; without it, tab tests fail with `has "x", which its shape doesn't`.
 - A page opens in directive mode, so `tab.open` opens a box in sight. Pass `{ mode: 'edit' }` and `openTab` presses `m` for edit mode; there a click on an editable scope opens its box tucked, which `tab.tucked()` finds and `tab.box()` doesn't.
 - Directive mode edits nothing: no text in place, and `⌘/` does nothing. `tab.edit(selector)` puts that element itself in its editing state (a click in directive mode, then `⌘\`), and `tab.content()` switches to edit mode before `⌘/`. Both leave the tab in edit mode with the box tucked: no box is in sight while an element edits. `tab.box()` is null then; `tab.tucked()` finds the box, and its field and buttons are in the tab's reach.
 - linkedom has no capture phase: a capture listener on the document hears an event in bubble order, after any `stopPropagation`. The box, the markdown field, and an image's or label's field stop their keys, so the tab can't hear `⌘\` from them; press it on the body, and test those in the browser.

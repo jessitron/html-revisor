@@ -12,6 +12,7 @@ import { parseHTML } from '../vendor/linkedom.mjs';
 import './dom-inspect.mjs';   // a failing assert on a node prints one line, not the tree
 import { createServer } from '../server.mjs';
 import { agentEdit as agentChange } from './acceptance-lib.mjs';
+import { wrongExchange, wrongEvent } from './protocol-lib.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const clientSource = fs.readFileSync(path.join(here, '..', 'client.js'), 'utf8');
@@ -30,7 +31,8 @@ export async function agentEdit(s, from, to) {
 // A server on a fresh copy of the fixtures, in this process. s.down = true makes the tab's
 // fetches fail as a browser's do when the server is stopped. Replies are on unless
 // { replies: false }: most tests here are of the thread. { telemetry: true } has the tab record
-// spans, which tab.spans() reads.
+// spans, which tab.spans() reads. What each tab sent and heard is checked against the protocol
+// (protocol-lib.mjs) once fn is done, so a body or an answer of the wrong shape fails the test.
 export async function withServer(fn, { replies = true, telemetry = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'html-revisor-client-'));
   fs.cpSync(path.join(here, 'fixtures'), dir, { recursive: true });
@@ -40,13 +42,15 @@ export async function withServer(fn, { replies = true, telemetry = false } = {})
   const log = console.log;
   const lines = [];
   console.log = (line) => lines.push(String(line));   // the server's lines: Announcements and conflicts
+  const wrongs = [];   // a promise for each exchange and event: what is wrong with it, or null
   try {
     await fn({
-      dir, base, down: false,
+      dir, base, down: false, wrongs,
       announcements: () => lines.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)),
       read: (name) => fs.readFileSync(path.join(dir, name), 'utf8'),
       write: (name, text) => fs.writeFileSync(path.join(dir, name), text),
     });
+    assert.deepEqual((await Promise.all(wrongs)).filter(Boolean), [], 'what the tab and the server said to each other fits the protocol');
   } finally {
     console.log = log;
     // Close the sockets too: one a PUT used just before the end otherwise holds close() for 3 s.
@@ -56,7 +60,7 @@ export async function withServer(fn, { replies = true, telemetry = false } = {})
 }
 
 // An EventSource over fetch: the tab hears the server's live notices.
-function eventSourceFor(base, streams) {
+function eventSourceFor({ base, wrongs }, streams) {
   return class {
     constructor(url) {
       this.listeners = {};
@@ -73,6 +77,7 @@ function eventSourceFor(base, streams) {
             const event = block.match(/^event: (.*)$/m)?.[1];
             const data = block.match(/^data: (.*)$/m)?.[1];
             if (event) this.heard = true;   // the server's first event says it has the stream
+            if (event) wrongs.push(wrongEvent(event, JSON.parse(data)));
             (this.listeners[event] ?? []).forEach((f) => f({ data }));
           }
         }
@@ -81,6 +86,15 @@ function eventSourceFor(base, streams) {
     addEventListener(type, f) { (this.listeners[type] ??= []).push(f); }
     close() { this.abort.abort(); }
   };
+}
+
+// The tab's fetch, to the server. The check reads a copy of the answer; one cut off as the test
+// ends has nothing to check.
+async function exchange({ base, wrongs }, url, options = {}) {
+  const res = await fetch(base + url, options);
+  const { method, body } = options;
+  wrongs.push(res.clone().text().catch(() => null).then((text) => text === null ? null : wrongExchange({ url, method, body, status: res.status, text })));
+  return res;
 }
 
 // Open a page in a tab: GET it, parse it, and run client.js on it. The tab's fetches go to the
@@ -156,8 +170,8 @@ export async function openTab(s, name, { storage = new Map(), mode = 'directive'
     getComputedStyle: () => ({ getPropertyValue: () => '' }),
     requestAnimationFrame: (f) => setTimeout(f, 0),
     // Chrome's words when nothing answers.
-    fetch: (url, options) => (s.down ? Promise.reject(new TypeError('Failed to fetch')) : fetch(s.base + url, options)),
-    EventSource: eventSourceFor(s.base, streams),
+    fetch: (url, options) => (s.down ? Promise.reject(new TypeError('Failed to fetch')) : exchange(s, url, options)),
+    EventSource: eventSourceFor(s, streams),
     // The tab's clock runs fast: its waits (the 400 ms save, the 2 s green ring) take a tenth.
     setTimeout: (f, ms) => { const t = setTimeout(() => { timers.delete(t); f(); }, (ms ?? 0) / FAST); timers.add(t); return t; },
     clearTimeout: (t) => { timers.delete(t); clearTimeout(t); },
