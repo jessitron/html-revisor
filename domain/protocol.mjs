@@ -64,7 +64,8 @@ export const NOTICES_EVENT = 'notices';
 //                                              for a checkbox or radio, an array for a multiple
 //                                              select, a string for the rest
 //     "draft": true       a save as you type, which prints no Announcement
-//     "over": "…"         the value the tab last sent: the save lands on it whatever the base
+//     "over": "…"         the value the tab last sent, or had from the file: the save lands on it
+//                         whatever the base
 //   {"id", "base", "resolve": true}            Resolve: removes the element's thread
 // A directive, markdown, html, or attributes change may carry "session", its box session's ID.
 // Any may carry "shown", the version of the file whose content the page shows, "" for none.

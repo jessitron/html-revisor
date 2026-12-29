@@ -7,7 +7,8 @@ import { REPLY } from '../domain/protocol.mjs';
 import { createPageCopy } from '../client/domain/page-copy.mjs';
 import { createSaveQueue } from '../client/domain/save-queue.mjs';
 
-// A queue on a page of elements 1 to 3 and text fields w and x. fields holds the fields' values, and an
+// A queue on a page of elements 1 to 3 and text fields w and x. fields holds the fields' values,
+// served the ones they were served with, and an
 // element in gone has left the page. sent holds each request, {what, body, outlive}, with land(answer)
 // and lose(message) to answer it; told, what the queue said. pass(ms) lets time go by.
 function setUp({ typed = ['w', 'x'], threads = {} } = {}) {
@@ -15,7 +16,7 @@ function setUp({ typed = ['w', 'x'], threads = {} } = {}) {
     directives: {}, threads, markdowns: {}, committed: {}, version: 'v1',
     bases: { 1: 'a1', 2: 'a2', w: 'aw', x: 'ax', tick: 'at' },
   });
-  const q = { copy, fields: { w: '', x: '', tick: true }, gone: new Set(), sent: [], told: [], boxOpen: true };
+  const q = { copy, fields: { w: '', x: '', tick: true }, served: {}, gone: new Set(), sent: [], told: [], boxOpen: true };
   let now = 0, timers = [];
   const request = (what, more) => new Promise((resolve, reject) => {
     const settle = (how) => async (value) => { how(value); await new Promise(setImmediate); };
@@ -36,7 +37,7 @@ function setUp({ typed = ['w', 'x'], threads = {} } = {}) {
     },
     page: {
       has: (id) => !q.gone.has(id), ancestorsOf: (id) => ['around ' + id],
-      fieldValue: (id) => q.fields[id], isTyped: (id) => typed.includes(id), boxOpen: () => q.boxOpen,
+      fieldValue: (id) => q.fields[id], servedValue: (id) => q.served[id], isTyped: (id) => typed.includes(id), boxOpen: () => q.boxOpen,
     },
     told: {
       answered: (change) => { q.told.push(['answered', change.kind, change.id]); q.onAnswer?.(change); },
@@ -448,6 +449,44 @@ test('a refused field forgets what it sent, so the same text is worth another tr
   assert.equal(q.queue.fieldChanged('w'), true);
   assert.deepEqual(fieldBodies(q), [{ field: 'one' }, { field: 'one' }]);
 });
+
+test('a field\'s first save goes over the value it was served with, and after a refusal, over the last one the file had', async () => {
+  const q = setUp();
+  q.served.w = 'served';
+  q.type('w', 'one');
+  q.pass(400);
+  assert.equal(q.last().body.over, 'served');
+  await q.last().land(ok);
+  q.type('w', 'one two');
+  q.pass(400);
+  await q.last().land(refusal);
+  q.type('w', 'one two three');
+  q.pass(400);
+  assert.equal(q.last().body.over, 'one');
+});
+
+// By name: what you did in the field, the file's value as a catch-up brings it, and what becomes of yours.
+const typeW = (q) => { q.type('w', 'mine'); };
+const BROUGHT = {
+  'nothing typed': [() => {}, 'theirs', { keep: false, overtaken: false }],
+  'typed, and the file\'s value as it was': [typeW, 'served', { keep: true, overtaken: false }],
+  'typed, and the same in the file': [typeW, 'mine', { keep: false, overtaken: false }],
+  'typed, and another value in the file': [typeW, 'theirs', { keep: true, overtaken: true }],
+  'typed and saved': [async (q) => { typeW(q); q.pass(400); await q.last().land(ok); }, 'theirs', { keep: false, overtaken: false }],
+  'typed and refused': [async (q) => { typeW(q); q.pass(400); await q.last().land(refusal); }, 'theirs', { keep: true, overtaken: true }],
+  'typed, the save lost': [async (q) => { typeW(q); q.pass(400); await q.last().lose('Failed to fetch'); }, 'served', { keep: true, overtaken: false }],
+  'a tick that waits': [(q) => { q.fields.tick = false; q.queue.addUnsent('field', 'tick', null); }, true, { keep: true, overtaken: false }, 'tick'],
+  'a tick refused': [async (q) => { q.fields.tick = false; q.queue.fieldChanged('tick'); await q.last().land(refusal); }, true, { keep: false, overtaken: false }, 'tick'],
+};
+for (const [name, [act, value, becomes, id = 'w']] of Object.entries(BROUGHT)) {
+  test(`a catch-up brings a field: ${name}`, async () => {
+    const q = setUp();
+    Object.assign(q.served, { w: 'served', tick: true });
+    await act(q);
+    assert.deepEqual(q.queue.fieldInFile(id, value), becomes);
+    if (becomes.overtaken) assert.deepEqual(q.queue.fieldInFile(id, value), becomes, 'and still, the next time');
+  });
+}
 
 test('a field that left the page is refused with no request, and the queue goes on', () => {
   const q = setUp();

@@ -96,6 +96,23 @@ async function exchange({ base, wrongs }, url, options = {}) {
   return res;
 }
 
+// A field's value is apart from its HTML, as in a browser: once you type in it, or tick it, its
+// attributes and its text say what it was served with, and changing them leaves what you typed.
+// linkedom's is its HTML. Its tabs share prototypes, so once is enough.
+const typedIn = Symbol('typed'), ticked = Symbol('ticked');
+function fieldsKeepWhatYouTyped({ document }) {
+  const input = Object.getPrototypeOf(document.createElement('input'));
+  const textArea = Object.getPrototypeOf(document.createElement('textarea'));
+  if ('defaultValue' in input) return;
+  const both = (proto, name, own, served) => Object.defineProperties(proto, {
+    [name]: { configurable: true, get() { return own in this ? this[own] : served.get.call(this); }, set(v) { this[own] = v; } },
+    [name === 'value' ? 'defaultValue' : 'defaultChecked']: served,
+  });
+  both(input, 'value', typedIn, { get() { return this.getAttribute('value') ?? ''; }, set(v) { this.setAttribute('value', v); } });
+  both(input, 'checked', ticked, { get() { return this.hasAttribute('checked'); }, set(v) { this.toggleAttribute('checked', v); } });
+  both(textArea, 'value', typedIn, { get() { return this.textContent; }, set(v) { this.textContent = v; } });
+}
+
 // Open a page in a tab: GET it, parse it, and run the script it carries. The tab's fetches go to the
 // server; its localStorage is a Map that a second tab can share. A page opens in directive
 // mode, where most tests here open a box with a click; { mode: 'edit' } switches (m).
@@ -109,6 +126,7 @@ export async function openTab(s, name, { storage = new Map(), mode = 'directive'
   proto.scrollIntoView = function () { scrolled.push(this); };
   proto.setSelectionRange ??= function () {};
   proto.select ??= function () {};
+  fieldsKeepWhatYouTyped(window);
   // Focus, as a browser keeps it: only a focusable element takes it, the one it leaves hears
   // blur, and a focused element taken out of the page leaves it on the body.
   let focused = null;

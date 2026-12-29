@@ -3,9 +3,9 @@
 // what the tab knows (copy, the page copy) and has still to say (queue, the save queue). Tier I.
 import { KEEP } from '../domain/protocol.mjs';
 import { joinTurn, extendsThread, pastSent } from './domain/thread.mjs';
-import { elementFor, describe, returnFocus } from './interface/page.mjs';
+import { elementFor, describe, returnFocus, fieldValue, becomeField } from './interface/page.mjs';
 import {
-  fragmentFor, replaceRun, firstElement, bodyContent, keepOwn, destroys, swapOne, keepBasesOf,
+  fragmentFor, replaceRun, firstElement, bodyContent, keepOwn, fieldsToTake, destroys, swapOne, keepBasesOf,
 } from './interface/swap.mjs';
 import { fit } from './interface/widgets.mjs';
 
@@ -33,7 +33,7 @@ export function createAnswers(copy, queue, ports) {
   // HTML, and the marks. Then the versions: copy.version and copy.shown are compared with the
   // file before the save, and only then move on. Last, the docket and the box say how it went.
   function answered(change, data, body) {
-    copy.takeAnswer(data, change.kind === 'field' ? change.id : null);
+    copy.takeAnswer(data);
     if (change.kind === 'directive') copy.savedDirectives[change.id] = body.directive;
     if (change.kind === 'directive' && data.from) landedOn(change.id, data);
     if (change.kind === 'resolve') copy.savedDirectives[change.id] = '';
@@ -194,7 +194,8 @@ export function createAnswers(copy, queue, ports) {
   // node, with the open box on it. A swap that would change the open box's element, or take it
   // out of the page, is held until the box closes; the docket says so. An element the page already
   // shows as the state has it (its base is the tab's), as when the tab saved it, is no change: its
-  // swap is dropped, and inside another swap the tab's own element stays. Bases and markdowns come from the state, except
+  // swap is dropped, and inside another swap the tab's own element stays. A field stays the tab's
+  // own too, and becomes as the file has it (takeField). Bases and markdowns come from the state, except
   // for held elements and those around them, which keep the old: a content save there is
   // refused, as it was. Gives {count, held}.
   function swapIn(state) {
@@ -212,12 +213,17 @@ export function createAnswers(copy, queue, ports) {
       if (shows(s.id)) return;
       var made = fragmentFor(el, s.html);
       keepOwn(made, function (id) { return id !== s.id && !!kept[id] && shows(id); }, KEEP);
-      var root = el === document.body ? bodyContent(made) : firstElement(made);
+      var fields = fieldsToTake(made, kept, KEEP);
+      var self = fields.length === 1 && fields[0].own === el;
+      var root = self ? fields[0].file : el === document.body ? bodyContent(made) : firstElement(made);
       if (!root) { lost = true; return; }
       if (boxEl && destroys(el, root, boxEl, kept, KEPT)) { held.push(el); return; }
-      plans.push({ el: el, root: root });
+      plans.push({ el: el, root: root, fields: fields, self: self });
     });
-    plans.forEach(function (p) { swapOne(p.el, p.root, kept, KEPT, editing.textEl, ports.isTool); });
+    plans.forEach(function (p) {
+      p.fields.forEach(function (f) { takeField(f.own, f.file); });
+      if (!p.self) swapOne(p.el, p.root, kept, KEPT, editing.textEl, ports.isTool);
+    });
     if (plans.length) {
       editing.seatInPage();
       editing.seatText();
@@ -235,6 +241,16 @@ export function createAnswers(copy, queue, ports) {
       if (view.box && boxEl) view.box.setAttribute('aria-label', describe(boxEl));
     }
     return { count: plans.length, held: held.length };
+  }
+
+  // A field of the page's as the file has it now. What you typed in it and the file doesn't have
+  // stays. When the file's value changed under it, the field's base stays old, so your save there
+  // is refused, and not written over the agent's value.
+  function takeField(own, file) {
+    var id = own.getAttribute('data-hrv');
+    var said = queue.fieldInFile(id, fieldValue(file));
+    becomeField(own, file, said.keep);
+    copy.overtake(id, said.overtaken);
   }
 
   // The thread changed under the open box. It shows in the box. A reply after the turns the file

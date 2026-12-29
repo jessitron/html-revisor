@@ -17,7 +17,8 @@ var NO_PORTS = {
   // text(span, name, words), and end(span, error).
   trace: { start: nothing, text: nothing, end: nothing },
   // The page as it is now. Each but boxOpen, whether a box is open, takes an element's ID.
-  page: { has: nothing, ancestorsOf: function () { return []; }, fieldValue: nothing, isTyped: nothing, tagOf: nothing, htmlOf: nothing, boxOpen: nothing },
+  // servedValue: the value a field's HTML gives it, whatever you typed since.
+  page: { has: nothing, ancestorsOf: function () { return []; }, fieldValue: nothing, servedValue: nothing, isTyped: nothing, tagOf: nothing, htmlOf: nothing, boxOpen: nothing },
   // Who hears how it went:
   //   answered(change, data, body)  a PUT landed
   //   refused(change, why)          one didn't, and won't
@@ -63,12 +64,14 @@ export function createSaveQueue(copy, ports = {}) {
     splitting: {},          // id -> true from the save that splits its lines into paragraphs until its answer
     addUnsent, schedule, saveNow, sendWaiting, moreToSave, waiting, htmlPending,
     addDone, addAck, addRefresh, heard, addAttributes, markReverted, addMarkdown, markdownSaved, textSaved, sendLeft, moveId, dropLike,
-    fieldTyped, fieldChanged, finishTyping, typingUnsaved
+    fieldTyped, fieldChanged, finishTyping, typingUnsaved, fieldInFile
   };
   var saveTimer = null;
   var saving = false;       // a request is in flight: a PUT, a Done, an ack, or a catch-up
   var drafts = {};          // id -> true: text fields typed in since the last save that ended typing
   var sentValues = {};      // id -> the text field's value as last sent
+  var inFile = {};          // id -> the field's value in the file, as an answer or a catch-up last said; with none, it is the served one
+  var refusedText = {};     // id -> true: text fields whose last save was refused, so what you typed is in the tab alone
 
   // Mark a change to send. A change already waiting sends the latest value, once. Each change
   // is a trace, from when it goes out until its answer is applied; the edits before that are times.
@@ -200,6 +203,10 @@ export function createSaveQueue(copy, ports = {}) {
         refused(change, data.error);
         return;
       }
+      if (change.kind === 'field') {
+        inFile[change.id] = body.field;
+        delete refusedText[change.id];
+      }
       told.answered(change, data, body);
     }).catch(function (err) {
       failed = 'save failed: ' + (err && err.message ? err.message : err);
@@ -240,6 +247,7 @@ export function createSaveQueue(copy, ports = {}) {
     if (change.kind === 'field') {
       delete drafts[change.id];
       delete sentValues[change.id];   // it isn't in the file, so the same text is worth another try
+      if (isTypedSave(change)) refusedText[change.id] = true;
     }
     told.refused(change, error);
   }
@@ -417,15 +425,41 @@ export function createSaveQueue(copy, ports = {}) {
     return isTypedSave(queue.inFlight) || queue.unsent.some(isTypedSave);
   }
 
-  // The value a field's save sends, and its extras. over: the value sent before this one. The
-  // save may land on it, with an old base, when the page goes before that one's answer comes.
+  // The value a field's save sends, and its extras. over: the value sent before this one, or the
+  // one the file had. The save may land on it with an old base: when the page goes before that
+  // one's answer comes, or when the agent changed the rest of the field.
   function fieldBody(id, extras) {
     var value = page.fieldValue(id);
     if (!page.isTyped(id)) return value;
     if (drafts[id]) extras.draft = true;
-    if (id in sentValues) extras.over = sentValues[id];
+    extras.over = id in sentValues ? sentValues[id] : knownInFile(id);
     sentValues[id] = value;
     return value;
+  }
+
+  function knownInFile(id) {
+    return id in inFile ? inFile[id] : page.servedValue(id);
+  }
+
+  // A catch-up brings the field, with this value in the file. Your value stays in the field (keep)
+  // when the file doesn't have it: its save waits, or was refused. When the file has another value
+  // than the one you typed over, the field is overtaken: neither value may go over the other.
+  // Call it before the page's field changes.
+  function fieldInFile(id, value) {
+    var keep = (waiting(id) || !!refusedText[id]) && !sameValue(value, page.fieldValue(id));
+    var overtaken = keep && !sameValue(value, knownInFile(id));
+    if (!overtaken) inFile[id] = value;
+    if (!keep) {
+      delete sentValues[id];
+      delete refusedText[id];
+    }
+    return { keep: keep, overtaken: overtaken };
+  }
+
+  // A browser drops a newline that opens a textarea as it reads the file.
+  function sameValue(a, b) {
+    var said = function (v) { return typeof v === 'string' ? v.replace(/^\n/, '') : JSON.stringify(v); };
+    return said(a) === said(b);
   }
 
   // The save that ends typing may be the page's last act, so its request should outlive the page.

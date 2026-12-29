@@ -109,7 +109,7 @@ test('an image\'s attributes', () =>
     tab.close();
   }));
 
-test('fields: a draft as you type, over what was sent before, then the save that ends it; a tick', () =>
+test('fields: a draft as you type, over what was served or sent before, then the save that ends it; a tick', () =>
   withServer(async (s) => {
     s.write('form.html', '<html><head><title>t</title></head><body><form><textarea name="why"></textarea><input type="checkbox" name="ok">' +
       '<select multiple name="days"><option value="m">M</option><option value="t">T</option></select></form></body></html>');
@@ -138,7 +138,7 @@ test('fields: a draft as you type, over what was sent before, then the save that
     change(days);
     await saved(8);
     assert.deepEqual(tab.sent, [
-      `{"id":"${whyId}","base":"…","field":"be","draft":true,"shown":"…"}`,
+      `{"id":"${whyId}","base":"…","field":"be","draft":true,"over":"","shown":"…"}`,
       `{"id":"${whyId}","base":"…","field":"because","draft":true,"over":"be","shown":"…"}`,
       `{"id":"${whyId}","base":"…","field":"because","over":"because","shown":"…"}`,
       `{"id":"${whyId}","base":"…","field":"","draft":true,"over":"because","shown":"…"}`,

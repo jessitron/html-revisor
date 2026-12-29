@@ -31,9 +31,10 @@ export function readRevision(text, step = justRun) {
 // A change to content holds when it starts from the element as it stands: the base matches and
 // the spill sits beside the element. A directive is a turn, not a change to content: no base
 // refuses it, and it holds unless a reply came since it was typed. A field save writes the value
-// alone, so it holds too when the field has the value the tab last sent (over): the tab sends one
-// as its page goes away, without waiting for the answer to the save before it, and so without the
-// base that answer brings. Gives the spill's elements, or a conflict.
+// alone, so it holds too when the field has the value the tab last sent, or had from the file
+// (over): the agent may have changed the field's other attributes, and as its page goes away the
+// tab sends a save without waiting for the answer to the one before it, and so without the base
+// that answer brings. Gives the spill's elements, or a conflict.
 function check(el, { id, base, replies, over, spill = [] }, kind, author) {
   if (!el) return conflict('no such element', 'that element is gone from the file', `conflict on element ${id} (no such element)`);
   if (kind === 'directive') {

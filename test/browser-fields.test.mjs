@@ -44,6 +44,52 @@ browserTest('fields: typing shows saving… in the docket, then saves with the f
     assert.equal(await page.evaluate(() => document.activeElement.localName), 'textarea');
   }, { extra: { 'form.html': form } }));
 
+// The page's own scripts may hold the field too, so it stays the same node.
+browserTest('fields: the agent changes the field\'s placeholder and the words around it as you type: the focus, the caret, and each key stay', () =>
+  withBrowser(async ({ page, s }) => {
+    await open(page, s, 'form.html');
+    await page.click('textarea');
+    await page.keyboard.type('one three');
+    await page.evaluate(() => { window.field = document.querySelector('textarea'); });
+    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft');
+    fs.writeFileSync(path.join(s.dir, 'form.html'), s.read('form.html').replace('<textarea', '<textarea placeholder="because…" rows="7"').replace(/(<form[^>]*>)/, '$1Why?'));
+    let typed = '';
+    await until(async () => {   // on through the catch-up, which waits for a pause
+      await page.keyboard.type('x');
+      typed += 'x';
+      await page.waitForTimeout(430);
+      return page.locator('textarea[placeholder="because…"][rows="7"]').count();
+    });
+    await page.keyboard.type(' two');
+    const field = () => page.evaluate(() => {
+      const { field } = window;
+      return [field === document.querySelector('textarea'), document.activeElement === field, field.value, field.selectionStart];
+    });
+    const text = `one ${typed} twothree`;
+    assert.deepEqual(await field(), [true, true, text, text.length - 5]);
+    await until(() => why(s) === text);
+    assert.match(s.read('form.html'), /placeholder="because…"/);
+    await until(async () => !(await page.locator('.hrv-docket-msg').isVisible()));
+    assert.deepEqual(await field(), [true, true, text, text.length - 5], 'and as the save answers');
+  }, { extra: { 'form.html': form } }));
+
+browserTest('fields: the agent ticks a box, picks an option, and writes in a field you typed in before: the page shows each', () =>
+  withBrowser(async ({ page, s }) => {
+    fs.writeFileSync(path.join(s.dir, 'kinds.html'), '<html><head><title>t</title></head><body><input type="checkbox"><select><option>a</option><option>b</option></select><input name="n"><textarea></textarea></body></html>');
+    await open(page, s, 'kinds.html');
+    await page.check('input[type=checkbox]');
+    await page.selectOption('select', 'b');
+    await page.fill('input[name=n]', 'one');
+    await page.fill('textarea', 'long');
+    await page.locator('textarea').blur();
+    await until(() => /<input[^>]*checked/.test(s.read('kinds.html')) && /long<\/textarea>/.test(s.read('kinds.html')) && /value="one"/.test(s.read('kinds.html')));
+    await until(async () => !(await page.locator('.hrv-docket-msg').isVisible()));
+    fs.writeFileSync(path.join(s.dir, 'kinds.html'), s.read('kinds.html').replace(/ checked(="")?/, '').replace(/ selected(="")?/, '')
+      .replace(/(<option[^>]*)>a</, '$1 selected>a<').replace('value="one"', 'value="two"').replace('>long<', '>longer<'));
+    await until(async () => (await page.locator('textarea').inputValue()) === 'longer');
+    assert.deepEqual([await page.isChecked('input[type=checkbox]'), await page.locator('select').inputValue(), await page.locator('input[name=n]').inputValue()], [false, 'a', 'two']);
+  }, { extra: { 'form.html': form } }));
+
 // The last save's request outlives the page, and so do the spans' beacons: the browser caps the two
 // together, so the save goes first. The tab, with no capture phase, can't show the order. The
 // event is made up, sent where the browser sends it; Chrome without a window never hides a page.

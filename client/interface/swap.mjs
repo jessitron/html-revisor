@@ -4,6 +4,7 @@
 // kept: {id: element}, the tab's own. keep: the pattern of the comment that stands for one of
 // them, its ID in the first group. textEl: the element whose text is in place, or null.
 // isTool(node): whether a node of the body is the tool's own.
+import { sameField } from './page.mjs';
 
 // A template parses as HTML, where an SVG <text> is an unknown element that doesn't draw.
 // Inside an SVG, parse in the parent's context so new elements land in its namespace.
@@ -51,6 +52,20 @@ export function keepOwn(fragment, own, keepName) {
     var id = el.getAttribute('data-hrv');
     if (own(id) && fragment.contains(el)) el.parentNode.replaceChild(document.createComment(keepName + ' ' + id), el);
   });
+}
+
+// The page's fields in the fragment that the tab has too: a comment stands for each, as for an
+// element the tab has unchanged, and what the file says of it comes back: [{own, file}], for
+// becomeField (page.mjs). So a field you are in is never replaced.
+export function fieldsToTake(fragment, kept, keepName) {
+  var fields = [];
+  Array.prototype.forEach.call(fragment.querySelectorAll('[data-hrv]'), function (el) {
+    var id = el.getAttribute('data-hrv');
+    if (!kept[id] || !sameField(kept[id], el)) return;
+    fields.push({ own: kept[id], file: el });
+    el.parentNode.replaceChild(document.createComment(keepName + ' ' + id), el);
+  });
+  return fields;
 }
 
 function keepOf(node, keep) {

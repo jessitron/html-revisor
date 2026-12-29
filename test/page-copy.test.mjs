@@ -78,9 +78,19 @@ test('a save\'s answer after the file changed elsewhere: a base that wasn\'t the
   const copy = page();
   copy.takeAnswer({
     bases: { 1: 'b1', 2: 'b2', 9: 'b9' }, were: { 1: 'a1', 2: 'x2' }, markdowns: { 1: 'un', 2: 'deux', 9: 'neuf' },
-  }, null);
+  });
   assert.deepEqual(copy.bases, { 1: 'b1', 2: 'a2', 3: 'a3', 9: 'b9' }, '9 is new, made by the save');
   assert.deepEqual(copy.markdowns, { 1: 'un', 2: 'two', 9: 'neuf' });
-  copy.takeAnswer({ bases: { 3: 'b3', 2: 'c2' }, were: { 3: 'x3', 2: 'b2' } }, '3');
-  assert.deepEqual([copy.bases['3'], copy.bases['2']], ['b3', 'a2'], 'the field you saved has the value the tab shows');
+});
+
+test('an overtaken field keeps its base through answers and catch-ups, until it shows the file\'s value', () => {
+  const copy = page();
+  copy.overtake('3', true);
+  copy.takeAnswer({ bases: { 3: 'b3' } });
+  copy.caughtUp({ bases: { 1: 'c1', 3: 'c3' } });
+  copy.caughtUp({ bases: { 1: 'd1', 3: 'c3' } });
+  assert.deepEqual([copy.bases['1'], copy.bases['3']], ['d1', 'a3']);
+  copy.overtake('3', false);
+  copy.caughtUp({ bases: { 3: 'd3' } });
+  assert.equal(copy.bases['3'], 'd3');
 });

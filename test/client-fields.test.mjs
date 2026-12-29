@@ -168,6 +168,113 @@ test('fields: a field changed on disk while you typed is refused, and the docket
     tab.close();
   }));
 
+// ---- the agent changes the field you are in ----
+
+const setting = (s, attributes, text = '') => s.write('form.html', s.read('form.html').replace(/(<textarea[^>]*)>[^<]*/, `$1 ${attributes}>${text || why(s)}`));
+
+test('fields: the agent changes the placeholder of the field you type in: it shows, the field keeps its focus and your text, and your text saves', () =>
+  withServer(async (s) => {
+    const tab = await formTab(s);
+    tab.context.setTimeout = (f, ms) => setTimeout(f, ms);   // a pause as long as a browser's: the agent is quicker
+    const { why: field } = tab;
+    field.focus();
+    tab.type('mine', field);
+    setting(s, 'placeholder="because…" rows="4"');
+    await until(() => tab.el('textarea').getAttribute('placeholder') === 'because…');
+    assert.ok(tab.el('textarea') === field, 'the same field');
+    assert.ok(tab.document.activeElement === field);
+    assert.equal(field.value, 'mine');
+    await until(() => why(s) === 'mine');
+    await until(() => tab.message() === '');
+    tab.type('mine too', field);
+    await until(() => why(s) === 'mine too');
+    await until(() => tab.message() === '');
+    assert.match(s.read('form.html'), /<textarea[^>]*placeholder="because…"/);
+    tab.close();
+  }));
+
+test('fields: what you type as the tab catches up with the field stays, and saves', () =>
+  withServer(async (s) => {
+    const tab = await formTab(s);
+    const { fetch } = tab.context;
+    let release;
+    const held = new Promise((r) => { release = r; });
+    let asked = false;
+    tab.context.fetch = async (url, options) => {
+      const res = await fetch(url, options);
+      if (options?.method !== 'PUT') { asked = true; await held; }
+      return res;
+    };
+    setting(s, 'placeholder="because…"');
+    await until(() => asked);
+    tab.type('mine', tab.why);
+    release();
+    await until(() => tab.el('textarea').getAttribute('placeholder') === 'because…');
+    assert.equal(tab.el('textarea').value, 'mine');
+    await until(() => why(s) === 'mine');
+    await until(() => tab.message() === '');
+    tab.close();
+  }));
+
+test('fields: a save that lands before the tab hears of a new placeholder leaves it to show', () =>
+  withServer(async (s) => {
+    const tab = await formTab(s);
+    tab.type('mine', tab.why);
+    await until(() => why(s) === 'mine' && tab.message() === '');
+    tab.deafen();
+    setting(s, 'placeholder="because…"');
+    tab.type('mine too', tab.why);
+    await until(() => tab.el('textarea').getAttribute('placeholder') === 'because…');
+    assert.ok(tab.el('textarea') === tab.why);
+    assert.deepEqual([tab.why.value, why(s)], ['mine too', 'mine too']);
+    tab.close();
+  }));
+
+test('fields: the agent writes in the field as you type in it: your text stays in sight, the docket says it isn\'t saved, and the agent\'s stays in the file', () =>
+  withServer(async (s) => {
+    const tab = await formTab(s);
+    tab.context.setTimeout = (f, ms) => setTimeout(f, ms);
+    tab.type('mine', tab.why);
+    setting(s, 'placeholder="because…"', 'theirs');
+    await until(() => tab.message().startsWith('not saved: that element changed on disk'));
+    await until(() => tab.el('textarea').getAttribute('placeholder') === 'because…');
+    assert.equal(tab.el('textarea').value, 'mine');
+    s.write('form.html', s.read('form.html').replace('Questions', 'Two questions'));
+    await until(() => tab.el('h1').textContent === 'Two questions');
+    tab.type('mine too', tab.why);
+    fire(tab, tab.why, 'change');
+    await until(() => tab.message().startsWith('not saved'));
+    assert.deepEqual([why(s), tab.why.value], ['theirs', 'mine too']);
+    tab.close();
+  }));
+
+test('fields: a field you aren\'t typing in takes the agent\'s value, and your next text goes over it', () =>
+  withServer(async (s) => {
+    const tab = await formTab(s);
+    tab.type('mine', tab.why);
+    fire(tab, tab.why, 'change');
+    await until(() => why(s) === 'mine' && tab.message() === '');
+    setting(s, 'rows="4"', 'theirs');
+    await until(() => tab.el('textarea').value === 'theirs');
+    assert.ok(tab.el('textarea') === tab.why);
+    tab.type('theirs and mine', tab.why);
+    await until(() => why(s) === 'theirs and mine');
+    tab.close();
+  }));
+
+test('fields: the agent changes ticks, picks, and a field\'s kind: the page shows each', () =>
+  withServer(async (s) => {
+    s.write('kinds.html', '<html><head><title>t</title></head><body><input type="checkbox"><select><option>a</option><option>b</option></select><input name="n" value="1"></body></html>');
+    const tab = await openTab(s, 'kinds.html');
+    s.write('kinds.html', s.read('kinds.html').replace('type="checkbox"', 'type="checkbox" checked')
+      .replace(/<option([^>]*)>b<\/option>/, '<option$1>b</option><option selected>c</option>').replace('name="n"', 'type="radio" name="n"'));
+    await until(() => tab.el('option[selected]'));
+    assert.equal(tab.el('input[type=checkbox]').checked, true);
+    assert.deepEqual([...tab.document.querySelectorAll('option')].map((o) => o.textContent), ['a', 'b', 'c']);
+    assert.ok(tab.el('input[type=radio][name=n]'));
+    tab.close();
+  }));
+
 test('fields: a field taken out of the page before its save says so, and later saves go on', () =>
   withServer(async (s) => {
     const tab = await formTab(s);

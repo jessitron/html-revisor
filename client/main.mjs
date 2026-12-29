@@ -21,7 +21,7 @@ import { keysFor, isModeKey, typingSomewhere } from './interface/keys.mjs';
 import { createLayer } from './interface/layer.mjs';
 import { createMarks } from './interface/marks.mjs';
 import {
-  readServed, elementFor, noRevise, targetElement, ancestorIds, isField, isPageField, isTyped, fieldValue, placeInPage,
+  readServed, elementFor, noRevise, targetElement, ancestorIds, isField, isPageField, isTyped, fieldValue, servedValue, placeInPage,
 } from './interface/page.mjs';
 import { createScopeRules } from './interface/scope-rules.mjs';
 import { spotUnder } from './interface/selection.mjs';
@@ -60,6 +60,7 @@ var queue = createSaveQueue(copy, {
     has: function (id) { return !!elementFor(id); },
     ancestorsOf: ancestorIds,
     fieldValue: function (id) { return fieldValue(elementFor(id)); },
+    servedValue: function (id) { return servedValue(elementFor(id)); },
     isTyped: function (id) { return isTyped(elementFor(id)); },
     tagOf: function (id) { return elementFor(id).localName; },
     htmlOf: function (id) { return elementFor(id).outerHTML; },

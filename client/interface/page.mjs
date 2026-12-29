@@ -125,6 +125,50 @@ export function fieldValue(el) {
   return el.value;
 }
 
+// The value the field's HTML gives it, whatever you typed since: as the page was served, or as a
+// swap brought it.
+export function servedValue(el) {
+  if (el.localName === 'select') {
+    var options = Array.prototype.slice.call(el.options);
+    var picked = options.filter(function (o) { return o.hasAttribute('selected'); }).map(function (o) { return o.value; });
+    return el.multiple ? picked : picked.length ? picked[picked.length - 1] : options.length ? options[0].value : '';
+  }
+  return isTyped(el) ? el.defaultValue : el.defaultChecked;
+}
+
+// Whether a can take b's place as the same field: a value of one is a value of the other.
+export function sameField(a, b) {
+  if (!a.matches(FIELD) || !b.matches(FIELD) || a.localName !== b.localName || isTyped(a) !== isTyped(b)) return false;
+  return isTyped(a) || (a.multiple === b.multiple && (a.getAttribute('type') || '').toLowerCase() === (b.getAttribute('type') || '').toLowerCase());
+}
+
+// The tab's own field becomes as the file has it, and stays the same node, so the focus and the
+// caret stay. keep: it holds a value of yours the file doesn't have, which stays too.
+export function becomeField(own, file, keep) {
+  var value = keep ? fieldValue(own) : fieldValue(file);
+  Array.prototype.slice.call(own.attributes).forEach(function (a) { if (!file.hasAttribute(a.name)) own.removeAttribute(a.name); });
+  Array.prototype.forEach.call(file.attributes, function (a) { if (own.getAttribute(a.name) !== a.value) own.setAttribute(a.name, a.value); });
+  if (own.innerHTML !== file.innerHTML) own.innerHTML = file.innerHTML;   // a textarea's text, a select's options
+  putValue(own, value);
+  if (!sameValue(fieldValue(own), value)) putValue(own, fieldValue(file));   // your pick is no option any more
+}
+
+export function sameValue(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+// A value the field has already is left alone: setting it moves the caret.
+function putValue(el, value) {
+  if (sameValue(fieldValue(el), value)) return;
+  if (typeof value === 'boolean') el.checked = value;
+  else if (Array.isArray(value)) Array.prototype.forEach.call(el.options, function (o) { o.selected = value.indexOf(o.value) >= 0; });
+  else {
+    var at = el === document.activeElement ? el.selectionStart : null;
+    el.value = value;
+    if (typeof at === 'number') el.setSelectionRange(at, at);
+  }
+}
+
 // ---- links, scrolling, focus ----
 
 // Where a ⌘-click (Ctrl-click elsewhere) goes when it lands on a link to a place in this page,

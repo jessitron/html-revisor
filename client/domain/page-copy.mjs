@@ -14,13 +14,14 @@ export function createPageCopy(served) {
     shown: served.version,         // the version of the file whose content the page shows; catching up starts from it
     savedDirectives: Object.assign({}, served.directives), // id -> directive text as the file on disk holds it
     hasText, hasThread, lastSaid, isNewReply, repliesSeen,
-    setDirective, moveId, takeTurns, takeAnswer, hold, boxClosed, caughtUp
+    setDirective, moveId, takeTurns, takeAnswer, hold, boxClosed, overtake, caughtUp
   };
   var heldBases = {};       // id -> true: elements whose base stays as the tab had it until the box closes
   // id -> true: elements held for a box now closed. The page shows their old content until the
   // catch-up behind Done swaps the new in, so a save's answer that lands first, as when Done
   // follows a keystroke, leaves their bases old. With its bases, the swap would look done.
   var staleBases = {};
+  var overtaken = {};       // id -> true: fields whose value changed in the file under what you typed; their base stays old
 
   function hasText(id) {
     return typeof copy.directives[id] === 'string' && copy.directives[id].trim() !== '';
@@ -77,12 +78,10 @@ export function createPageCopy(served) {
   //   When the file had changed beyond what the page shows, the answer says what each base was
   //   just before the save (were). One that differs from the tab's keeps the tab's, and its
   //   markdown, until the catch-up shows what changed.
-  // field: the ID of the page's field the save was for. Its base is taken whatever it was: a
-  // field's save writes its value alone, and a swap would take the field from under your typing.
-  function takeAnswer({ bases, were = {}, markdowns = {} }, field) {
+  function takeAnswer({ bases, were = {}, markdowns = {} }) {
     for (var id in bases) {
-      if (heldBases[id] || staleBases[id]) continue;
-      if (id in were && were[id] !== copy.bases[id] && id !== field) continue;
+      if (heldBases[id] || staleBases[id] || overtaken[id]) continue;
+      if (id in were && were[id] !== copy.bases[id]) continue;
       copy.bases[id] = bases[id];
       if (id in markdowns) copy.markdowns[id] = markdowns[id];
     }
@@ -100,10 +99,16 @@ export function createPageCopy(served) {
     heldBases = {};
   }
 
-  // The page shows the state now, but for what is held.
+  // is: whether the field holds what you typed, and the file another value the page doesn't show.
+  function overtake(id, is) {
+    if (is) overtaken[id] = true;
+    else delete overtaken[id];
+  }
+
+  // The page shows the state now, but for what is held, and the value of an overtaken field.
   function caughtUp(state) {
     staleBases = {};
-    if (state.bases) for (var id in state.bases) if (!heldBases[id]) copy.bases[id] = state.bases[id];
+    if (state.bases) for (var id in state.bases) if (!heldBases[id] && !overtaken[id]) copy.bases[id] = state.bases[id];
     if (state.markdowns) for (var k in state.markdowns) if (!heldBases[k]) copy.markdowns[k] = state.markdowns[k];
   }
 
