@@ -96,6 +96,58 @@ test('the box in the tab goes beside its element, on the side with room, and its
     }
   }));
 
+// ---- The box's size ----
+test('the grip: a drag sizes the box, the size survives a reload, and a double-click goes back to the usual', () =>
+  withServer(async (s) => {
+    const storage = new Map();
+    const open = async () => {
+      const tab = await openTab(s, 'page.html', { storage });
+      layoutOf(tab).rects.set(tab.el('p'), [100, 100, 300, 120]);
+      tab.open('p');
+      const box = tab.box(), grip = box.querySelector('.hrv-grip');
+      Object.defineProperty(box, 'offsetWidth', { get: () => parseFloat(box.style.width) });
+      grip.setPointerCapture = () => {};
+      tab.grip = (type, clientX = 0, clientY = 0) =>
+        grip.dispatchEvent(Object.assign(new tab.window.Event(type, { bubbles: true, cancelable: true }), { clientX, clientY, pointerId: 1 }));
+      tab.size = () => [box.style.width, box.style.getPropertyValue('--hrv-field-max'), box.classList.contains('hrv-sized')];
+      return tab;
+    };
+    const stored = () => storage.get('hrv-box-size');
+    const USUAL = ['320px', '240px', false];
+
+    const one = await open();
+    assert.deepEqual(one.size(), USUAL);
+    one.grip('pointermove', 900, 900);
+    assert.deepEqual(one.size(), USUAL, 'a move with no press');
+    one.grip('pointerdown', 400, 300);
+    one.grip('pointermove', 500, 350);
+    assert.deepEqual(one.size(), ['420px', '290px', true]);
+    assert.equal(stored(), undefined, 'kept once you let go');
+    one.grip('pointerup', 500, 350);
+    assert.equal(stored(), '{"width":420,"field":290}');
+    one.close();
+
+    const two = await open();
+    assert.deepEqual(two.size(), ['420px', '290px', true], 'after a reload');
+    two.grip('pointerdown', 400, 300);
+    two.grip('pointermove', -900, -900);
+    assert.deepEqual(two.size(), ['240px', '56px', true], 'no smaller');
+    two.grip('pointermove', 9000, 9000);
+    two.grip('pointercancel');
+    assert.equal(stored(), '{"width":984,"field":640}', 'no bigger than the window');
+    two.grip('dblclick');
+    assert.deepEqual(two.size(), USUAL);
+    assert.equal(stored(), undefined);
+    two.close();
+
+    for (const kept of [null, 'not JSON', 'null']) {
+      if (kept) storage.set('hrv-box-size', kept);
+      const three = await open();
+      assert.deepEqual(three.size(), USUAL, `stored: ${kept}`);
+      three.close();
+    }
+  }));
+
 // ---- The markers ----
 // at: the top left of each element on the page, in the page's order. spots: where the marker of
 // each goes. The last element's marker takes its place first.

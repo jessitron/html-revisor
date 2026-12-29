@@ -41,12 +41,13 @@ export function browserTest(name, fn) {
 
 // A server on a fresh copy of the fixtures (GET rewrites a page in place), and a page in Chrome.
 // fn gets { page, s }; s.read(name) reads the copy. extra: { name: path } adds files to the copy.
+// telemetry: the client records spans and posts them.
 // A failing test saves a screenshot to a temp dir and prints its path.
-export async function withBrowser(fn, { extra = {}, viewport = { width: 1100, height: 800 } } = {}) {
+export async function withBrowser(fn, { extra = {}, viewport = { width: 1100, height: 800 }, telemetry = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'html-revisor-browser-'));
   fs.cpSync(path.join(here, 'fixtures'), dir, { recursive: true });
   for (const [name, from] of Object.entries(extra)) fs.copyFileSync(from, path.join(dir, name));
-  const server = createServer({ root: dir, author: '@AI' });
+  const server = createServer({ root: dir, author: '@AI', telemetry });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const log = console.log;

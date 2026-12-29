@@ -43,3 +43,33 @@ browserTest('fields: typing shows saving… in the docket, then saves with the f
     await until(async () => !(await msg.isVisible()));
     assert.equal(await page.evaluate(() => document.activeElement.localName), 'textarea');
   }, { extra: { 'form.html': form } }));
+
+// The last save's request outlives the page, and so do the spans' beacons: the browser caps the two
+// together, so the save goes first. The tab, with no capture phase, can't show the order. The
+// event is made up, sent where the browser sends it; Chrome without a window never hides a page.
+browserTest('fields: as the page is hidden, the last text goes out ahead of the spans', () =>
+  withBrowser(async ({ page, s }) => {
+    await page.addInitScript(() => {
+      window.went = [];
+      const { fetch } = window;
+      window.fetch = (url, options) => {
+        if (options?.method === 'PUT') window.went.push(options.keepalive ? 'save, outliving the page' : 'save');
+        return fetch(url, options);
+      };
+      const { sendBeacon } = Navigator.prototype;
+      Navigator.prototype.sendBeacon = function (...args) { window.went.push('spans'); return sendBeacon.apply(this, args); };
+    });
+    await open(page, s, 'form.html');
+    await page.click('textarea');
+    await page.keyboard.type('first');
+    await until(() => why(s) === 'first');
+    await until(async () => !(await page.locator('.hrv-docket-msg').isVisible()));   // answered, so its spans wait to go
+    await page.keyboard.type(' and last');
+    assert.deepEqual(await page.evaluate(() => {
+      window.went = [];
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+      return window.went;
+    }), ['save, outliving the page', 'spans']);
+    await until(() => why(s) === 'first and last');
+  }, { extra: { 'form.html': form }, telemetry: true }));
