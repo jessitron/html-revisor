@@ -9,7 +9,7 @@ import { createMarkdownField } from './interface/markdown-field.mjs';
 import { elementFor, SPACE, scrollToShow } from './interface/page.mjs';
 import { linkAround, linkText, markText } from './interface/rich-edits.mjs';
 import { collapseSpace, draftHtml, takesLines } from './interface/rich-text.mjs';
-import { caretAtEnd, selectionIn, spotOf, textOf, textRuns } from './interface/selection.mjs';
+import { caretAtEnd, selectionIn, selectKept, spotOf, textOf, textRuns } from './interface/selection.mjs';
 import { fit, setField, typeOver } from './interface/widgets.mjs';
 
 var MARK_INPUTS = { formatBold: 'strong', formatItalic: 'em' };
@@ -42,8 +42,6 @@ export function createEditing(copy, queue, ports) {
   var asks = createAsks(ports.layer, ports.keys.modeKey, {
     inPlace: function (el) { return textEl === el; },
     element: function () { return elementFor(session.id); },
-    link: function (href, at) { linkText(textEl, href, at); },
-    hostLink: function (el, href) { setAttributes(el.getAttribute('data-hrv'), { href: href }); },
     attributes: function (changed) { setAttributes(session.id, changed); },
     label: function (text) { setLabel(session.id, text); },
     changed: syncEditing, close: box.closeBox, direct: direct
@@ -335,19 +333,34 @@ export function createEditing(copy, queue, ports) {
       markText(textEl, markKey(e));
     } else if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
       e.preventDefault();
-      if (textEl.localName === 'a') asks.askHostLink(textEl);
+      if (textEl.localName === 'a') askHostLink();
       else askLink();
     } else if (e.key === 'Enter' && !takesLines(textEl)) {
       e.preventDefault();
     }
   }
 
-  // ⌘K on the selected text.
+  // ⌘K links the selected text: a field under the text asks for the address. Enter wraps the
+  // selection in <a href>; in a link already, the field holds its address, Enter changes it, and
+  // an empty one takes the link off. A link takes text from one parent: a selection across a
+  // mark's edge makes none.
   function askLink() {
-    var at = selectionIn(textEl);
+    var el = textEl, at = selectionIn(el);
     if (!at || at.collapsed) return;
-    var link = linkAround(textEl, at);
-    asks.askLink(textEl, at, link ? link.getAttribute('href') || '' : '');
+    var link = linkAround(el, at);
+    asks.askLink(el, link ? link.getAttribute('href') || '' : '',
+      function (href) { linkText(el, href, at); }, function () { selectKept(el, at); });
+  }
+
+  // ⌘K in a link that is a text scope of its own: the field asks for the link's own address.
+  // Enter sets it (an attributes save); an empty one changes nothing, as the link is the scope.
+  function askHostLink() {
+    var el = textEl;
+    asks.askLink(el, el.getAttribute('href') || '', function (href) {
+      if (!href || href === el.getAttribute('href')) return;
+      el.setAttribute('href', href);
+      setAttributes(el.getAttribute('data-hrv'), { href: href });
+    }, function () {});
   }
 
   // An attributes save: an image's alt and src, or a link's href.

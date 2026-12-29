@@ -2,7 +2,6 @@
 // popover, for a label's words laid over it. Each tells what you gave it through a port. Tier III.
 import { toDirectiveButton } from './editing-tag.mjs';
 import { SPACE } from './page.mjs';
-import { selectKept } from './selection.mjs';
 
 var IMAGE_FIELDS = [['alt', 'Alt text', 'What the image shows'], ['src', 'Source', 'picture.png or https://…']];
 var RELABEL = 'data-hrv-relabel';   // on the label a field lies over; client.css hides it
@@ -11,8 +10,6 @@ var RELABEL = 'data-hrv-relabel';   // on the label a field lies over; client.cs
 // ports, what the fields ask and what they tell:
 //   inPlace(el)       whether the element's text is still in place
 //   element()         the open box's element, or null
-//   link(href, at)    the address for the selection kept, '' to take the link off
-//   hostLink(el, href)   the address of a link that is a text scope of its own, set on it already
 //   attributes(changed)  the image's attributes that changed, set on it already
 //   label(text)       the label's words, set on it already
 //   changed()         a field for an image or a label came or went
@@ -25,12 +22,11 @@ export function createAsks({ layer, layerOrigin }, modeKey, ports) {
 
   // ---- a link's address ----
 
-  // ⌘K links the selected text: a field under the text asks for the address. Enter wraps the
-  // selection in <a href>; in a link already, the field holds its address, Enter changes it, and
-  // an empty one takes the link off. Escape, or a click away, leaves the text as it was. A link
-  // takes text from one parent: a selection across a mark's edge makes none.
-  // el: the text in place. at: the selection kept (selectionIn). was: the address of the link it is in, or ''.
-  function askLink(el, at, was) {
+  // A field under the text asks for a link's address. Enter gives it, and Escape, or a click away,
+  // leaves the text as it was. el: the text in place. was: the address the field opens with.
+  // give(href): what Enter does with the address, '' for an empty field. back(): focus is in the
+  // text again, by Enter, before give, or by Escape.
+  function askLink(el, was, give, back) {
     dropLinkAsk();
     var holder = document.createElement('div');
     holder.className = 'hrv-link-ask';
@@ -40,23 +36,23 @@ export function createAsks({ layer, layerOrigin }, modeKey, ports) {
     input.setAttribute('aria-label', 'Link address');
     input.value = was;
     holder.appendChild(input);
-    var back = function () {
+    var leave = function () {
       dropLinkAsk();
       if (!ports.inPlace(el)) return;
       el.focus({ preventScroll: true });
-      selectKept(el, at);
+      back();
     };
     input.addEventListener('keydown', function (e) {
       e.stopPropagation();
       if (e.isComposing) return;
       if (e.key === 'Escape') {
         e.preventDefault();
-        back();
+        leave();
       } else if (e.key === 'Enter') {
         e.preventDefault();
         var href = input.value.trim();
-        back();
-        if (ports.inPlace(el)) ports.link(href, at);
+        leave();
+        if (ports.inPlace(el)) give(href);
       }
     });
     input.addEventListener('blur', function () { if (linkAsk === holder) dropLinkAsk(); });
@@ -73,46 +69,6 @@ export function createAsks({ layer, layerOrigin }, modeKey, ports) {
     var was = linkAsk;
     linkAsk = null;
     was.remove();
-  }
-
-  // ⌘K in a link that is a text scope of its own: the field asks for the link's own address.
-  // Enter sets it (an attributes save); an empty one changes nothing, as the link is the scope.
-  function askHostLink(el) {
-    dropLinkAsk();
-    var holder = document.createElement('div');
-    holder.className = 'hrv-link-ask';
-    var input = document.createElement('input');
-    input.type = 'text';
-    input.placeholder = 'Link to: https://… or page.html#id';
-    input.setAttribute('aria-label', 'Link address');
-    input.value = el.getAttribute('href') || '';
-    holder.appendChild(input);
-    var back = function () {
-      dropLinkAsk();
-      if (ports.inPlace(el)) el.focus({ preventScroll: true });
-    };
-    input.addEventListener('keydown', function (e) {
-      e.stopPropagation();
-      if (e.isComposing) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        back();
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        var href = input.value.trim();
-        back();
-        if (!ports.inPlace(el) || !href || href === el.getAttribute('href')) return;
-        el.setAttribute('href', href);
-        ports.hostLink(el, href);
-      }
-    });
-    input.addEventListener('blur', function () { if (linkAsk === holder) dropLinkAsk(); });
-    layer.appendChild(holder);
-    linkAsk = holder;
-    var rect = el.getBoundingClientRect(), o = layerOrigin();
-    holder.style.left = rect.left + window.scrollX - o.x + 'px';
-    holder.style.top = rect.bottom + window.scrollY - o.y + 4 + 'px';
-    input.focus();
   }
 
   // ---- an image's attributes and an svg label's text ----
@@ -263,6 +219,6 @@ export function createAsks({ layer, layerOrigin }, modeKey, ports) {
 
   return {
     get asking() { return !!ask; },
-    askLink, askHostLink, dropLinkAsk, askImage, askLabel, commit, dropAsk,
+    askLink, dropLinkAsk, askImage, askLabel, commit, dropAsk,
   };
 }

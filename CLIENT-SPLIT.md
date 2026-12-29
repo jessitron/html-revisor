@@ -95,7 +95,7 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
 | `rich-text.mjs` | tree work on a copy: inOrder, pathTo, nodeAt, cut, textsBetween, markOf, wrapIn, unwrap, unmark, mergeMarks, draftHtml, collapseSpace, takesLines |
 | `selection.mjs` | selectionIn, `selectKept` (what puts back the selection askLink kept), selectTexts, putContent, textRuns, textOf, spotOf, spotUnder, caretAtEnd. Each takes the element |
 | `rich-edits.mjs` | markText, editSelection, linkText, linkAround: edits to the element they are given, with nothing kept, so they are interface, and `editing.mjs` stays under 450 lines |
-| `asks.mjs` | the ⌘K field (askLink and askHostLink), image popover, label field, layOver, askKeys, dropAsk, dropLinkAsk: `createAsks(layer's parts, modeKey, ports)`. Each reports its value by callback. `asking` says whether an image's or a label's field shows |
+| `asks.mjs` | the ⌘K field (askLink), image popover, label field, layOver, askKeys, dropAsk, dropLinkAsk: `createAsks(layer's parts, modeKey, ports)`. Each reports its value by callback. `asking` says whether an image's or a label's field shows |
 | `markdown-field.mjs` | the field and its keys (`open`), wearElement and the stand-in cell (`enter`), the DOM half of seatInPage (`seat(el, spill)`) and leavePage (`leave`): `createMarkdownField(ports)`. `field` and `inPage` are getters |
 | `swap.mjs` | fragmentFor, replaceRun, firstElement, bodyContent, keepOf, keepsIn, destroys, swapOne, sameElement, setChildren, keepBasesOf. Takes `isTool`, `textEl` and the keep pattern as arguments |
 
@@ -231,7 +231,7 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 - In main stay the halves that know the page copy, the queue and the marks at once: syncMarker, syncNotices, ackNotice, acked, updateDocket, setDirective, scheduleSave, refused, listen.
 - Protected by: client-editing, client-in-page, client-edit-mode, client-mode-switch, client-scope-fields, client-rich-edits, and the browser files.
 - Tests first: Tab and Shift-Tab wrap in the box, hidden buttons skipped; in the browser, the box beside, above and pinned to its element, and a grip drag.
-- askLink and askHostLink are near copies. Move them as they are, then merge them in a separate commit.
+- askLink and askHostLink were near copies. Now `asks.askLink(el, was, give, back)` is the one field, and `editing.mjs` says what each does with the address.
 
 **Stage 9. Finish.**
 - `main.mjs` is wiring only: drop its inner wrapper, aim for under 300 lines, no other client file over about 450.
