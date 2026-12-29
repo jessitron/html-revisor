@@ -6,6 +6,7 @@ import {
 } from '../domain/protocol.mjs';
 import { offsetIn } from './domain/caret-spot.mjs';
 import { joinTurn, extendsThread, pastSent } from './domain/thread.mjs';
+import { readBoxSize, saveBoxSize } from './interface/box-size.mjs';
 import { keysFor, isModeKey, isPlaceKey, stepKey, markKey, typingSomewhere } from './interface/keys.mjs';
 import { createLayer } from './interface/layer.mjs';
 import {
@@ -333,19 +334,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // across for width, down for field height. The directive then holds that height even when short.
   // The dragged size holds for every box, across reloads; a double-click on the grip goes back.
   var FIELD_MAX = 240;
-  var SIZE_KEY = 'hrv-box-size';
-  var boxSize = readBoxSize();
-
-  function readBoxSize() {
-    try { return JSON.parse(localStorage.getItem(SIZE_KEY)) || null; } catch (e) { return null; }
-  }
-
-  function saveBoxSize() {
-    try {
-      if (boxSize) localStorage.setItem(SIZE_KEY, JSON.stringify(boxSize));
-      else localStorage.removeItem(SIZE_KEY);
-    } catch (e) { /* storage off: the size holds for this tab only */ }
-  }
+  var boxSize = readBoxSize();   // {width, field}, or null for the usual size
 
   function applyBoxSize() {
     if (!box) return;
@@ -378,13 +367,13 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     function end() {
       if (!start) return;
       start = null;
-      saveBoxSize();
+      saveBoxSize(boxSize);
     }
     g.addEventListener('pointerup', end);
     g.addEventListener('pointercancel', end);
     g.addEventListener('dblclick', function () {
       boxSize = null;
-      saveBoxSize();
+      saveBoxSize(boxSize);
       applyBoxSize();
     });
     return g;
