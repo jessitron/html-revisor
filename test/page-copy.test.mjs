@@ -94,3 +94,10 @@ test('an overtaken field keeps its base through answers and catch-ups, until it 
   copy.caughtUp({ bases: { 3: 'd3' } });
   assert.equal(copy.bases['3'], 'd3');
 });
+
+test('an answer tells which markdowns are other ones now', () => {
+  const copy = page();
+  copy.hold({ 3: true });
+  const changed = copy.takeAnswer({ bases: { 1: 'b1', 2: 'b2', 3: 'b3' }, markdowns: { 1: 'one', 2: 'two more', 3: 'three' } });
+  assert.deepEqual([changed, copy.markdowns], [['2'], { 1: 'one', 2: 'two more' }]);
+});

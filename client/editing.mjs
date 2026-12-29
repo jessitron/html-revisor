@@ -117,12 +117,14 @@ export function createEditing(copy, queue, ports) {
   // ---- a box opens and closes ----
 
   // A box opens on the scope: the markdown field of an editable one is made, out of the page
-  // still, and the tag goes in the layer. spot: the click that opened it.
+  // still, and the tag goes in the layer. spot: the click that opened it. Markdown typed for it that
+  // is on its way still is in the field, on its ground.
   function open(id, spot) {
-    fieldTyped = false;
-    ground = late = null;
+    fieldTyped = queue.markdownPending(id);
+    ground = (fieldTyped && queue.grounds[id]) || null;
+    late = null;
     heldSpot = spot || null;
-    markdown.open(!isScope(id) ? null : queue.markdownPending(id) ? queue.edits[id] : copy.markdowns[id]);
+    markdown.open(!isScope(id) ? null : fieldTyped ? queue.edits[id] : copy.markdowns[id]);
     tag.open();
   }
 
@@ -141,8 +143,8 @@ export function createEditing(copy, queue, ports) {
     heldSpot = null;
   }
 
-  // The box's element goes into its editing state, the caret at the spot. A text whose markdown
-  // is on its way isn't in place yet: its markdown goes in the page until it is.
+  // The box's element goes into its editing state, the caret at the spot. A text that markdown on its
+  // way will change isn't in place yet: its markdown goes in the page until it is.
   function enter(id, spot) {
     if (textEl) caretInText(spot);
     else if (isImage(id)) asks.askImage(elementFor(id));
@@ -177,7 +179,7 @@ export function createEditing(copy, queue, ports) {
     spot = spot || caretSpot();
     if (markdown.inPage) {
       if (!isTextScope(session.id)) return;   // its blocks have no text to edit in place
-      if (queue.markdownPending(session.id)) return waitForText(!toText);
+      if (queue.pageBehind(session.id)) return waitForText(!toText);
       toText = false;
       markdown.leave();
     } else {
@@ -196,14 +198,16 @@ export function createEditing(copy, queue, ports) {
     else {
       field.focus({ preventScroll: true });
       caretInField(spot);
-      // The last edit of the text is on its way still: the field takes it when it answers.
-      ground = { text: field.value, at: field.selectionEnd, spot: placed && placed.spot };
+      // An edit of the text, or of an element inside it or around it, may be on its way still: the
+      // field takes it when it answers.
+      if (!fieldTyped) ground = { text: field.value, at: field.selectionEnd, spot: placed && placed.spot };
     }
     schedulePosition();
   }
 
-  // The element on the page is from before the markdown on its way, and an edit of its text would
-  // go over that markdown. So the text comes back in place when the page has the markdown
+  // The element on the page is from before the markdown on its way, its own or that of an element
+  // inside it or around it, and an edit of its text would go over that markdown. So the text comes
+  // back in place when the page has the markdown
   // (textBack). Until then the field stays, and what you type goes in it, and out at once.
   function waitForText(wanted) {
     toText = wanted;
@@ -215,7 +219,7 @@ export function createEditing(copy, queue, ports) {
   // space you just typed ends no edit: the file would drop it, and the text would come without
   // it, so the field stays until the word after it. Markdown the server refused stays, to copy.
   function textBack() {
-    if (!toText || !markdown.inPage || markdown.composing || queue.markdownPending(session.id)) return;
+    if (!toText || !markdown.inPage || markdown.composing || queue.pageBehind(session.id)) return;
     var field = markdown.field;
     if ((session.refused && session.refused.markdown) || !isTextScope(session.id)) toText = false;
     else if (!typedSince || !/\s$/.test(field.value.slice(0, field.selectionEnd))) switchPlace();
@@ -248,10 +252,11 @@ export function createEditing(copy, queue, ports) {
   function fieldSaved(text) {
     if (!markdown.field || late !== null) return;
     if (markdown.field.value === text) fieldTyped = false;
-    if (ground) ground = groundOf(text);
+    ground = groundOf(text);
   }
 
-  // The save of the text in place answered: the field takes the markdown it made. What you typed
+  // A save before what you type in the field answered, of the text in place or of an element inside
+  // it or around it: the field takes the markdown it made. What you typed
   // in the field since stays, and the caret stays at the same words.
   function fieldTakes(markdownNow) {
     var field = markdown.field;
@@ -328,10 +333,10 @@ export function createEditing(copy, queue, ports) {
   // the markdown in the page in its place, as for any scope, and ⌘/ again brings the text back.
   // Escape and ⌘↵ close the box. One element at a time: the rest of the page doesn't change.
 
-  // The box's element is in place when it is a text scope and its markdown is neither in the page
-  // nor on its way there. An element that leaves place takes the answer its last save held.
+  // The box's element is in place when it is a text scope, its markdown isn't in the page, and no
+  // markdown on its way will change it. An element that leaves place takes the answer its last save held.
   function seatText() {
-    var want = view.box && !directing && !markdown.inPage && !queue.splitting[session.id] && !queue.markdownPending(session.id) && isTextScope(session.id) ? elementFor(session.id) : null;
+    var want = view.box && !directing && !markdown.inPage && !queue.splitting[session.id] && !queue.pageBehind(session.id) && isTextScope(session.id) ? elementFor(session.id) : null;
     if (textEl && textEl !== want) {
       textEl.removeAttribute('contenteditable');
       asks.dropLinkAsk();

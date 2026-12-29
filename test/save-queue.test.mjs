@@ -16,7 +16,7 @@ function setUp({ typed = ['w', 'x'], threads = {} } = {}) {
     directives: {}, threads, markdowns: {}, committed: {}, version: 'v1',
     bases: { 1: 'a1', 2: 'a2', w: 'aw', x: 'ax', tick: 'at' },
   });
-  const q = { copy, fields: { w: '', x: '', tick: true }, served: {}, gone: new Set(), sent: [], told: [], boxOpen: true };
+  const q = { copy, fields: { w: '', x: '', tick: true }, served: {}, gone: new Set(), around: {}, sent: [], told: [], boxOpen: true };
   let now = 0, timers = [];
   const request = (what, more) => new Promise((resolve, reject) => {
     const settle = (how) => async (value) => { how(value); await new Promise(setImmediate); };
@@ -36,7 +36,7 @@ function setUp({ typed = ['w', 'x'], threads = {} } = {}) {
       cancel: (timer) => { timers = timers.filter((t) => t !== timer); },
     },
     page: {
-      has: (id) => !q.gone.has(id), ancestorsOf: (id) => ['around ' + id],
+      has: (id) => !q.gone.has(id), ancestorsOf: (id) => q.around[id] ?? ['around ' + id],
       fieldValue: (id) => q.fields[id], servedValue: (id) => q.served[id], isTyped: (id) => typed.includes(id), boxOpen: () => q.boxOpen,
     },
     told: {
@@ -354,6 +354,23 @@ test('markdown counts as pending, waiting, in flight, or with no answer, until i
   assert.deepEqual([q.told.at(-1)[0], pending()], ['settled', false]);
 });
 
+test('markdown on its way leaves the page behind for its element, those inside it, and those around it', async () => {
+  const q = setUp();
+  q.around = { 1: [], 2: ['1'], 3: ['2', '1'], 4: ['1'] };
+  const behind = () => ['1', '2', '3', '4'].filter((id) => q.queue.pageBehind(id));
+  q.queue.htmls['2'] = 'one';
+  q.queue.schedule('html', '2', 's');
+  assert.deepEqual(behind(), [], 'text edited in place is on the page already');
+  q.edit('2', 'one');
+  assert.deepEqual(behind(), ['1', '2', '3']);
+  q.pass(400);
+  await q.last().land(ok);
+  assert.deepEqual([q.last().body.markdown, behind()], ['one', ['1', '2', '3']], 'in flight');
+  q.onAnswer = () => { q.queue.markdownSaved('2', 'one'); assert.deepEqual(behind(), []); };
+  await q.last().land(ok);
+  assert.deepEqual(behind(), []);
+});
+
 // ---- Markdown typed before the text's last save answered ----
 
 const typedOver = (q) => {
@@ -389,6 +406,11 @@ test('with no ground, as after a Revert, the markdown goes as it is', async () =
   q.queue.sendWaiting();
   await q.last().land(ok);
   assert.equal(q.last().body.markdown, 'committed');
+  q.onAnswer = () => { q.queue.markdownSaved('1', 'committed'); q.queue.textSaved('1', 'uncommitted'); };
+  q.queue.addMarkdown('1', 'committed too', null);
+  q.queue.schedule('markdown', '1', 's');
+  await q.last().land(ok);
+  assert.equal(q.last().body.markdown, 'uncommitted too', 'saved, it is the ground of what comes after');
 });
 
 // ---- The page's own fields ----

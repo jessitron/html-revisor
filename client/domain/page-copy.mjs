@@ -78,13 +78,18 @@ export function createPageCopy(served) {
   //   When the file had changed beyond what the page shows, the answer says what each base was
   //   just before the save (were). One that differs from the tab's keeps the tab's, and its
   //   markdown, until the catch-up shows what changed.
+  // Gives the IDs whose markdown is another one now.
   function takeAnswer({ bases, were = {}, markdowns = {} }) {
+    var changed = [];
     for (var id in bases) {
       if (heldBases[id] || staleBases[id] || overtaken[id]) continue;
       if (id in were && were[id] !== copy.bases[id]) continue;
       copy.bases[id] = bases[id];
-      if (id in markdowns) copy.markdowns[id] = markdowns[id];
+      if (!(id in markdowns)) continue;
+      if (copy.markdowns[id] !== markdowns[id]) changed.push(id);
+      copy.markdowns[id] = markdowns[id];
     }
+    return changed;
   }
 
   // The page holds a swap back for the open box: these elements, {id: true}, keep their base and

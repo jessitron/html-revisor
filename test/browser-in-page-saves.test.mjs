@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { browserTest, withBrowser, open, idOf, clickId, look, focused, painted, until } from './browser-lib.mjs';
+import { commitAll } from './client-lib.mjs';
 
 const FIELD = 'textarea#hrv-in-page';
 const sel = (id) => `[data-hrv="${id}"]`;
@@ -67,11 +68,11 @@ browserTest('edit mode: type in the section\'s markdown: each save\'s answer lea
 // The field comes in with the markdown from before the last edit of the text, and takes the edit
 // when its save answers. What you type in the field meanwhile stays, where you typed it.
 
-const TWO = '<!doctype html><html><head><title>t</title></head><body><p>First words here.</p><p>Second</p></body></html>';
+const pageOf = (body) => `<!doctype html><html><head><title>t</title></head><body>${body}</body></html>`;
 
-// A page with one paragraph to edit. slow: each PUT's answer waits this long, in ms.
-async function openTwo(page, s, slow = 0) {
-  fs.writeFileSync(path.join(s.dir, 'two.html'), TWO);
+// A page with this body, in edit mode. slow: each PUT's answer waits this long, in ms.
+async function openBody(page, s, body, slow = 0) {
+  fs.writeFileSync(path.join(s.dir, 'two.html'), pageOf(body));
   if (slow) await page.route('**/two.html', async (route) => {
     if (route.request().method() !== 'PUT') return route.continue();
     const response = await route.fetch();
@@ -79,6 +80,11 @@ async function openTwo(page, s, slow = 0) {
     await route.fulfill({ response });
   });
   await open(page, s, 'two.html');
+}
+
+// A page with one paragraph to edit, the caret at its end.
+async function openTwo(page, s, slow = 0) {
+  await openBody(page, s, '<p>First words here.</p><p>Second</p>', slow);
   const id = await idOf(page, 'p');
   await clickId(page, id);
   await page.keyboard.press('Meta+ArrowRight');
@@ -262,4 +268,120 @@ browserTest('⌘/, then composing at once: the composition goes on as the save a
     await ime.send('Input.insertText', { text: '日本' });
     await comesTo(page, s, '<p>First words here. In text 日本</p> <p>Second</p>');
     assert.equal((await saysField(page))[0], 'First words here. In text 日本');
+  }));
+
+// ---- out to what holds it, and back in, on the keystroke ----
+// The markdown of an element holds what you typed in the ones inside it, and in the one around it.
+// It opens from before an edit still on its way, and takes the edit in when its save answers.
+
+const HOLDS = '<section><p>One two</p><p>Three</p></section>';
+const STEP_OUT = 'Meta+Shift+Period', STEP_IN = 'Meta+Shift+Comma';
+
+// The caret at the end of the first paragraph's text.
+async function openHolds(page, s, slow) {
+  await openBody(page, s, HOLDS, slow);
+  await clickId(page, await idOf(page, 'p'));
+  await page.keyboard.press('Meta+ArrowRight');
+}
+
+for (const slow of [0, 300]) {
+  const when = slow ? ', when saves are slow' : '';
+  browserTest(`type in a paragraph, ⌘/, ⌘> to its section, and type there at once: both are in the file${when}`, () =>
+    withBrowser(async ({ page, s }) => {
+      await openHolds(page, s, slow);
+      await page.keyboard.type(' mine');
+      await page.keyboard.press('Meta+/');
+      await page.keyboard.press(STEP_OUT);
+      await page.keyboard.press('Meta+ArrowDown');
+      await page.keyboard.type(' four');
+      await comesTo(page, s, '<section> <p>One two mine</p> <p>Three four</p> </section>');
+      const text = 'One two mine\n\nThree four';
+      assert.deepEqual(await saysField(page), [text, text.length, text.length]);
+      assert.equal(await focused(page), '#hrv-in-page');
+    }));
+
+  browserTest(`type a paragraph's markdown, click its section on the box's bar, and type there at once: both are in the file${when}`, () =>
+    withBrowser(async ({ page, s }) => {
+      await openHolds(page, s, slow);
+      await page.keyboard.press('Meta+/');
+      await page.keyboard.type(' **mine**');
+      await page.keyboard.press('Meta+Backslash');
+      await page.locator('.hrv-up-step', { hasText: 'section' }).click();
+      await page.keyboard.press('Meta+Backslash');
+      await page.keyboard.press('Meta+ArrowDown');
+      await page.keyboard.type(' four');
+      await comesTo(page, s, '<section> <p>One two <strong>mine</strong></p> <p>Three four</p> </section>');
+    }));
+
+  browserTest(`type a section's markdown, ⌘< back in to a paragraph, and type there at once: both are in the file${when}`, () =>
+    withBrowser(async ({ page, s }) => {
+      await openHolds(page, s, slow);
+      await page.keyboard.press('Meta+/');
+      await page.keyboard.press(STEP_OUT);
+      await page.keyboard.press('Meta+ArrowUp');
+      await page.keyboard.type('Zero ');
+      await page.keyboard.press(STEP_IN);
+      await page.keyboard.press('Meta+ArrowDown');
+      await page.keyboard.type(' mine', { delay: 80 });
+      await comesTo(page, s, '<section> <p>Zero One two mine</p> <p>Three</p> </section>');
+      assert.equal(await focused(page), '#hrv-in-page');
+    }));
+
+  browserTest(`type a section's markdown, Escape, click a paragraph in it, and type at once: both are in the file${when}`, () =>
+    withBrowser(async ({ page, s }) => {
+      await openHolds(page, s, slow);
+      const id = await idOf(page, 'p');
+      const { x, y } = await page.locator(sel(id)).boundingBox();
+      await page.keyboard.press('Meta+/');
+      await page.keyboard.press(STEP_OUT);
+      await page.keyboard.press('Meta+ArrowUp');
+      await page.keyboard.type('Zero ');
+      await page.keyboard.press('Escape');
+      await page.mouse.click(x + 40, y + 10);
+      await page.keyboard.press('Meta+ArrowRight');
+      await page.keyboard.type(' mine');
+      await comesTo(page, s, '<section> <p>Zero One two mine</p> <p>Three</p> </section>');
+      await textHas(page, id, 'Zero One two mine');
+    }));
+
+  browserTest(`type a section's markdown, step in and type, and step out and type, at once: every edit is in the file${when}`, () =>
+    withBrowser(async ({ page, s }) => {
+      await openHolds(page, s, slow);
+      await page.keyboard.press('Meta+/');
+      await page.keyboard.press(STEP_OUT);
+      await page.keyboard.press('Meta+ArrowUp');
+      await page.keyboard.type('Zero ');
+      await page.keyboard.press(STEP_IN);
+      await page.keyboard.press('Meta+ArrowDown');
+      await page.keyboard.type(' mine');
+      await page.keyboard.press(STEP_OUT);
+      await page.keyboard.press('Meta+ArrowDown');
+      await page.keyboard.type(' four');
+      await comesTo(page, s, '<section> <p>Zero One two mine</p> <p>Three four</p> </section>');
+      assert.equal((await saysField(page))[0], 'Zero One two mine\n\nThree four');
+    }));
+}
+
+browserTest('put back a section with Revert, step in and type, and step out and type, at once: every edit is in the file', () =>
+  withBrowser(async ({ page, s }) => {
+    await openBody(page, s, HOLDS, 300);
+    commitAll(s.dir);
+    await page.reload();
+    await page.keyboard.press('m');
+    await clickId(page, await idOf(page, 'p'));
+    await page.keyboard.press('Meta+/');
+    await page.keyboard.press(STEP_OUT);
+    await page.keyboard.press('Meta+ArrowDown');
+    await page.keyboard.type(' bad');
+    await until(() => s.read('two.html').includes('bad'));
+    await page.waitForTimeout(500);
+    await page.locator('.hrv-editing button', { hasText: 'Revert' }).dispatchEvent('click');   // on a page this short, the box covers it
+    await page.keyboard.type(' four');
+    await page.keyboard.press(STEP_IN);
+    await page.keyboard.press('Meta+ArrowDown');
+    await page.keyboard.type(' mine');
+    await page.keyboard.press(STEP_OUT);
+    await page.keyboard.press('Meta+ArrowDown');
+    await page.keyboard.type(' five');
+    await comesTo(page, s, '<section> <p>One two mine</p> <p>Three four five</p> </section>');
   }));

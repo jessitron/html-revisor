@@ -17,7 +17,7 @@ var KEPT = new RegExp('^' + KEEP + ' (\\d+)$');
 //   view      the open box as you see it (interface/box-view.mjs): box, its element or null
 //   box       dropBox(), syncBar(), syncActions(), showThread()
 //   editing   what you edit in the page: textEl, read as it is now;
-//             seatText(), seatInPage(), caretSpot(), caretInText(spot),
+//             seatText(), seatInPage(), shownAs(id), caretSpot(), caretInText(spot),
 //             fieldSaved(markdown), fieldTakes(markdown), textBack()
 //   marks     syncMarker(id), syncNotices(list), marked(), the IDs with a marker, moved(from, to),
 //             an element's new ID, and dropGone(), some elements left the page
@@ -35,7 +35,7 @@ export function createAnswers(copy, queue, ports) {
   // HTML, and the marks. Then the versions: copy.version and copy.shown are compared with the
   // file before the save, and only then move on. Last, the docket and the box say how it went.
   function answered(change, data, body) {
-    copy.takeAnswer(data);
+    copy.takeAnswer(data).forEach(function (id) { if (id !== change.id) markdownNow(id); });
     if (change.kind === 'directive') copy.savedDirectives[change.id] = body.directive;
     if (change.kind === 'directive' && data.from) landedOn(change.id, data);
     if (change.kind === 'resolve') copy.savedDirectives[change.id] = '';
@@ -62,7 +62,7 @@ export function createAnswers(copy, queue, ports) {
   // A PUT is over, landed or not.
   function settled(change) {
     if (change.kind === 'field') docket.updateDocket();   // "saving…" goes
-    takeHeld();   // an answer that came after its text left place waited only for its own save to end
+    editing.seatText();   // its text waited for this answer; and so did an answer that came after its text left place (takeHeld)
     editing.textBack();
   }
 
@@ -73,7 +73,9 @@ export function createAnswers(copy, queue, ports) {
   // box's next save replaces them too, so the page takes its HTML in place of all of them.
   function applyScope(id, data, sessionId, sent) {
     var el = elementFor(id);
-    var focused = el && el.contains(document.activeElement);
+    var field = view.box && editing.shownAs(session.id);
+    var typing = !!field && field === document.activeElement && field !== elementFor(session.id);   // in the markdown field
+    var focused = el && !typing && el.contains(document.activeElement);
     var spot = focused && el === editing.textEl ? editing.caretSpot() : null;   // the caret goes to the new element
     delete heldHtml[id];   // what this answer holds is newer
     if (el) replaceRun([el].concat((sent || []).map(elementFor).filter(Boolean)), ports.asLeft(fragmentFor(el, data.html)));
@@ -93,6 +95,7 @@ export function createAnswers(copy, queue, ports) {
     if (view.box && !elementFor(session.id)) box.dropBox();
     else if (view.box) {
       editing.seatInPage();   // the field in the page stands in for the new element too
+      if (typing) field.focus({ preventScroll: true });   // it left the page with what held its element
       editing.seatText();     // and the text in place is the new element's
       if (spot && editing.textEl) editing.caretInText(spot);
       view.box.setAttribute('aria-label', describe(elementFor(session.id)));
@@ -122,11 +125,17 @@ export function createAnswers(copy, queue, ports) {
   // takes it, with what you typed in the field since.
   function tookHtml(id, data) {
     heldHtml[id] = data;
-    if (typeof copy.markdowns[id] === 'string') {
-      queue.textSaved(id, copy.markdowns[id]);
-      if (view.box && session.id === id) editing.fieldTakes(copy.markdowns[id]);
-    }
+    markdownNow(id);
     takeHeld();
+  }
+
+  // An answer brought the scope's markdown: its own text's save, or a save of an element inside
+  // it or around it. What you typed on the markdown before that takes it in, waiting to go out
+  // and in the field.
+  function markdownNow(id) {
+    if (typeof copy.markdowns[id] !== 'string') return;
+    queue.textSaved(id, copy.markdowns[id]);
+    if (view.box && session.id === id) editing.fieldTakes(copy.markdowns[id]);
   }
 
   function moveId(from, to) {

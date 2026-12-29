@@ -5,12 +5,12 @@ import { changeBody, doneBody, ackBody } from '../../domain/protocol.mjs';
 import { rebase, groundOf } from './rebase.mjs';
 
 // Left out, a port does nothing: no answer comes, no time passes, and no element is there.
-var unanswered = function () { return new Promise(function () {}); };
+var noAnswer = function () { return new Promise(function () {}); };
 var nothing = function () { return null; };
 var NO_PORTS = {
   // The requests, as in interface/gateway.mjs: put(body, outlive, span, answered), done(body, span, answered),
   // ack(body), state(since, span). Each gives a promise of the answer.
-  server: { put: unanswered, done: unanswered, ack: unanswered, state: unanswered },
+  server: { put: noAnswer, done: noAnswer, ack: noAnswer, state: noAnswer },
   // now(), later(f, ms), which gives a timer, and cancel(timer).
   clock: { now: function () { return 0; }, later: nothing, cancel: nothing },
   // start(name, parent, attributes, kind), which gives a span, or null with telemetry off;
@@ -62,7 +62,7 @@ export function createSaveQueue(copy, ports = {}) {
     attrs: {},              // id -> {name: value}: an image's alt and src, or a link's href, as you set them, not yet answered
     spills: {},             // id -> {session, ids}: the other elements a box's last save made, which its next save replaces
     splitting: {},          // id -> true from the save that splits its lines into paragraphs until its answer
-    addUnsent, schedule, saveNow, sendWaiting, moreToSave, waiting, htmlPending, markdownPending,
+    addUnsent, schedule, saveNow, sendWaiting, moreToSave, waiting, htmlPending, markdownPending, pageBehind,
     addDone, addAck, addRefresh, heard, addAttributes, markReverted, addMarkdown, markdownSaved, textSaved, sendLeft, moveId, dropLike,
     fieldTyped, fieldChanged, finishTyping, typingUnsaved, fieldInFile
   };
@@ -114,10 +114,23 @@ export function createSaveQueue(copy, ports = {}) {
       queue.unsent.some(function (c) { return c.kind === 'html' && c.id === id; });
   }
 
+  // A change that passes the test has no answer yet.
+  function unanswered(test) {
+    return (!!queue.inFlight && !queue.inFlight.landed && test(queue.inFlight)) || queue.unsent.some(test);
+  }
+
   // Markdown typed for id has no answer yet, so the page doesn't show it.
   function markdownPending(id) {
-    return (!!queue.inFlight && queue.inFlight.kind === 'markdown' && queue.inFlight.id === id && !queue.inFlight.landed) ||
-      queue.unsent.some(function (c) { return c.kind === 'markdown' && c.id === id; });
+    return unanswered(function (c) { return c.kind === 'markdown' && c.id === id; });
+  }
+
+  // The element on the page is from before markdown you typed, for it, or for an element inside it
+  // or around it. Edits of other kinds show on the page as you make them.
+  function pageBehind(id) {
+    var around = page.ancestorsOf(id);
+    return unanswered(function (c) {
+      return c.kind === 'markdown' && (c.id === id || around.indexOf(c.id) >= 0 || page.ancestorsOf(c.id).indexOf(id) >= 0);
+    });
   }
 
   // The span for a change going out: how long it waited, and the scope's content before and after.
@@ -374,11 +387,12 @@ export function createSaveQueue(copy, ports = {}) {
   // A markdown save landed. What you typed since stands on it.
   function markdownSaved(id, text) {
     if (queue.inFlight) queue.inFlight.landed = true;
-    if (queue.grounds[id]) queue.grounds[id] = groundOf(text);
+    queue.grounds[id] = groundOf(text);
   }
 
-  // The save of the scope's text in place answered, with the markdown it made. Markdown you typed
-  // since, before the field had that, takes it in ahead of its own save.
+  // A save before it answered, of the scope's text in place or of an element inside it or around
+  // it, with the scope's markdown now. Markdown you typed since, before the field had that, takes it
+  // in ahead of its own save.
   function textSaved(id, markdown) {
     if (!queue.grounds[id] || !queue.unsent.some(function (c) { return c.kind === 'markdown' && c.id === id; })) return;
     var both = rebase(queue.grounds[id], queue.edits[id], markdown);

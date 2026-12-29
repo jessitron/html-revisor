@@ -1,5 +1,6 @@
 // Two edits of one markdown, kept both: what you typed in the field, on the markdown it had then,
-// and the edit of the text before it, which the server's answer brings after. Nothing either one
+// and the edit before it, of the text or of an element inside or around it, which the server's
+// answer brings after. Nothing either one
 // put in is lost. Tier II, pure functions over strings.
 import { offsetIn } from './caret-spot.mjs';
 
