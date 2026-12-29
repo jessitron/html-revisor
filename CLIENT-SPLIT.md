@@ -90,8 +90,8 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
 | `box-size.mjs` | readBoxSize, `saveBoxSize(size)` |
 | `marks.mjs` | hover, markers, tip, notice marks: setHover, positionHover, flash, positionSelected (the open box's crop), positionMarkers, showTip, hideTip, positionTip, noticeMark, positionNotices, noticeElements, dropGone, the drawing half of syncMarker and syncNotices: `createMarks(layer's parts, ports)` |
 | `docket.mjs` | the docket's DOM, stepButton, updateDocket as `render(facts)`, showProblem, `showNotice(text)`, replyArrived: `createDocket(layer, modeKey, ports)`. The facts hold the counts (directives, newReplies, changes), `directing`, and the queue's typingUnsaved: a problem's words win over "saving…". When something of its own changes, its `update` port has main gather the facts and render |
-| `box-view.mjs` | openBox's DOM, grip, applyBoxSize, positionBox, threadView, showThread, syncBar's DOM, boxStatus, wrapTab, clearDirective, toEditButton |
-| `editing-tag.mjs` | editingTag, the drawing half of syncEditing, positionEditing, toDirectiveButton |
+| `box-view.mjs` | openBox's DOM (`make`, then `show` puts it in the layer), grip, applyBoxSize, positionBox, threadView, showThread, syncBar's DOM (`showBar`), boxStatus (`status`), wrapTab, clearDirective, toEditButton: `createBoxView(layer, keys, ports)`. `box` and `directive` are getters: the open box's element and its field, or null |
+| `editing-tag.mjs` | editingTag (`open`), the drawing half of syncEditing (`sync(now)`), positionEditing (`position(el)`): `createEditingTag(layer's parts, keys, ports)`. toDirectiveButton is an export of its own, for the image's popover too |
 | `rich-text.mjs` | tree work on a copy: inOrder, pathTo, nodeAt, cut, textsBetween, markOf, wrapIn, unwrap, unmark, mergeMarks, draftHtml, collapseSpace, takesLines |
 | `selection.mjs` | selectionIn, selectTexts, putContent, textRuns, textOf, spotOf, spotUnder, caretAtEnd |
 | `asks.mjs` | the ⌘K field (askLink and askHostLink), image popover, label field, layOver, askKeys, dropAsk, dropLinkAsk. Each reports its value by callback |
@@ -103,7 +103,7 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
 | Module | Holds |
 |---|---|
 | `main.mjs` | reads the served state, creates everything, connects ports, registers page listeners in order, starts; positionAll and schedulePosition |
-| `box.mjs` | openBox, closeBox, dropBox, moveBox, stepScope, boxScopes, resolveThread |
+| `box.mjs` | openBox, closeBox, dropBox, moveBox, stepScope, boxScopes, syncBar, resolveThread, and syncActions and showThread, what the box shows now: `createBox(copy, queue, ports)`. It asks `editing` to open, finish and close with the box |
 | `editing.mjs` | setDirecting, toDirecting, toEditing, switchPlace, seatText, finishText, markText, editSelection, linkText, setAttributes, revertScope, revert, shownAs, inText, linkAround, caretSpot, caretInField, caretInText |
 | `answers.mjs` | what the server says goes into the page: answered, settled, applyScope, tookHtml, takeHeld, landedOn, applyState, swapIn, turnInBox, moveId. `createAnswers(copy, queue, ports)` gives answered, settled, applyState and takeHeld |
 | `stepping.mjs` | step, stepRow, firstReply, firstChange, ackCurrent, directiveElements, directiveCount, newReplyCount, the ⌥ arrows and the c, d, n, p, space and Enter rules, as handlers main registers in their places: `createStepping(copy, marks, ports)` |
@@ -122,8 +122,8 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
 | edits, htmls, attrs, spills, splitting | openBox, askLabel, finishText, setAttributes, applyScope, moveId, refused, saveNow | save queue |
 | notices, heardNotices, acking | syncNotices, ackNotice, settleAck | notices |
 | boxId, boxHit, boxOpened, boxSent, boxTucked, boxBehind, boxHeld, boxMovedTo, boxRefused, `box.hrvStart` | openBox, dropBox, moveId, applyState, swapIn, landedOn, refused, closeBox, turnInBox | box session |
-| box, statusTimer, boxSize, and the `box.hrv*` and `tag.hrv*` expandos | openBox, dropBox, grip | box view and editing tag; the expandos become fields on the view object |
-| directing, textEl, inPage, standIn, fieldTyped, placed, `box.hrvSpot` | setDirecting, seatText, switchPlace, leavePage, the input listeners, caretIn* | `editing.mjs` |
+| box, statusTimer, boxSize, and the `box.hrv*` and `tag.hrv*` expandos | openBox, dropBox, grip | box view and editing tag, private to each: others read `view.box` and `view.directive`. `box.hrvContent` is not the box's but `editing.mjs`'s |
+| directing, textEl, inPage, standIn, fieldTyped, placed, `box.hrvSpot` (`heldSpot`), `box.hrvContent` (`markdownField`) | setDirecting, seatText, switchPlace, leavePage, the input listeners, caretIn* | `editing.mjs` |
 | heldHtml | tookHtml, takeHeld, applyScope | `answers.mjs` |
 | current, flipping, flashTimer | step, firstChange, the marker click, moveId, clicks | `stepping.mjs` (`startFrom(id)`, `moved(from, to)`) |
 | hovered, flashed, tipId, tipOfNotice, markers, noticeMarks | setHover, step, swapIn, showTip, hideTip, sync* | marks (`dropGone()` for swapIn, `flash(el)` for step) |
@@ -225,7 +225,7 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 - Create the marks before the docket, for the layer's order. Whatever stage 8 adds to the layer, it adds when a box opens.
 
 **Stage 8. Box view and editing.** Late because linkedom fakes focus and has no layout; by now the state it touches has owners. Two commits:
-- **8a.** `box-view`, `editing-tag`, `client/box.mjs`.
+- **8a.** Done: `box-view`, `editing-tag`, `client/box.mjs`. `test/browser-box.test.mjs` has the box's sides, its pin and its grip in Chrome, and `test/client-keys.test.mjs` Tab in the box. Interface knows no `REPLY`, so box.mjs tells the view which turns are the agent's. The markdown field is never in the box, so it goes with the editing, not the box view: in `main.mjs`, `editing` is the object the box and the answers use, over main's variables until 8b.
 - **8b.** `selection`, `asks`, `markdown-field`, `client/editing.mjs`.
 - Protected by: client-editing, client-in-page, client-edit-mode, client-mode-switch, client-scope-fields, client-rich-edits, and the browser files.
 - Tests first: Tab and Shift-Tab wrap in the box, hidden buttons skipped; in the browser, the box beside, above and pinned to its element, and a grip drag.

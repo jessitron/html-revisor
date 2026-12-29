@@ -14,8 +14,9 @@ var KEPT = new RegExp('^' + KEEP + ' (\\d+)$');
 
 // ports, from main.mjs:
 //   session   the open box's session (domain/box-session.mjs), one object whichever box is open
-//   view      the open box: box, its element or null; drop(), syncBar(), status(text)
-//   editing   what you edit in the page: textEl, inPage, and fieldTyped, read as they are now;
+//   view      the open box as you see it (interface/box-view.mjs): box, its element or null
+//   box       dropBox(), syncBar(), syncActions(), showThread()
+//   editing   what you edit in the page: textEl, inPage, field, and fieldTyped, read as they are now;
 //             seatText(), seatInPage(), caretSpot(), caretInText(spot), caretInField(spot)
 //   marks     syncMarker(id), syncNotices(list), marked(), the IDs with a marker, moved(from, to),
 //             an element's new ID, and dropGone(), some elements left the page
@@ -23,7 +24,7 @@ var KEPT = new RegExp('^' + KEEP + ' (\\d+)$');
 //   setDirective(id, text), scheduleSave(kind, id), schedulePosition(), setText(span, name, words),
 //   inLayer(node), isTool(node)
 export function createAnswers(copy, queue, ports) {
-  const { session, view, editing, marks, docket } = ports;
+  const { session, view, box, editing, marks, docket } = ports;
   var heldHtml = {};        // id -> the answer to an html save, for the page once its text leaves place
 
   // A PUT landed: the page, the box, and the docket take its answer. body is what it sent.
@@ -77,14 +78,14 @@ export function createAnswers(copy, queue, ports) {
         marks.syncMarker(d);
       }
     });
-    if (view.box && !elementFor(session.id)) view.drop();
+    if (view.box && !elementFor(session.id)) box.dropBox();
     else if (view.box) {
       editing.seatInPage();   // the field in the page stands in for the new element too
       editing.seatText();     // and the text in place is the new element's
       if (spot && editing.textEl) editing.caretInText(spot);
       view.box.setAttribute('aria-label', describe(elementFor(session.id)));
-      view.box.hrvSyncActions();   // a scope that moved to a new ID has no commit to revert to
-      view.syncBar();
+      box.syncActions();   // a scope that moved to a new ID has no commit to revert to
+      box.syncBar();
     }
     docket.updateDocket();
     ports.schedulePosition();
@@ -97,13 +98,13 @@ export function createAnswers(copy, queue, ports) {
   function tookHtml(id, data) {
     for (var k in data.markdowns) copy.markdowns[k] = data.markdowns[k];
     heldHtml[id] = data;
-    var c = view.box && session.id === id && view.box.hrvContent;
-    if (c && !editing.fieldTyped && typeof copy.markdowns[id] === 'string') {
+    var field = view.box && session.id === id && editing.field;
+    if (field && !editing.fieldTyped && typeof copy.markdowns[id] === 'string') {
       var spot = editing.inPage ? editing.caretSpot() : null;   // a new value sends the caret to the end
-      c.field.value = copy.markdowns[id];
+      field.value = copy.markdowns[id];
       if (editing.inPage) editing.caretInField(spot);
-      fit(c.field);
-      view.box.hrvSyncActions();
+      fit(field);
+      box.syncActions();
     }
     takeHeld();
   }
@@ -215,7 +216,7 @@ export function createAnswers(copy, queue, ports) {
     if (plans.length) {
       editing.seatInPage();
       editing.seatText();
-      view.syncBar();
+      box.syncBar();
     }
     // A page that lost track keeps its bases, so no save lands on content it doesn't show.
     copy.hold(keepBasesOf(held));
@@ -235,7 +236,7 @@ export function createAnswers(copy, queue, ports) {
   // held settles them: they go up into the thread, and the field keeps what you typed past them,
   // to send as your next turn. Done then tells what you added since the reply.
   function turnInBox(thread, directive) {
-    var ta = view.box.querySelector('textarea.hrv-directive');
+    var ta = view.directive;
     var grew = !!thread && extendsThread(thread, copy.threads[session.id] || []);
     if (thread) copy.threads[session.id] = thread;
     else delete copy.threads[session.id];
@@ -251,8 +252,8 @@ export function createAnswers(copy, queue, ports) {
       ports.setDirective(session.id, joinTurn(session.sent, left));
       if (left.trim()) ports.scheduleSave('directive', session.id);
     }
-    view.box.hrvSyncActions();
-    view.box.hrvShowThread();
+    box.syncActions();
+    box.showThread();
     marks.syncMarker(session.id);
   }
 

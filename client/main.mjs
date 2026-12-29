@@ -3,15 +3,16 @@
 // tells it when the file changes, and it catches up (Live notice).
 import { PAGE_DATA, REPLY, SPANS_PATH, CHANGE_EVENT, NOTICES_EVENT } from '../domain/protocol.mjs';
 import { createAnswers } from './answers.mjs';
+import { createBox } from './box.mjs';
 import { createStepping } from './stepping.mjs';
 import { createBoxSession } from './domain/box-session.mjs';
 import { offsetIn } from './domain/caret-spot.mjs';
 import { createNotices } from './domain/notices.mjs';
 import { createPageCopy } from './domain/page-copy.mjs';
 import { createSaveQueue } from './domain/save-queue.mjs';
-import { joinTurn } from './domain/thread.mjs';
-import { readBoxSize, saveBoxSize } from './interface/box-size.mjs';
+import { createBoxView } from './interface/box-view.mjs';
 import { createDocket } from './interface/docket.mjs';
+import { createEditingTag, toDirectiveButton } from './interface/editing-tag.mjs';
 import { getState, hearEvents, postAck, postDone, putChange } from './interface/gateway.mjs';
 import { keysFor, isModeKey, isPlaceKey, stepKey, markKey, typingSomewhere } from './interface/keys.mjs';
 import { createLayer } from './interface/layer.mjs';
@@ -20,22 +21,20 @@ import {
   readServed, elementFor, noRevise, targetElement, SPACE, describe, isHidden, isCell, scopesOut, ancestorIds,
   isField, isPageField, isTyped, fieldValue, placeInPage, scrollToShow, returnFocus,
 } from './interface/page.mjs';
-import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp } from './interface/placement.mjs';
 import {
   inOrder, pathTo, nodeAt, cut, textsBetween, markOf, wrapIn, unwrap, unmark, mergeMarks, draftHtml, collapseSpace, takesLines,
 } from './interface/rich-text.mjs';
 import { createScopeRules } from './interface/scope-rules.mjs';
-import { clock, createSpans, randomHex } from './interface/spans.mjs';
-import { icon, button, label, fieldAction, fit, setField, typeOver } from './interface/widgets.mjs';
+import { clock, createSpans } from './interface/spans.mjs';
+import { fit, setField, typeOver } from './interface/widgets.mjs';
 
 (function () {
   'use strict';
 
-  const { HINT, CLEAR_KEY, PLACE_KEY, UP_KEY, DOWN_KEY, modeKey } = keysFor(navigator.platform);
+  const keys = keysFor(navigator.platform);
 
   var served = readServed(PAGE_DATA);
   var copy = createPageCopy(served);
-  var box = null;           // the open directive box, if any
 
   // The open box's session: which element it is for, and what happened there while it was open.
   // One object, whichever box is open.
@@ -68,14 +67,14 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
       isTyped: function (id) { return isTyped(elementFor(id)); },
       tagOf: function (id) { return elementFor(id).localName; },
       htmlOf: function (id) { return elementFor(id).outerHTML; },
-      boxOpen: function () { return !!box; }
+      boxOpen: function () { return !!view.box; }
     },
     told: {
       answered: function (change, data, body) { answers.answered(change, data, body); },
       settled: function (change) { answers.settled(change); },
       caughtUp: function (state, retry) { return answers.applyState(state, retry); },
       refused: refused, acked: acked,
-      problem: function (text) { docket.showProblem(text); }, status: boxStatus
+      problem: function (text) { docket.showProblem(text); }, status: function (text) { view.status(text); }
     }
   });
 
@@ -88,16 +87,16 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     opened: function (id) {
       stepping.startFrom(id);
       if (!directing) setDirecting(true);
-      openBox(id);
+      box.openBox(id);
     },
     seen: ackNotice
   });
 
   var stepping = createStepping(copy, marks, {
-    boxOpen: function () { return !!box; }, closeBox: closeBox, ackNotice: ackNotice
+    boxOpen: function () { return !!view.box; }, closeBox: function (by) { box.closeBox(by); }, ackNotice: ackNotice
   });
 
-  var docket = createDocket(layer, modeKey, {
+  var docket = createDocket(layer, keys.modeKey, {
     update: updateDocket,
     switchMode: function () { setDirecting(!directing); },
     step: stepping.stepRow, firstReply: stepping.firstReply, firstChange: stepping.firstChange,
@@ -108,14 +107,39 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     isScope, isTextScope, isLabel, isImage, canGoInPage, canSwitch, hasEditingState, editScope,
   } = createScopeRules(function (id) { return copy.markdowns[id]; });
 
+  // The open box as you see it, and the tag on its element.
+  var view = createBoxView(layer, keys, {
+    beside: function () { return session.tucked ? null : shownAs(session.id); },
+    schedulePosition: schedulePosition,
+    typed: function () { box.typed(); },
+    close: function (by) { box.closeBox(by); },
+    resolve: function () { box.resolveThread(); },
+    edit: function () { setDirecting(false); },
+    switchPlace: function () { switchPlace(); },
+    step: function (dir) { box.stepScope(dir); },
+    moveTo: function (id) { box.moveBox(id); }
+  });
+  var tag = createEditingTag({ layer, layerOrigin }, keys, {
+    switchPlace: function () { switchPlace(); }, revert: revertScope, direct: direct
+  });
+
+  // What you edit in the page, for the box and the answers.
+  var editing = {
+    get textEl() { return textEl; }, get inPage() { return inPage; }, get fieldTyped() { return fieldTyped; },
+    get field() { return markdownField; },
+    open: openEditing, finish: finishEditing, close: closeEditing, enter: enterEditing, syncEditing: syncEditing, switchPlace: switchPlace,
+    seatText: seatText, seatInPage: seatInPage, caretSpot: caretSpot, caretInText: caretInText, caretInField: caretInField
+  };
+
+  var box = createBox(copy, queue, {
+    session: session, view: view, editing: editing, marks: marks, trace: { startSpan, addEvent },
+    hasEditingState: hasEditingState, setDirective: setDirective, syncMarker: syncMarker, scheduleSave: scheduleSave,
+    showProblem: docket.showProblem
+  });
+
   // What the server says goes into the page.
   var answers = createAnswers(copy, queue, {
-    session: session,
-    view: { get box() { return box; }, drop: dropBox, syncBar: syncBar, status: boxStatus },
-    editing: {
-      get textEl() { return textEl; }, get inPage() { return inPage; }, get fieldTyped() { return fieldTyped; },
-      seatText: seatText, seatInPage: seatInPage, caretSpot: caretSpot, caretInText: caretInText, caretInField: caretInField
-    },
+    session: session, view: view, box: box, editing: editing,
     marks: {
       syncMarker: syncMarker, syncNotices: syncNotices,
       marked: marks.marked,
@@ -169,82 +193,12 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     syncNotices(now || notices.heard);
   }
 
-  // ---- directive box placement ----
-
-  // The box is 320px wide and its fields grow to 240px, until you drag the grip in its corner:
-  // across for width, down for field height. The directive then holds that height even when short.
-  // The dragged size holds for every box, across reloads; a double-click on the grip goes back.
-  var FIELD_MAX = 240;
-  var boxSize = readBoxSize();   // {width, field}, or null for the usual size
-
-  function applyBoxSize() {
-    if (!box) return;
-    box.classList.toggle('hrv-sized', !!boxSize);
-    box.style.setProperty('--hrv-field-max', (boxSize ? boxSize.field : FIELD_MAX) + 'px');
-    box.querySelectorAll('textarea').forEach(fit);
-    positionBox();
-  }
-
-  function grip() {
-    var g = document.createElement('span');
-    g.className = 'hrv-grip';
-    g.title = 'Drag to resize the box. Double-click for the usual size.';
-    var start = null;
-    g.addEventListener('pointerdown', function (e) {
-      e.preventDefault();
-      g.setPointerCapture(e.pointerId);
-      var field = boxSize ? boxSize.field : FIELD_MAX;
-      start = { x: e.clientX, y: e.clientY, width: box.offsetWidth, field: field };
-    });
-    g.addEventListener('pointermove', function (e) {
-      if (!start) return;
-      var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
-      boxSize = {
-        width: Math.round(clamp(start.width + e.clientX - start.x, 240, vw - 2 * BOX_MARGIN)),
-        field: Math.round(clamp(start.field + e.clientY - start.y, 56, vh * 0.8))
-      };
-      applyBoxSize();
-    });
-    function end() {
-      if (!start) return;
-      start = null;
-      saveBoxSize(boxSize);
-    }
-    g.addEventListener('pointerup', end);
-    g.addEventListener('pointercancel', end);
-    g.addEventListener('dblclick', function () {
-      boxSize = null;
-      saveBoxSize(boxSize);
-      applyBoxSize();
-    });
-    return g;
-  }
-
-  function positionBox() {
-    if (!box || session.tucked) return;
-    var el = shownAs(session.id);
-    if (!el) return;
-    var r = el.getBoundingClientRect();
-    if (isHidden(r)) return;
-    var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
-    var w = boxWidth(boxSize ? boxSize.width : BOX_WIDTH, vw);
-    box.style.width = w + 'px';
-    var spot = boxSpot(r, { width: vw, height: vh }, { width: w, height: box.offsetHeight }, box.hrvSide);
-    if (spot.side) box.hrvSide = spot.side;
-    box.style.setProperty('--hrv-notch', spot.notch + 'px');
-    box.setAttribute('data-side', spot.pointing);
-
-    var origin = layer.getBoundingClientRect();
-    box.style.left = spot.left - origin.left + 'px';
-    box.style.top = spot.top - origin.top + 'px';
-  }
-
   function positionAll() {
     marks.positionMarkers();
     marks.positionNotices();
-    positionBox();
-    positionEditing();
-    marks.positionSelected(box ? shownAs(session.id) : null);
+    view.positionBox();
+    tag.position(view.box ? shownAs(session.id) : null);
+    marks.positionSelected(view.box ? shownAs(session.id) : null);
     marks.positionHover();
   }
 
@@ -281,6 +235,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // opens the box on any scope, and the box's Edit ⌘\ switches to edit mode; in edit mode a click
   // on an editable scope edits it, and its tag's ✎ ⌘\ switches back (setDirecting).
   var directing = true;
+  var heldSpot = null;      // where the caret goes as edit mode comes back: the click that opened the box, or where it was
 
   // Switch between edit mode and directive mode. The open box stays open on its element, the
   // same box session, so the directive in it and the edits made stay one Done. To directive
@@ -290,12 +245,12 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // keeps its box in sight. The cursor rule is the one place the mode reaches the page: an
   // attribute on the html element.
   // spot: where a click landed (spotUnder), for the caret; with none, the caret goes to the spot
-  // the box holds (hrvSpot): the click that opened it, or where the caret was as you left edit
+  // held (heldSpot): the click that opened it, or where the caret was as you left edit
   // mode. With neither, it goes at the end.
   function setDirecting(on, spot) {
     directing = on;
     document.documentElement.setAttribute('data-hrv-mode', on ? 'directive' : 'edit');
-    if (box) {
+    if (view.box) {
       if (on) toDirecting();
       else toEditing(spot);
     }
@@ -303,7 +258,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   }
 
   function toDirecting() {
-    box.hrvSpot = caretSpot() || box.hrvSpot;
+    heldSpot = caretSpot() || heldSpot;
     if (ask) ask.commit();   // an image's or a label's field saves and goes
     if (inPage) leavePage();
     finishText();
@@ -311,30 +266,29 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     seatText();
     if (session.tucked) {
       session.tucked = false;
-      box.classList.remove('hrv-tucked');
+      view.tuck(false);
       syncMarker(session.id);
     }
     var el = elementFor(session.id), r = el && el.getBoundingClientRect();
     if (r && (r.bottom < 0 || r.top > window.innerHeight)) scrollToShow(el);
-    positionBox();
-    var ta = box.querySelector('textarea.hrv-directive');
-    ta.focus({ preventScroll: true });
-    ta.setSelectionRange(ta.value.length, ta.value.length);
+    view.positionBox();
+    view.focusDirective();
     schedulePosition();
+  }
+
+  function direct() {
+    setDirecting(true);
   }
 
   function toEditing(spot) {
     var id = session.id;
     if (!hasEditingState(id)) return;
-    spot = spot || box.hrvSpot;
+    spot = spot || heldSpot;
     session.tucked = true;
-    box.classList.add('hrv-tucked');
+    view.tuck(true);
     syncMarker(id);
     seatText();
-    if (textEl) caretInText(spot);
-    else if (isImage(id)) askImage();
-    else if (isLabel(id)) askLabel();
-    else switchPlace(spot);
+    enterEditing(id, spot);
     schedulePosition();
   }
 
@@ -370,14 +324,14 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // says why once, and what you typed stays in the field to copy. Your directive still saves.
   // A save from no box (a field) says so and suggests a reload.
   function refused(change, error) {
-    if (!box || !session.owns(change)) {
-      boxStatus('not saved');
+    if (!view.box || !session.owns(change)) {
+      view.status('not saved');
       docket.showProblem('not saved: ' + error + '. Reload to see the page as it is now');
       return;
     }
     session.refuse(change);
     queue.dropLike(change);
-    boxStatus('not saved');
+    view.status('not saved');
     docket.showProblem(session.notice(), true);
   }
 
@@ -400,77 +354,13 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
 
   function scheduleSave(kind, id) {
     queue.schedule(kind, id, session.opened && session.opened.session);
-    boxStatus('saving…');
-  }
-
-  // ---- directive box ----
-
-  var TEXT = 'Text', MARKDOWN = 'Markdown';
-  var statusTimer = null;
-
-  // The box footer's words: the hint, or the save status while one is current.
-  function boxStatus(text) {
-    if (!box) return;
-    var hint = box.querySelector('.hrv-hint');
-    clearTimeout(statusTimer);
-    hint.textContent = text || HINT;
-    hint.className = 'hrv-hint' + (text ? ' hrv-status' : '');
-    if (text === 'saved') statusTimer = setTimeout(function () { boxStatus(''); }, 2000);
+    view.status('saving…');
   }
 
   function setDirective(id, text) {
     copy.setDirective(id, text);
     syncMarker(id);
     updateDocket();
-  }
-
-  // Commit and close the open box: Done. by says what closed it, for telemetry: it goes on the
-  // done span, and a close while a save is going is an event on that save's span too.
-  function closeBox(by) {
-    if (!box) return;
-    if (ask) ask.commit();   // what the image's or label's field holds saves before Done
-    finishText();
-    var id = session.id;
-    var ta = box.querySelector('textarea.hrv-directive');
-    setDirective(session.id, joinTurn(session.sent, ta.value));
-    var span = startSpan('done', null, {
-      'hrv.box.session': session.opened.session, 'hrv.scope.id': id, 'hrv.close.by': by, 'hrv.queued': queue.unsent.length
-    }, 'client');
-    // saw: the version of the element the box showed, held or not. ancestors: where Done looks
-    // for the directive when the element is gone.
-    queue.addDone(id, { opened: session.opened, saw: copy.bases[id] || '', ancestors: ancestorIds(id), span: span });
-    dropBox();
-    if (by === 'done' || by === 'key' || by === 'resolve') returnFocus(elementFor(id));
-    syncMarker(id);   // closed, a turn of yours is the agent's to work on
-    var told = session.refused || session.movedTo;
-    session.refused = null;
-    session.movedTo = null;
-    copy.boxClosed();
-    // The file changed this element while the box was open: catch up, after the box's saves.
-    if (session.behind || session.held) {
-      session.behind = false;
-      session.held = false;
-      queue.addRefresh(null);
-    }
-    if (told) docket.showProblem(session.notice(), true);
-    queue.saveNow();
-    if (queue.inFlight) addEvent(queue.inFlight.span, 'close box', { 'hrv.close.by': by, 'hrv.scope.id': id, 'hrv.pending': queue.unsent.length });
-  }
-
-  // Close the box without committing: its element is gone, and its directive with it.
-  function dropBox() {
-    clearTimeout(statusTimer);
-    if (inPage) leavePage();
-    dropAsk();
-    var id = session.id, tucked = session.tucked;
-    box.hrvEditing.remove();
-    box.remove();
-    box = null;
-    session.drop();
-    if (tucked) syncMarker(id);
-    seatText();
-    marks.positionSelected(null);
-    marks.positionHover();
   }
 
   // ---- markdown in the page ----
@@ -484,19 +374,20 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // at a time: the rest of the page doesn't change. A row holds cells alone, so a cell's field
   // sits in a stand-in cell of the same tag and class, and the row keeps its count of cells. An
   // svg <text> can't hold the field: a label's text edits in a field over it (askLabel).
+  var markdownField = null; // the open box's markdown field, when its scope is editable
   var inPage = false;       // the open box's markdown field is in the page
   var standIn = null;       // the cell that holds the field in a row, while it stands in for a cell
   var HIDDEN = 'data-hrv-in-markdown';   // on the element the field stands in for; client.css hides it
 
   // Where the box's element shows: the field, while it stands in for the element.
   function shownAs(id) {
-    return inPage && id === session.id ? box.hrvContent.field : elementFor(id);
+    return inPage && id === session.id ? markdownField : elementFor(id);
   }
 
   // spot: where the caret goes, for a click; with none, it stays at the words it was at.
   function switchPlace(spot) {
-    if (!box || !box.hrvContent || directing) return;   // directive mode edits nothing
-    var field = box.hrvContent.field;
+    if (!view.box || !markdownField || directing) return;   // directive mode edits nothing
+    var field = markdownField;
     spot = spot || caretSpot();
     if (inPage) {
       if (!isTextScope(session.id)) return;   // its blocks have no text to edit in place
@@ -526,7 +417,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     queue.sendWaiting();
     seatText();
     fit(field);
-    box.hrvSyncActions();
+    box.syncActions();
     if (textEl) caretInText(spot);
     else {
       field.focus({ preventScroll: true });
@@ -563,7 +454,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // puts it back.
   function seatInPage() {
     if (!inPage) return;
-    var field = box.hrvContent.field, el = elementFor(session.id);
+    var field = markdownField, el = elementFor(session.id);
     if (!el) return;
     var seat = standIn || field;
     var typing = document.activeElement === field;
@@ -582,11 +473,11 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
 
   // The field leaves the document, and the element shows again.
   function leavePage() {
-    var c = box.hrvContent;
+    var field = markdownField;
     inPage = false;
-    c.field.removeAttribute('id');
-    c.field.removeAttribute('style');
-    c.field.remove();
+    field.removeAttribute('id');
+    field.removeAttribute('style');
+    field.remove();
     if (standIn) standIn.remove();
     standIn = null;
     Array.prototype.forEach.call(document.querySelectorAll('[' + HIDDEN + ']'), function (el) {
@@ -594,93 +485,16 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     });
   }
 
-  // Edit, then ⌘\, at the top right of the box: a click is ⌘\, edit mode, the box tucked.
-  function toEditButton() {
-    var b = button();
-    b.className = 'hrv-btn hrv-quiet hrv-switch hrv-to-edit';
-    b.title = 'Edit this element (' + modeKey() + ')';
-    b.textContent = 'Edit ' + modeKey();
-    b.addEventListener('mousedown', function (e) { e.preventDefault(); });
-    b.addEventListener('click', function (e) {
-      e.stopPropagation();
-      setDirecting(false);
-    });
-    return b;
-  }
-
   // ---- the editing tag ----
-  // The pencil the markers wear, then ⌘\: a click is ⌘\, directive mode with the box in sight.
-  // Focus stays in what you edit until the switch takes it, so a field's blur closes nothing.
-  function toDirectiveButton() {
-    var b = button();
-    b.className = 'hrv-btn hrv-quiet hrv-to-directive';
-    b.title = 'Leave a directive (' + modeKey() + ')';
-    b.appendChild(icon());
-    b.appendChild(document.createTextNode(modeKey()));
-    b.addEventListener('mousedown', function (e) { e.preventDefault(); });
-    b.addEventListener('click', function (e) {
-      e.stopPropagation();
-      setDirecting(true);
-    });
-    return b;
-  }
-
-  // The scope the open box is for wears a tag above its top-left corner: how you edit it,
-  // "Text" (in place, or an svg label's field) or "Markdown" (in the page), then the key that
-  // switches, "⌘/ markdown" or "⌘/ text", when it can, then the pencil and ⌘\, which leaves a
-  // directive: directive mode. A click on either key does what it does. Revert sits at its end,
-  // once the scope differs from its last commit. An image in its popover, which holds the
-  // pencil and ⌘\ itself, an svg <text> that can't hold the field, or any scope in directive
-  // mode, which edits nothing, shows no tag.
-  function editingTag() {
-    var tag = document.createElement('div');
-    tag.className = 'hrv-editing';
-    var mode = document.createElement('span');
-    mode.className = 'hrv-editing-mode';
-    var key = button();
-    key.className = 'hrv-btn hrv-quiet hrv-switch';
-    key.addEventListener('click', function (e) {
-      e.stopPropagation();
-      switchPlace();
-    });
-    var directive = toDirectiveButton();
-    var revertButton = button();
-    revertButton.className = 'hrv-btn hrv-quiet';
-    revertButton.textContent = 'Revert';
-    revertButton.title = 'Put back the content this had at the last commit';
-    revertButton.addEventListener('click', function (e) {
-      e.stopPropagation();
-      revertScope();
-    });
-    // Focus stays in what you edit: the text in place keeps its caret through a click here.
-    [key, revertButton].forEach(function (b) {
-      b.addEventListener('mousedown', function (e) { e.preventDefault(); });
-    });
-    tag.appendChild(mode);
-    tag.appendChild(key);
-    tag.appendChild(directive);
-    tag.appendChild(revertButton);
-    tag.hrvMode = mode;
-    tag.hrvKey = key;
-    tag.hrvRevert = revertButton;
-    return tag;
-  }
 
   function syncEditing() {
-    var tag = box && box.hrvEditing;
-    if (!tag) return;
-    var c = box.hrvContent;
-    var label = !!ask && isLabel(session.id);
-    var mode = inPage ? MARKDOWN : textEl || label ? TEXT : '';
-    var switches = !!c && (inPage ? isTextScope(session.id) : !ask && canGoInPage(session.id));
-    tag.setAttribute('data-for', session.id);
-    tag.hidden = directing || (!mode && !switches);
-    tag.hrvMode.textContent = mode;
-    tag.hrvMode.hidden = !mode;
-    tag.hrvKey.hidden = !switches;
-    tag.hrvKey.textContent = PLACE_KEY + ' ' + (inPage ? 'text' : 'markdown');
-    tag.hrvKey.title = inPage ? 'Edit its text in place' : 'Edit its markdown in the page';
-    tag.hrvRevert.hidden = tag.hidden || !c || typeof copy.committed[session.id] !== 'string' || c.field.value === copy.committed[session.id];
+    if (!view.box) return;
+    tag.sync({
+      id: session.id, directing: directing, inPage: inPage,
+      text: !!textEl || (!!ask && isLabel(session.id)),
+      switches: !!markdownField && (inPage ? isTextScope(session.id) : !ask && canGoInPage(session.id)),
+      changed: !!markdownField && typeof copy.committed[session.id] === 'string' && markdownField.value !== copy.committed[session.id]
+    });
     schedulePosition();
   }
 
@@ -688,31 +502,13 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // ⌘Z takes it back; with the text in place, the field out of the document saves it, and the
   // text shows it when the save answers.
   function revertScope() {
-    if (!box || !box.hrvContent) return;
-    var field = box.hrvContent.field;
+    if (!view.box || !markdownField) return;
+    var field = markdownField;
     if (inPage) revert(field, session.id);
     else {
       setField(field, copy.committed[session.id]);
       queue.markReverted(session.id);
     }
-  }
-
-  // Above the scope's top-left corner, its left edge on the pencil's; right of the pencil when
-  // the pencil sits above the corner; below the scope at the top of the page.
-  function positionEditing() {
-    var tag = box && box.hrvEditing;
-    if (!tag || tag.hidden) return;
-    var el = shownAs(session.id);
-    var rect = el && el.getBoundingClientRect();
-    if (!rect || isHidden(rect)) { tag.style.display = 'none'; return; }
-    tag.style.display = '';
-    var o = layerOrigin();
-    var left = rect.left + window.scrollX, top = rect.top + window.scrollY;
-    var x = left - TILE >= 2 ? left - TILE : left + TILE / 2 + 2;
-    var y = top - tag.offsetHeight - 2;
-    if (y < 2) y = rect.bottom + window.scrollY + 2;
-    tag.style.left = x - o.x + 'px';
-    tag.style.top = y - o.y + 'px';
   }
 
   // ---- text in place ----
@@ -734,7 +530,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // The box's element is in place when it is a text scope and its markdown isn't in the page.
   // An element that leaves place takes the answer its last save held.
   function seatText() {
-    var want = box && !directing && !inPage && !queue.splitting[session.id] && isTextScope(session.id) ? elementFor(session.id) : null;
+    var want = view.box && !directing && !inPage && !queue.splitting[session.id] && isTextScope(session.id) ? elementFor(session.id) : null;
     if (textEl && textEl !== want) {
       textEl.removeAttribute('contenteditable');
       dropLinkAsk();
@@ -759,12 +555,12 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     if (textEl.textContent.replace(SPACE, '').replace(/ /g, '') === '' && !textEl.querySelector('img')) return;
     queue.htmls[session.id] = draftHtml(textEl);
     fieldTyped = false;
-    if (session.refused && session.refused.markdown) return boxStatus('not saved');
+    if (session.refused && session.refused.markdown) return view.status('not saved');
     scheduleSave('html', session.id);
   });
 
   function finishText() {
-    if (!textEl || !box || textEl !== elementFor(session.id) || textEl.localName !== 'p') return;
+    if (!textEl || !view.box || textEl !== elementFor(session.id) || textEl.localName !== 'p') return;
     if (textEl.textContent.indexOf('\n') < 0 || (session.refused && session.refused.markdown)) return;
     if (!/\S/.test(textEl.textContent) && !textEl.querySelector('img')) return;
     queue.htmls[session.id] = textEl.innerHTML;
@@ -974,7 +770,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // An attributes save: an image's alt and src, or a link's href.
   function setAttributes(id, changed) {
     queue.addAttributes(id, changed);
-    if (session.refused && session.refused.markdown) return boxStatus('not saved');
+    if (session.refused && session.refused.markdown) return view.status('not saved');
     scheduleSave('attributes', id);
   }
 
@@ -1008,10 +804,10 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
       if (e.key === 'Escape') {
         e.preventDefault();
         dropAsk();
-        closeBox('key');
+        box.closeBox('key');
       } else if (e.key === 'Enter') {
         e.preventDefault();
-        closeBox('key');
+        box.closeBox('key');
       }
     });
     ['keyup', 'keypress'].forEach(function (type) {
@@ -1019,7 +815,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     });
     input.addEventListener('blur', function () {
       setTimeout(function () {
-        if (ask && ask.holder === holder && !holder.contains(document.activeElement)) closeBox('click away');
+        if (ask && ask.holder === holder && !holder.contains(document.activeElement)) box.closeBox('click away');
       }, 0);
     });
   }
@@ -1049,7 +845,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     });
     var foot = document.createElement('div');
     foot.className = 'hrv-ask-foot';
-    foot.appendChild(toDirectiveButton());
+    foot.appendChild(toDirectiveButton(keys.modeKey, direct));
     holder.appendChild(foot);
     ask = { holder: holder, commit: function () {
       var id = session.id, img = elementFor(id), changed = {}, any = false;
@@ -1088,7 +884,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
       if (!label || text === was || text.replace(SPACE, '') === '') return;
       label.textContent = text;
       queue.htmls[id] = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      if (session.refused && session.refused.markdown) return boxStatus('not saved');
+      if (session.refused && session.refused.markdown) return view.status('not saved');
       scheduleSave('html', id);
     } };
     askKeys(input, input);
@@ -1164,13 +960,13 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     if (e.isComposing) return;
     if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) {
       e.preventDefault();
-      closeBox('key');
+      box.closeBox('key');
     } else if (isPlaceKey(e)) {
       e.preventDefault();
       switchPlace();
     } else if (stepKey(e)) {
       e.preventDefault();
-      stepScope(stepKey(e));
+      box.stepScope(stepKey(e));
     } else if (markKey(e)) {
       e.preventDefault();
       markText(markKey(e));
@@ -1244,7 +1040,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   function caretSpot() {
     var spot = null;
     if (inPage) {
-      var field = box.hrvContent.field;
+      var field = markdownField;
       spot = { text: field.value, at: field.selectionEnd, markdown: true };
     } else if (textEl) {
       var sel = window.getSelection && window.getSelection();
@@ -1254,7 +1050,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   }
 
   function caretInField(spot) {
-    var field = box.hrvContent.field;
+    var field = markdownField;
     var at = offsetIn(spot, field.value, true);
     field.setSelectionRange(at, at);
     placed = spot && { spot: spot, text: field.value, at: at };
@@ -1283,348 +1079,84 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     sel.addRange(range);
   }
 
-  // ---- stepping up ----
-  // The box's bar names the element you hit, then each scope that holds it, out to the one
-  // under body; a table row is no scope, so it isn't there. A click on one, or ⌘> and ⌘<,
-  // moves the box to it: Done on the one you leave, a new box on the one you pick. The bar keeps
-  // what you hit, so you can step back in. A directive you write in the box goes with it; the
-  // directive its element had stays. With the markdown in the page, the new scope's markdown
-  // goes in the page too, where it can.
-
-  // The bar's scopes. When a save took the element you hit away, the bar starts at the box's own.
-  function boxScopes() {
-    var at = elementFor(session.id), hit = elementFor(session.hit);
-    if (!hit || !at.contains(hit)) {
-      session.hit = session.id;
-      hit = at;
-    }
-    return scopesOut(hit);
-  }
-
-  // dir 1 steps out to the scope that holds this one, -1 back in toward what you hit.
-  function stepScope(dir) {
-    if (!box) return;
-    var scopes = boxScopes();
-    var to = scopes[scopes.indexOf(elementFor(session.id)) + dir];
-    if (to) moveBox(to.getAttribute('data-hrv'));
-  }
-
-  function moveBox(toId) {
-    if (!box || toId === session.id || !elementFor(toId)) return;
-    var hit = session.hit, wasInPage = inPage;
-    var ta = box.querySelector('textarea.hrv-directive');
-    var draft = session.draftOf(ta.value);
-    if (draft) setField(ta, session.start);   // the element you leave keeps what it had
-    closeBox('step');
-    openBox(toId, hit);
-    if (!box) return;
-    if (draft) {
-      var next = box.querySelector('textarea.hrv-directive');
-      setField(next, joinTurn(next.value, draft));
-      next.setSelectionRange(next.value.length, next.value.length);
-    }
-    if (wasInPage) switchPlace();
-  }
-
-  // The bar, as the page stands now: hidden when nothing holds the box's element.
-  function syncBar() {
-    var bar = box && box.hrvBar;
-    if (!bar) return;
-    var scopes = boxScopes();
-    bar.textContent = '';
-    bar.hidden = scopes.length < 2;
-    scopes.forEach(function (el, i) {
-      if (i) {
-        var sep = document.createElement('span');
-        sep.className = 'hrv-up-sep';
-        sep.setAttribute('aria-hidden', 'true');
-        sep.textContent = '›';
-        bar.appendChild(sep);
-      }
-      var id = el.getAttribute('data-hrv');
-      var b = button();
-      b.className = 'hrv-up-step';
-      b.setAttribute('data-for', id);
-      b.setAttribute('tabindex', '-1');   // the keys step; Tab stays on the fields
-      b.textContent = el.localName;
-      b.title = describe(el);
-      if (id === session.id) b.setAttribute('aria-current', 'true');
-      // The step takes the old box, and this button, out of the layer: a click handler that
-      // hears it after would take it for a click on the page.
-      b.addEventListener('click', function (e) {
-        e.stopPropagation();
-        moveBox(id);
-      });
-      bar.appendChild(b);
-    });
-  }
-
-  // Empty the directive and leave the box open, so the edit goes on.
-  function clearDirective(ta) {
-    typeOver(ta, '');
-  }
-
   // Put back the scope's markdown at the last commit. Typing over it saves; mark that save.
   function revert(textArea, id) {
     typeOver(textArea, copy.committed[id]);
     queue.markReverted(id);
   }
 
-  // The turns, one block each: who said it, then what. A turn {working: true} is the agent's
-  // while it works: three green squares and the word.
-  function threadView(turns) {
-    var view = document.createElement('div');
-    view.className = 'hrv-thread';
-    turns.forEach(function (turn) {
-      var agent = turn.working || turn.prefix === REPLY;
-      var div = document.createElement('div');
-      div.className = 'hrv-turn' + (agent ? ' hrv-agent' : '');
-      var who = document.createElement('span');
-      who.className = 'hrv-who';
-      who.textContent = agent ? 'agent' : 'you';
-      var says = document.createElement('span');
-      says.className = 'hrv-says';
-      if (turn.working) {
-        var dots = document.createElement('span');
-        dots.className = 'hrv-dots';
-        says.appendChild(dots);
-        says.appendChild(document.createTextNode('working'));
-      } else says.textContent = turn.text;
-      div.appendChild(who);
-      div.appendChild(says);
-      view.appendChild(div);
-    });
-    return view;
-  }
+  // ---- a box opens and closes ----
 
-  // Resolve: the thread ends, directive and replies, and the box closes. It goes out after the
-  // box's other changes.
-  function resolveThread(ta) {
-    var id = session.id;
-    ta.value = '';
-    session.sent = '';
-    delete copy.threads[id];
-    queue.addUnsent('resolve', id, session.opened.session);
-    closeBox('resolve');
-  }
-
-  // hit: the element the bar starts from, when it isn't the box's own (a step keeps it).
-  // tucked: edit mode's click on an editable scope. The box opens out of sight, its session
-  // running, and the scope is in its editing state: a text scope's text in place with the caret
-  // where the click landed (spot), any other scope's markdown in the page, the caret at the
-  // same words. The scope's
-  // tag's ✎ ⌘\ shows the box, in directive mode. Otherwise focus goes to the directive.
-  // Open on the same element, a tucked box stays tucked, and the edit goes on.
-  function openBox(id, hit, spot, tucked) {
-    if (box && session.id === id) {
-      if (!session.tucked) box.querySelector('textarea.hrv-directive').focus();
-      return;
-    }
-    closeBox('open other');
-    var el = elementFor(id);
-    if (!el) return;
-    session.open(id, hit || id, randomHex(8));
-    box = document.createElement('div');
-    box.className = 'hrv-box';
-    // A screen reader announces the box as a dialog named for its element, and each field by its label.
-    box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-label', describe(el));
-
-    // The head: the icon, and at the right Edit ⌘\, which puts the element in its editing
-    // state: edit mode. An element with no editing state shows no Edit.
-    var head = document.createElement('div');
-    head.className = 'hrv-head';
-    var headIcon = icon();
-    head.appendChild(headIcon);
-    if (hasEditingState(id)) head.appendChild(toEditButton());
-    box.appendChild(head);
-    var bar = document.createElement('div');
-    bar.className = 'hrv-up';
-    bar.title = 'Move the box out to what holds this (' + UP_KEY + ', ' + DOWN_KEY + ' back)';
-    box.appendChild(bar);
-    box.hrvBar = bar;
-
-    // An editable scope's markdown field, which edits in the page (switchPlace); the box holds
-    // none. The page shows each edit when the server answers the save; blank markdown is not
-    // applied. A save can give the scope a new ID, so the handlers read session.id, not id.
-    // Clear sits on the directive's label line and shows only when there is a directive.
-    var textArea = null;
-    if (isScope(id)) {
-      textArea = document.createElement('textarea');
-      textArea.className = 'hrv-text';
-      textArea.setAttribute('aria-label', 'Markdown');
-      textArea.value = copy.markdowns[id];
-      textArea.addEventListener('input', function () {
-        fit(textArea);
-        schedulePosition();
-        syncActions();
-        if (textArea.value.replace(SPACE, '') === '') return;
-        queue.edits[session.id] = textArea.value;
-        fieldTyped = true;
-        if (session.refused && session.refused.markdown) return boxStatus('not saved');
-        scheduleSave('markdown', session.id);
-      });
-      box.hrvContent = { field: textArea };
-      // The field is outside the box, so it takes the keys the box would: ⌘/ switches to the
-      // text in place, Escape and ⌘↵ end the edit. Its keys stay away from the page's shortcuts.
-      ['keydown', 'keyup', 'keypress'].forEach(function (type) {
-        textArea.addEventListener(type, function (e) {
-          if (!inPage) return;
-          e.stopPropagation();
-          if (type !== 'keydown') return;
-          if (isPlaceKey(e)) {
-            e.preventDefault();
-            switchPlace();
-          } else if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) {
-            e.preventDefault();
-            closeBox('key');
-          } else if (stepKey(e)) {
-            e.preventDefault();
-            stepScope(stepKey(e));
-          }
-        });
-      });
-    }
-
-    // Once the agent has replied, the thread shows above your field, and what you type is your
-    // next turn. The turns before it stay as written. Until then, the field is the directive.
-    // A reply that comes in while the box is open joins the thread here (showThread).
-    // A turn of yours the box opens on was sent when its box closed: it shows in the thread, the
-    // agent's working on it, and the field adds a turn after it. With replies off, the field
-    // holds the directive.
-    var thread = null;
-    var ta = document.createElement('textarea');
-    ta.className = 'hrv-directive';
-    ta.value = session.sent ? '' : copy.directives[id] || '';
-    session.start = ta.value;
-    ta.addEventListener('input', function () {
-      fit(ta);
-      schedulePosition();
-      syncActions();
-      setDirective(session.id, joinTurn(session.sent, ta.value));
-      if (session.refused && session.refused.directive) return boxStatus('not saved');
-      scheduleSave('directive', session.id);
-    });
-    var clearButton = fieldAction('Clear', '', function () {
-      clearDirective(ta);
-    });
-    var fieldLabel = label('Directive', clearButton);
-    box.appendChild(fieldLabel);
-    box.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) {
-        e.preventDefault();
-        closeBox('key');
-      } else if (e.key === 'Backspace' && e.altKey && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault();
-        clearDirective(ta);
-      } else if (isPlaceKey(e)) {
-        e.preventDefault();
-        switchPlace();
-      } else if (stepKey(e)) {
-        e.preventDefault();
-        stepScope(stepKey(e));
-      } else {
-        wrapTab(e);
-      }
-    });
-
-    function syncActions() {
-      clearButton.hidden = ta.value.trim() === '';
-      syncEditing();
-    }
-    box.hrvSyncActions = syncActions;
-    box.hrvEditing = editingTag();
-    layer.appendChild(box.hrvEditing);
-    syncActions();
-    syncBar();
-
-    var hint = document.createElement('div');
-    hint.className = 'hrv-hint';
-    hint.textContent = HINT;
-
-    var done = button();
-    done.className = 'hrv-btn hrv-done';
-    done.textContent = 'Done';
-    done.title = 'Close the box. Typing saves.';
-    done.addEventListener('click', function () { closeBox('done'); });
-
-    var row = document.createElement('div');
-    row.className = 'hrv-row';
-    row.appendChild(hint);
-    var resolve = button();
-    resolve.className = 'hrv-btn';
-    resolve.textContent = 'Resolve';
-    resolve.title = 'End the thread: remove the directive and its replies';
-    resolve.addEventListener('click', function () { resolveThread(ta); });
-    row.appendChild(done);
-
-    // The thread as the tab holds it now: its turns above your field, your sent turn and the
-    // agent working on it, the field's words, and Resolve beside Done. Scrolled to the end,
-    // where the newest turn is. While the agent works, the box's icon is its three squares.
-    function showThread() {
-      var turns = (copy.threads[session.id] || []).slice();
-      if (session.sent.trim()) turns.push({ prefix: 'you', text: session.sent }, { working: true });
-      var view = turns.length ? threadView(turns) : null;
-      headIcon.classList.toggle('hrv-icon-working', !!session.sent.trim());
-      if (thread) thread.remove();
-      thread = view;
-      if (view) box.insertBefore(view, fieldLabel);
-      fieldLabel.firstChild.textContent = view ? 'You' : 'Directive';
-      ta.setAttribute('aria-label', view ? 'Your turn' : 'Directive');
-      ta.placeholder = view ? 'Add to the thread' : 'Directive for this element';
-      clearButton.title = (view ? "Empty the turn you haven't sent" : 'Clear the directive') + ' (' + CLEAR_KEY + ')';
-      if (view && !resolve.parentNode) row.insertBefore(resolve, done);
-      if (!view && resolve.parentNode) resolve.remove();
-      if (view) view.scrollTop = view.scrollHeight;
-      schedulePosition();
-    }
-    box.hrvShowThread = showThread;
-    showThread();
-
-    box.appendChild(ta);
-    box.appendChild(row);
-    box.appendChild(grip());
-    // Keep keystrokes in the box away from the page's own shortcuts.
-    ['keydown', 'keyup', 'keypress'].forEach(function (type) {
-      box.addEventListener(type, function (e) { e.stopPropagation(); });
-    });
-    session.tucked = !!tucked;
-    box.hrvSpot = spot || null;   // for ⌘\ to edit mode (toEditing)
-    if (session.tucked) box.classList.add('hrv-tucked');
-    layer.appendChild(box);
-    applyBoxSize();
-    if (thread) thread.scrollTop = thread.scrollHeight;
-    syncMarker(id);   // open, the marker is the pencil: you're writing
-    // The box's height changes as its fields grow; placement measures it each time.
-    if (window.ResizeObserver) new ResizeObserver(schedulePosition).observe(box);
+  // A box opens on the scope: the markdown field of an editable one is made, out of the page
+  // still, and the tag goes in the layer. spot: the click that opened it.
+  function openEditing(id, spot) {
     fieldTyped = false;
-    seatText();
-    positionBox();
-    marks.positionSelected(el);
-    marks.positionHover();
-    if (session.tucked) {
-      if (textEl) return caretInText(spot);
-      if (isImage(id)) return askImage();
-      if (isLabel(id)) return askLabel();
-      return switchPlace(spot);
-    }
-    ta.focus({ preventScroll: true });
-    ta.setSelectionRange(ta.value.length, ta.value.length);
+    heldSpot = spot || null;
+    markdownField = isScope(id) ? makeMarkdownField(copy.markdowns[id]) : null;
+    tag.open();
   }
 
-  // Tab and Shift-Tab go round the box's fields and buttons in order, Clear,
-  // Directive (You, in a thread), Resolve in a thread, Done, and wrap at the ends. Esc is the way out. A hidden action takes no stop.
-  function wrapTab(e) {
-    if (e.key !== 'Tab' || e.altKey || e.metaKey || e.ctrlKey) return;
-    var stops = Array.prototype.filter.call(box.querySelectorAll('textarea, button:not([tabindex="-1"])'), function (s) {
-      return !s.hidden;
+  // The box closes: what you type goes out.
+  function finishEditing() {
+    if (ask) ask.commit();   // what the image's or label's field holds saves before Done
+    finishText();
+  }
+
+  // The box is gone, and all that edits its element with it.
+  function closeEditing() {
+    if (inPage) leavePage();
+    dropAsk();
+    tag.remove();
+    markdownField = null;
+    heldSpot = null;
+  }
+
+  // The box's element goes into its editing state, the caret at the spot.
+  function enterEditing(id, spot) {
+    if (textEl) caretInText(spot);
+    else if (isImage(id)) askImage();
+    else if (isLabel(id)) askLabel();
+    else switchPlace(spot);
+  }
+
+  // An editable scope's markdown field, which edits in the page (switchPlace); the box holds
+  // none. The page shows each edit when the server answers the save; blank markdown is not
+  // applied. A save can give the scope a new ID, so the handlers read session.id.
+  function makeMarkdownField(text) {
+    var textArea = document.createElement('textarea');
+    textArea.className = 'hrv-text';
+    textArea.setAttribute('aria-label', 'Markdown');
+    textArea.value = text;
+    textArea.addEventListener('input', function () {
+      fit(textArea);
+      schedulePosition();
+      box.syncActions();
+      if (textArea.value.replace(SPACE, '') === '') return;
+      queue.edits[session.id] = textArea.value;
+      fieldTyped = true;
+      if (session.refused && session.refused.markdown) return view.status('not saved');
+      scheduleSave('markdown', session.id);
     });
-    var first = stops[0], last = stops[stops.length - 1];
-    var at = document.activeElement;
-    if (e.shiftKey ? at === first || !box.contains(at) : at === last) {
-      e.preventDefault();
-      (e.shiftKey ? last : first).focus();
-    }
+    // The field is outside the box, so it takes the keys the box would: ⌘/ switches to the
+    // text in place, Escape and ⌘↵ end the edit. Its keys stay away from the page's shortcuts.
+    ['keydown', 'keyup', 'keypress'].forEach(function (type) {
+      textArea.addEventListener(type, function (e) {
+        if (!inPage) return;
+        e.stopPropagation();
+        if (type !== 'keydown') return;
+        if (isPlaceKey(e)) {
+          e.preventDefault();
+          switchPlace();
+        } else if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) {
+          e.preventDefault();
+          box.closeBox('key');
+        } else if (stepKey(e)) {
+          e.preventDefault();
+          box.stepScope(stepKey(e));
+        }
+      });
+    });
+    return textArea;
   }
 
   // ---- click handling ----
@@ -1692,7 +1224,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var el = targetElement(e.target);
     if (!el) {
-      closeBox('click away');
+      box.closeBox('click away');
       return;
     }
     e.preventDefault();
@@ -1700,14 +1232,14 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     var hit = el.getAttribute('data-hrv');
     // Directive mode, on the element the box is open on, where no smaller scope is: ⌘\ there,
     // the caret where the click landed. An element with no editing state keeps its box.
-    if (directing && box && hit === session.id && hasEditingState(hit)) {
+    if (directing && view.box && hit === session.id && hasEditingState(hit)) {
       setDirecting(false, spotUnder(el, e.clientX, e.clientY));
       return;
     }
     var edit = directing ? null : editScope(el);
     var id = edit || hit;
     stepping.startFrom(id);
-    openBox(id, hit, spotUnder(elementFor(id), e.clientX, e.clientY), !!edit);
+    box.openBox(id, hit, spotUnder(elementFor(id), e.clientX, e.clientY), !!edit);
   }, true);
 
   // The scope rules this script holds a copy of, for the tab test that holds them to the
