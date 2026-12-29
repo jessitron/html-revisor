@@ -27,7 +27,8 @@ var KEPT = new RegExp('^' + KEEP + ' (\\d+)$');
 //   asLeft(fragment)   the fragment, each details in it open or shut as you left it
 export function createAnswers(copy, queue, ports) {
   const { session, view, box, editing, marks, docket } = ports;
-  var heldHtml = {};        // id -> the answer to an html save, for the page once its text leaves place
+  var deleted = {};         // id -> {session, directive, thread}: the turns of elements a box's save deleted, for its next to give back
+  var heldHtml = {};       // id -> the answer to an html save, for the page once its text leaves place
 
   // A PUT landed: the page, the box, and the docket take its answer. body is what it sent.
   // The order matters. First the element: its bases and markdown, its directive and where that landed, its new
@@ -65,7 +66,7 @@ export function createAnswers(copy, queue, ports) {
     editing.textBack();
   }
 
-  // A markdown save answers with the HTML that replaced the scope. The page takes it. Elements the edit deleted take their directives with them.
+  // A markdown save answers with the HTML that replaced the scope. The page takes it. Elements the edit deleted take their directives with them, until the box's next save brings them back (giveBack).
   // If the scope's own element went (a list typed into a paragraph), its ID moves to the one
   // that holds it now, and so do its directive, the box, and changes not yet sent.
   // A save can make elements beside the scope's own (a <p> typed in a paragraph splits it): the
@@ -82,11 +83,13 @@ export function createAnswers(copy, queue, ports) {
     if (data.id && data.spill && data.spill.length) queue.spills[data.id] = { session: sessionId, ids: data.spill };
     marks.marked().forEach(function (d) {
       if (!elementFor(d)) {
+        if (sessionId) deleted[d] = { session: sessionId, directive: copy.directives[d], thread: copy.threads[d] };
         delete copy.directives[d];
         delete copy.threads[d];
         marks.syncMarker(d);
       }
     });
+    if (sessionId) giveBack(sessionId);
     if (view.box && !elementFor(session.id)) box.dropBox();
     else if (view.box) {
       editing.seatInPage();   // the field in the page stands in for the new element too
@@ -98,6 +101,19 @@ export function createAnswers(copy, queue, ports) {
     }
     docket.updateDocket();
     ports.schedulePosition();
+  }
+
+  // A link half typed at one save is text, and whole again at the next: the server gave it back its
+  // ID and its thread (domain/deleted.mjs), and the page shows them again.
+  function giveBack(sessionId) {
+    for (var id in deleted) {
+      var turns = deleted[id];
+      if (turns.session === sessionId && !elementFor(id)) continue;
+      delete deleted[id];
+      if (turns.session !== sessionId || copy.hasThread(id)) continue;
+      copy.takeTurns(id, turns.directive, turns.thread);
+      marks.syncMarker(id);
+    }
   }
 
   // An html save answers as a markdown save does, but the page you type in can't change under

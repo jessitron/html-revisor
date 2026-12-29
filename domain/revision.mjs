@@ -4,6 +4,7 @@
 import { parse, serialize } from './canonical.mjs';
 import { ID, elementById, assignIds } from './identity.mjs';
 import { collectDirectives, threadOf, removeThreads, removeThread, setDirective, placeReply, replyCount, escapeDirectiveText } from './directives.mjs';
+import { threadedIn, idsIn, giveBack } from './deleted.mjs';
 import { scopeElements, editable } from './scopes.mjs';
 import { scopeMarkdown } from './to-markdown.mjs';
 import { fingerprint, baseOf, basesOf, threadBaseOf, around } from './bases.mjs';
@@ -86,10 +87,14 @@ function contentOf(el, author) {
   return scopeMarkdown(copy);
 }
 
-// Replace a scope, and its spill, with its markdown. Null when the scope can't take it.
-function reviseMarkdown(document, el, { id, markdown }, spilled, author, step) {
+// Replace a scope, and its spill, with its markdown. Null when the scope can't take it. deleted:
+// what the box session's saves before this one deleted (deleted.mjs); what is gone now comes back
+// as deleted.
+function reviseMarkdown(document, el, { id, markdown }, spilled, deleted, author, step) {
+  const were = idsIn(document), threaded = threadedIn([el, ...spilled], author);
   const saved = step('set markdown', () => saveMarkdown(el, markdown, spilled));
   if (!saved) return null;
+  const gone = [...giveBack(document, saved, deleted, were), ...threaded.filter((t) => !elementById(document, t.id))];
   const settled = step('settle', () => settle(document, saved));
   const { nodes } = settled;
   const changed = around(nodes.filter((n) => n.nodeType === 1));
@@ -97,7 +102,7 @@ function reviseMarkdown(document, el, { id, markdown }, spilled, author, step) {
     const holder = holderOf(nodes, id, new Set(scopeElements(settled.document)));
     return { html: servedHTML(nodes, author), id: holder, spill: spillIds(nodes, holder) };
   });
-  return { document: settled.document, changed, answer };
+  return { document: settled.document, changed, answer, deleted: gone };
 }
 
 // Set a text scope's content to the HTML the tab edited in place (html-edits.mjs). The scope
@@ -123,7 +128,8 @@ function reviseAttributes(document, el, { id, attributes }, author, step) {
 // link's href), "resolve", or "field" (change.field: the field's value, as
 // fields.mjs says, for an input, textarea, or select). A directive on an element that is gone lands on the nearest of
 // its ancestors the page holds (ancestors: their IDs, nearest first), after the directive there;
-// said is what the directive's box session last landed, as the file holds it.
+// said is what the directive's box session last landed, as the file holds it. deleted: the
+// threads whose element an earlier markdown save of the session deleted, as that save gave them.
 // Gives one of:
 //   {conflict}: see conflict above
 //   {refused}: why the change can't be made at all
@@ -132,8 +138,8 @@ function reviseAttributes(document, el, { id, attributes }, author, step) {
 //   or an html save, or for a directive that moved, {id, from, directive}: where it landed, the
 //   ID it was typed on, and the directive there now. contentBefore: a markdown or html save's
 //   scope before it, as markdown.
-//   fieldBefore: a field save's value before it.
-export function revise(text, change, kind, author, step = justRun, said = '') {
+//   fieldBefore: a field save's value before it. deleted: a markdown save's, for the next.
+export function revise(text, change, kind, author, step = justRun, said = '', deleted = []) {
   const document = readRevision(text, step);
   const typedOn = elementById(document, change.id);
   const holder = !typedOn && kind === 'directive' ? nearest(document, change.ancestors) : null;
@@ -153,7 +159,7 @@ export function revise(text, change, kind, author, step = justRun, said = '') {
     touched = setField(el, change.field);
   }
   const moved = holder ? { id: holder.getAttribute(ID), from: change.id, directive: collectDirectives(document, author)[holder.getAttribute(ID)] ?? '' } : {};
-  const revised = kind === 'markdown' ? reviseMarkdown(document, el, change, checked.spilled, author, step)
+  const revised = kind === 'markdown' ? reviseMarkdown(document, el, change, checked.spilled, deleted, author, step)
     : kind === 'html' ? reviseHTML(document, el, change, author, step)
     : kind === 'attributes' ? reviseAttributes(document, el, change, author, step)
     : { document, changed: around(touched), answer: moved };

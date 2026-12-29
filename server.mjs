@@ -107,7 +107,9 @@ function resolvedTurns() {
 // said(file, session, text): a directive save landed text (as the file holds it).
 // wrote(file, session, id, before, after): a content save on scope id took its markdown from
 //   before to after; the session's first save keeps its before, the last its after and id.
-// get(file, session): {said?, content?: {id, before, after}}; take(file, session) gives it once.
+// deleted(file, session, deleted): the threads whose element the session's markdown saves deleted
+//   (domain/deleted.mjs), for its next save to give back.
+// get(file, session): {said?, deleted?, content?: {id, before, after}}; take(file, session) gives it once.
 function boxSessions() {
   const sessions = new Map();
   const key = (file, session) => `${file}\n${session}`;
@@ -116,6 +118,7 @@ function boxSessions() {
   return {
     get,
     said: (file, session, text) => set(file, session, { said: text }),
+    deleted: (file, session, deleted) => set(file, session, { deleted }),
     wrote(file, session, id, before, after) {
       set(file, session, { content: { id, before: get(file, session).content?.before ?? before, after } });
     },
@@ -520,7 +523,8 @@ async function applyChange(res, file, urlPath, change, kind, { author, resolved,
   if (spill.length) span?.setAttribute('hrv.spill.count', spill.length);
   const onDisk = await inSpan('read file', {}, () => readText(file));
   span?.setAttribute('hrv.page.bytes', onDisk.length);
-  const revised = revise(onDisk, change, kind, author, step, sessions.get(file, session).said);
+  const { said, deleted } = sessions.get(file, session);
+  const revised = revise(onDisk, change, kind, author, step, said, deleted);
   if (revised.conflict) return sendConflict(res, urlPath, revised.conflict);
   if (revised.refused) throw new HttpError(400, revised.refused);
   if (revised.answer.spill?.length) span?.setAttribute('hrv.spill.made', revised.answer.spill.length);
@@ -535,6 +539,7 @@ async function applyChange(res, file, urlPath, change, kind, { author, resolved,
   resolved.note(file, id, revised.ended);
   const answer = answerOf(revised, author, step);
   if (kind === 'directive') sessions.said(file, session, landed(directive));
+  if (revised.deleted) sessions.deleted(file, session, revised.deleted);
   if (CONTENT.includes(kind)) sessions.wrote(file, session, answer.id ?? id, revised.contentBefore, answer.markdowns?.[answer.id ?? id]);
   if (kind === 'field' && draft) {
     if (revised.wrote) drafts.note(file, id, revised.fieldBefore);

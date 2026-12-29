@@ -90,6 +90,48 @@ test('a markdown save hands back the scope\'s markdown before it, threads left o
   assert.equal(revise(text, { id, base, directive: 'x' }, 'directive', AI).contentBefore, undefined);
 });
 
+// The markdown saves of one box session, each on what the last one wrote, as the server makes them.
+// Gives the page's body after each, its layout and IDs out, and the last outcome.
+function typed(body, selector, ...markdowns) {
+  let text = page(body), deleted, revised;
+  const { id } = at(text, selector);
+  const bodies = markdowns.map((markdown) => {
+    revised = revise(text, { id, base: baseOf(elementById(parse(text), id), AI), markdown }, 'markdown', AI, undefined, '', deleted);
+    ({ written: text, deleted } = revised);
+    return parse(text).body.innerHTML.replace(/ data-hrv="\d+"/g, '').replace(/\s+/g, ' ').replace(/ ?(<\/?[puli]+>) ?/g, '$1').replaceAll('--> ', '-->');
+  });
+  return { bodies, revised, text };
+}
+const LINK = '<p>see <a href="https://x.org"><!-- @AI: which docs? --><!-- @Human: these -->the docs</a> now</p>';
+const HALF = 'see [the docs](https://x.org now';
+
+test('a link half typed at a save loses its directive, and the save that ends it gives back its thread and its ID', () => {
+  const { id } = at(page(LINK), 'a');
+  const { bodies: [half, whole], revised, text } = typed(LINK, 'p', HALF, 'see [the docs](https://x.org) now');
+  assert.doesNotMatch(half, /<a|@AI|@Human/);
+  assert.equal(whole, LINK);
+  assert.equal(at(text, 'a').id, id);
+  assert.match(revised.answer.html, new RegExp(`<a data-hrv="${id}"`), 'the tab\'s copy has the ID too');
+  assert.deepEqual(revised.deleted, [], 'once');
+});
+
+test('it comes back with a new address on the same words, or new words on the same address, however many saves later', () => {
+  const back = /<!-- @AI: which docs\? --><!-- @Human: these -->/;
+  assert.match(typed(LINK, 'p', HALF, HALF + '!', 'see [the docs](https://x.org/new) now').bodies[2], back);
+  assert.match(typed(LINK, 'p', HALF, 'see [their docs](https://x.org) now').bodies[1], back);
+  const image = '<p>see <!-- @AI: bigger --><img src="a.png" alt="a cat"> here</p>';
+  assert.match(typed(image, 'p', 'see ![a cat](a.png here', 'see ![a cat](a.png) here').bodies[1], /see <!-- @AI: bigger --> ?<img src="a.png" alt="a cat"> here/);
+  const items = '<ul><li>x</li><li><!-- @AI: why? -->y</li></ul>';
+  assert.equal(typed(items, 'ul', '- x', '- new\n- y\n- x').bodies[1], '<ul><li>new</li><li><!-- @AI: why? -->y</li><li>x</li></ul>');
+});
+
+test('a directive whose element stays deleted goes with it: nothing else gets it', () => {
+  assert.doesNotMatch(typed(LINK, 'p', HALF, 'see [a page](https://y.org) now').bodies[1], /@AI/);
+  assert.doesNotMatch(typed('<ul><li>x</li><li><!-- @AI: why? -->y</li></ul>', 'ul', '- x', '- x\n- z').bodies[1], /@AI/);
+  const twins = '<ul><li>x</li><li>y</li><li><!-- @AI: why? -->y</li></ul>';
+  assert.doesNotMatch(typed(twins, 'ul', '- x\n- y', '- x\n- y!').bodies[1], /@AI/, 'an element that was there all along is not the one deleted');
+});
+
 test('a spill that moved is a conflict, for a markdown save', () => {
   const text = page('<p>one</p><div><p>two</p></div>');
   const { id, base } = at(text, 'p');

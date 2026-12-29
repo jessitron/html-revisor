@@ -447,6 +447,37 @@ test('server down as you type a directive and press Done: once it is back, the d
     tab.close();
   }));
 
+// ---- a link half typed at a pause ----
+
+test('a link half typed at a pause is text, and as it is whole again its directive and its marker are back; after Done they are gone', () =>
+  withServer(async (s) => {
+    s.write('link.html', '<html><head><title>t</title></head><body><p>see <a href="b"><!-- @AI: which one? -->the docs</a> now</p></body></html>');
+    const tab = await openTab(s, 'link.html');
+    assert.ok(tab.marker('a'));
+    const id = tab.idOf('a');
+    tab.edit('p');
+    const type = async (text) => {
+      tab.type(text, tab.document.getElementById('hrv-in-page') ?? tab.content());
+      await until(() => tab.hint() === 'saved');
+    };
+    await type('see [the docs](b now');
+    assert.ok(!tab.el('a'));
+    assert.equal(tab.count(), '0 directives');
+    await type('see [the docs](b/c) now');
+    assert.equal(tab.idOf('a'), id);
+    assert.equal(tab.marker('a').getAttribute('aria-label'), 'Agent working on: which one?');
+    assert.equal(tab.count(), '1 directive');
+    assert.match(s.read('link.html'), /<a[^>]*href="b\/c"[^>]*><!-- @AI: which one\? -->the docs<\/a>/);
+
+    await type('see [the docs](b/c now');
+    tab.done();
+    tab.edit('p');
+    await type('see [the docs](b/c) now');
+    assert.ok(!tab.marker('a'), 'the box closed on text, and the directive went with the link');
+    assert.doesNotMatch(s.read('link.html'), /@AI/);
+    tab.close();
+  }));
+
 // ---- a save, and the agent's change around it ----
 // The agent changes the words around what you save, and the tab hasn't heard. The save lands on
 // its own element, and the page catches up on the words around it, whatever kind of save it was.
