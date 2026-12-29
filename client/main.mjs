@@ -7,6 +7,7 @@ import {
 import { offsetIn } from './domain/caret-spot.mjs';
 import { joinTurn, extendsThread, pastSent } from './domain/thread.mjs';
 import { keysFor, isModeKey, isPlaceKey, stepKey, markKey, typingSomewhere } from './interface/keys.mjs';
+import { createLayer } from './interface/layer.mjs';
 import {
   readServed, elementFor, noRevise, targetElement, SPACE, describe, isHidden, isCell, follows, innerFirst, scopesOut, ancestorIds,
   isField, isPageField, isTyped, fieldValue, placeInPage, scrollToShow, returnFocus,
@@ -15,6 +16,7 @@ import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } fro
 import {
   inOrder, pathTo, nodeAt, cut, textsBetween, markOf, wrapIn, unwrap, unmark, mergeMarks, draftHtml, collapseSpace, takesLines,
 } from './interface/rich-text.mjs';
+import { createScopeRules } from './interface/scope-rules.mjs';
 import {
   fragmentFor, replaceRun, firstElement, bodyContent, destroys, swapOne, keepBasesOf,
 } from './interface/swap.mjs';
@@ -64,9 +66,11 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // agent take turns, and the box edits the directive in place.
   var replying = served.replying;
 
-  var layer = document.createElement('div');
-  layer.id = 'hrv-layer';
-  document.body.appendChild(layer);
+  const { layer, inLayer, isTool, layerOrigin, makeCrop, positionCrop } = createLayer();
+
+  const {
+    isScope, isTextScope, isLabel, isImage, canGoInPage, canSwitch, hasEditingState, editScope,
+  } = createScopeRules(function (id) { return markdowns[id]; });
 
   // ---- helpers ----
 
@@ -97,88 +101,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // it. The file says it; the agent's reply ends it.
   function isWorking(id) {
     return replying && hasText(id) && id !== boxId;
-  }
-
-  function inLayer(node) {
-    return node instanceof Node && layer.contains(node);
-  }
-
-  // Whether the element is an editable scope, one that edits as markdown; the server sent the
-  // markdown of each one. Every element targetElement finds is a scope and takes a directive.
-  function isScope(id) {
-    return typeof markdowns[id] === 'string';
-  }
-
-  // A text scope: an editable scope whose text edits where it sits on the page. One of these
-  // blocks, holding phrasing content only: text, inline markup, br, img. The rule is textScope in
-  // domain/scopes.mjs, which refuses an html save anywhere else; these lists are its.
-  var TEXT_SCOPE = /^(p|h[1-6]|li|dt|dd|td|th|pre|figcaption|caption)$/;
-  var BLOCK_TAGS = ('address article aside blockquote body details dialog div dl dd dt fieldset figcaption figure ' +
-    'footer form h1 h2 h3 h4 h5 h6 header hgroup hr li main menu nav ol p pre section summary ' +
-    'table caption colgroup thead tbody tfoot tr th td ul').split(' ');
-  var NONPROSE_TAGS = 'svg picture video audio canvas iframe embed object math input button select textarea meter progress hr'.split(' ');
-  // A link is one too when no text scope holds it: a link in a paragraph edits with the paragraph.
-  function isTextScope(id) {
-    var el = elementFor(id);
-    var link = !!el && el.localName === 'a';
-    if (!el || !isScope(id) || !(link || TEXT_SCOPE.test(el.localName)) || el.closest('svg') || noRevise(el)) return false;
-    var phrasing = Array.prototype.every.call(el.querySelectorAll('*'), function (d) {
-      return BLOCK_TAGS.indexOf(d.localName) < 0 && NONPROSE_TAGS.indexOf(d.localName) < 0;
-    });
-    if (!phrasing || !link) return phrasing;
-    for (var a = el.parentElement; a && a !== document.body; a = a.parentElement) {
-      if (a.hasAttribute('data-hrv') && isTextScope(a.getAttribute('data-hrv'))) return false;
-    }
-    return true;
-  }
-
-  // An svg label: a <text> holding text alone, an editable scope. In edit mode its text edits in
-  // a field laid over it (askLabel). The rule is svgLabel in domain/scopes.mjs.
-  function isLabel(id) {
-    var el = elementFor(id);
-    return !!el && isScope(id) && el.localName === 'text' && !!el.closest('svg') && el.children.length === 0 && !noRevise(el);
-  }
-
-  // An image: in edit mode, its alt and src edit in a popover under it (askImage).
-  function isImage(id) {
-    var el = elementFor(id);
-    return !!el && isScope(id) && el.localName === 'img' && !noRevise(el);
-  }
-
-  // Where the layer's origin sits in the document. Zero unless body is positioned.
-  function layerOrigin() {
-    var r = layer.getBoundingClientRect();
-    return { x: r.left + window.scrollX, y: r.top + window.scrollY };
-  }
-
-  // ---- crop marks ----
-
-  // How far outside the element's box its crop marks sit, from client.css.
-  var cropGap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hrv-crop-gap')) || 4;
-
-  function makeCrop(className) {
-    var crop = document.createElement('div');
-    crop.className = className;
-    crop.style.display = 'none';
-    layer.appendChild(crop);
-    return crop;
-  }
-
-  // Cover the element's box plus the gap, kept inside the document so it adds no scrolling.
-  function positionCrop(crop, el) {
-    var rect = el ? el.getBoundingClientRect() : null;
-    if (!rect || isHidden(rect)) { crop.style.display = 'none'; return; }
-    var doc = document.documentElement;
-    var o = layerOrigin();
-    var x = rect.left + window.scrollX, y = rect.top + window.scrollY;
-    var right = Math.min(x + rect.width + cropGap, Math.max(doc.scrollWidth, x + rect.width));
-    var bottom = Math.min(y + rect.height + cropGap, Math.max(doc.scrollHeight, y + rect.height));
-    var left = Math.max(0, x - cropGap), top = Math.max(0, y - cropGap);
-    crop.style.display = 'block';
-    crop.style.left = left - o.x + 'px';
-    crop.style.top = top - o.y + 'px';
-    crop.style.width = right - left + 'px';
-    crop.style.height = bottom - top + 'px';
   }
 
   // ---- hover ----
@@ -758,11 +680,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
       else toEditing(spot);
     }
     updateDocket();
-  }
-
-  // Whether the element has an editing state for edit mode to put it in.
-  function hasEditingState(id) {
-    return isTextScope(id) || isImage(id) || isLabel(id) || canGoInPage(id);
   }
 
   function toDirecting() {
@@ -1422,11 +1339,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     return { count: plans.length, held: held.length };
   }
 
-  // The tool's own nodes in the body: the layer, and the scripts the server added.
-  function isTool(node) {
-    return node === layer || (node.nodeType === 1 && /^hrv-/.test(node.id || ''));
-  }
-
   // The thread changed under the open box. It shows in the box. A reply after the turns the file
   // held settles them: they go up into the thread, and the field keeps what you typed past them,
   // to send as your next turn. Done then tells what you added since the reply.
@@ -1563,17 +1475,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   var inPage = false;       // the open box's markdown field is in the page
   var standIn = null;       // the cell that holds the field in a row, while it stands in for a cell
   var HIDDEN = 'data-hrv-in-markdown';   // on the element the field stands in for; client.css hides it
-
-  // The editable scope's markdown can go in the page, and whether it switches there and back
-  // with its text in place. The rules are markdownInPage and switchesPlace in domain/scopes.mjs.
-  function canGoInPage(id) {
-    var el = elementFor(id);
-    return !!el && isScope(id) && !el.closest('svg') && !noRevise(el);
-  }
-
-  function canSwitch(id) {
-    return isTextScope(id) && canGoInPage(id);
-  }
 
   // Where the box's element shows: the field, while it stands in for the element.
   function shownAs(id) {
@@ -2843,22 +2744,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   document.addEventListener('submit', function (e) {
     if (!inLayer(e.target)) e.preventDefault();
   });
-
-  // What a click on el edits in edit mode: the nearest text scope that holds it, so a link or a
-  // span in a paragraph puts the caret in the paragraph; else el, when it is an editable scope
-  // whose markdown can stand in the page. An image or an svg label is its own, in a paragraph or
-  // not: it edits in a field of its own (askImage, askLabel). Else nothing, and the click opens the box.
-  function editScope(el) {
-    var hit = el.getAttribute('data-hrv');
-    if (isImage(hit) || isLabel(hit)) return hit;
-    var out = scopesOut(el);
-    for (var i = 0; i < out.length; i++) {
-      var id = out[i].getAttribute('data-hrv');
-      if (isTextScope(id)) return id;
-    }
-    var own = el.getAttribute('data-hrv');
-    return canGoInPage(own) ? own : null;
-  }
 
   // Capture phase on document, so page handlers and link navigation lose.
   document.addEventListener('click', function (e) {
