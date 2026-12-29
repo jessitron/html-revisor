@@ -96,17 +96,37 @@ export function destroys(el, root, boxEl, kept, keep) {
 
 // The swap's content goes in. Keeps become the tab's own elements. An element whose tag and
 // attributes are the same keeps its node and takes new children, and children already in
-// place don't move, so the page doesn't jump; body always does this.
+// place don't move, so the page doesn't jump; body always does this. The new nodes go in before
+// the old ones go out: each keep moves from its old place in the page to its new one, and what
+// you type in stays in the page throughout (place).
 export function swapOne(el, root, kept, keep, textEl, isTool) {
-  var children = root.nodeType === 1 && el !== document.body && !sameElement(el, root, textEl) ? null : Array.prototype.slice.call(root.childNodes);
+  if (root.nodeType === 1 && el !== document.body && !sameElement(el, root, textEl)) {
+    el.parentNode.insertBefore(root, el);
+    placeKeeps(root, kept, keep);
+    el.remove();
+  } else {
+    var nodes = Array.prototype.map.call(root.childNodes, function (c) { return keepOf(c, keep) ? kept[keepOf(c, keep)] : c; }).filter(Boolean);
+    setChildren(el, nodes, kept, keep, isTool);
+  }
+}
+
+function placeKeeps(root, kept, keep) {
   keepsIn(root, keep).forEach(function (c) {
-    if (children && c.parentNode === root) return;
     var k = kept[keepOf(c, keep)];
-    if (k) c.parentNode.replaceChild(k, c);
-    else c.parentNode.removeChild(c);
+    if (k) place(k, c.parentNode, c);
+    c.remove();
   });
-  if (!children) return el.parentNode.replaceChild(root, el);
-  setChildren(el, children.map(function (c) { return keepOf(c, keep) ? kept[keepOf(c, keep)] : c; }).filter(Boolean), isTool);
+}
+
+// The node goes in the parent, before the one there. moveBefore keeps the focus in a node that
+// moves within the page, and the caret of a field; of text in place it drops the selection, which
+// goes back. insertBefore takes the node out first, so in a browser without moveBefore the focus goes.
+function place(node, parent, before) {
+  if (!node.isConnected || !parent.moveBefore) return parent.insertBefore(node, before);
+  var active = document.activeElement, sel = window.getSelection();
+  var at = active && active.isContentEditable && node.contains(active) && sel.focusNode ? [sel.anchorNode, sel.anchorOffset, sel.focusNode, sel.focusOffset] : null;
+  parent.moveBefore(node, before);
+  if (at) sel.setBaseAndExtent.apply(sel, at);
 }
 
 // The tab's element a against the file's b. A tabindex the tab lent for focus (returnFocus)
@@ -121,16 +141,19 @@ function sameElement(a, b, textEl) {
   return true;
 }
 
-function setChildren(parent, nodes, isTool) {
+function setChildren(parent, nodes, kept, keep, isTool) {
   var wanted = new Set(nodes);
-  Array.prototype.slice.call(parent.childNodes).forEach(function (n) {
-    if (!wanted.has(n) && !isTool(n)) parent.removeChild(n);
-  });
+  var goes = function (n) { return !wanted.has(n) && !isTool(n); };
+  var old = Array.prototype.filter.call(parent.childNodes, goes);
   var at = parent.firstChild;
   nodes.forEach(function (n) {
+    while (at && goes(at)) at = at.nextSibling;
     if (at === n) { at = n.nextSibling; return; }
-    parent.insertBefore(n, at);
+    var made = !n.isConnected;
+    place(n, parent, at);
+    if (made && n.nodeType === 1) placeKeeps(n, kept, keep);
   });
+  old.forEach(function (n) { if (n.parentNode === parent) n.remove(); });
 }
 
 // The IDs whose base and markdown stay as the tab had them: in a held swap, and around it.

@@ -234,12 +234,18 @@ export function createEditing(copy, queue, ports) {
   }
 
   // The field sits by its element, and the element hides. A save's answer and a swap put in a
-  // new element, or move nodes around the field; this puts it back.
-  function seatInPage() {
+  // new element, or move nodes around the field; this puts it back. typing: the field had the focus
+  // (typingInField), which it loses when it leaves the page with an element around it.
+  function seatInPage(typing) {
     if (!markdown.inPage) return;
     var el = elementFor(session.id);
     if (!el) return;
     markdown.seat(el, ((queue.spills[session.id] || {}).ids || []).map(elementFor));
+    if (typing) markdown.field.focus({ preventScroll: true });
+  }
+
+  function typingInField() {
+    return markdown.inPage && document.activeElement === markdown.field;
   }
 
   // You typed in the field. The page shows each edit when the server answers the save; blank
@@ -510,7 +516,7 @@ export function createEditing(copy, queue, ports) {
     get directing() { return directing; },
     get textEl() { return textEl; },
     get inPage() { return markdown.inPage; },
-    setDirecting, open, finish, close, enter, shownAs, switchPlace, seatInPage, syncEditing, positionTag,
+    setDirecting, open, finish, close, enter, shownAs, switchPlace, seatInPage, typingInField, syncEditing, positionTag,
     seatText, inText, textInput, beforeInput, textKey, caretSpot, caretInText, fieldSaved, fieldTakes, textBack,
   };
 }

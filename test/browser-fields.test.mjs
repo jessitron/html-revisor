@@ -163,3 +163,69 @@ browserTest('fields: as the page goes elsewhere, the last text goes out ahead of
     assert.deepEqual(went, ['save, outliving the page', 'many spans']);
     await until(() => typed().endsWith(' and last'));
   }, { extra: { 'big.html': big }, telemetry: true }));
+
+// ---- the agent changes what holds the field you are typing in ----
+// The next key goes in the field, at the caret, and the field's change event still comes as you
+// leave it. The change event is what ends the typing.
+
+const held = path.join(path.dirname(form), 'held.html');
+fs.writeFileSync(held, `<html><head><title>t</title></head><body><section><h1>Questions</h1><form><label>Why? <textarea></textarea></label></form><p>Edit me here</p>
+<table><tbody><tr><td>Cell one</td><td>Cell two</td></tr></tbody></table></section></body></html>`);
+
+const around = {
+  'an attribute on the form': [/<form/, '<form class="x"'],
+  'an attribute on the form and on the section around it': [/<section([^]*)<form/, '<section class="y"$1<form class="x"'],
+  'a new parent for the form': [/(<form[^]*<\/form>)/, '<div class="x">$1</div>'],
+  'words before the form\'s label': [/<label/, 'Say: <span class="x">it</span> <label'],
+  'the place of the form': [/(<form[^]*<\/form>)([^]*)(<\/section>)/, '$2<p class="x">Last:</p>$1$3'],
+};
+const changeAround = async (page, s, [was, now]) => {
+  const before = s.read('held.html');
+  const after = before.replace(was, now);
+  assert.notEqual(after, before);
+  fs.writeFileSync(path.join(s.dir, 'held.html'), after);
+  await until(() => page.locator('.x').count());
+};
+
+for (const [what, change] of Object.entries(around)) {
+  browserTest(`the agent changes ${what} as you type in a field: the focus and the caret stay`, () =>
+    withBrowser(async ({ page, s }) => {
+      await open(page, s, 'held.html');
+      await page.click('textarea');
+      await page.keyboard.type('one three');
+      const said = () => /<textarea[^>]*>([^<]*)</.exec(s.read('held.html'))?.[1];
+      await until(() => said() === 'one three');
+      for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft');
+      await page.evaluate(() => {
+        window.field = document.querySelector('textarea');
+        window.changed = 0;
+        document.addEventListener('change', () => { window.changed++; });
+      });
+      await changeAround(page, s, change);
+      await page.keyboard.type('two ');
+      assert.deepEqual(await page.evaluate(() => {
+        const { field } = window;
+        return [field === document.querySelector('textarea'), document.activeElement === field, field.value, field.selectionStart];
+      }), [true, true, 'one two three', 8]);
+      await until(() => said() === 'one two three');
+      await page.evaluate(() => document.activeElement.blur());
+      assert.equal(await page.evaluate(() => window.changed), 1);
+    }, { extra: { 'held.html': held } }));
+}
+
+for (const [where, selector, attribute] of [['a paragraph', 'p', 'section'], ['a cell', 'td', 'table']]) {
+  for (const how of ['text in place', 'markdown in the page']) {
+    browserTest(`the agent changes an attribute around ${where} whose ${how} you edit: the focus and the caret stay`, () =>
+      withBrowser(async ({ page, s }) => {
+        await open(page, s, 'held.html');
+        await page.click(selector);
+        if (how !== 'text in place') await page.keyboard.press('Meta+/');
+        await page.keyboard.press('Meta+ArrowRight');
+        await page.keyboard.press('ArrowLeft');
+        await changeAround(page, s, [`<${attribute}`, `<${attribute} class="x"`]);
+        await page.keyboard.type('!?');
+        const text = selector === 'p' ? 'Edit me her!?e' : 'Cell on!?e';
+        await until(() => s.read('held.html').includes(text));
+      }, { extra: { 'held.html': held } }));
+  }
+}

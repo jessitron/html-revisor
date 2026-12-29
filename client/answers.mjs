@@ -17,7 +17,7 @@ var KEPT = new RegExp('^' + KEEP + ' (\\d+)$');
 //   view      the open box as you see it (interface/box-view.mjs): box, its element or null
 //   box       dropBox(), syncBar(), syncActions(), showThread()
 //   editing   what you edit in the page: textEl, read as it is now;
-//             seatText(), seatInPage(), shownAs(id), caretSpot(), caretInText(spot),
+//             seatText(), seatInPage(typing), typingInField(), caretSpot(), caretInText(spot),
 //             fieldSaved(markdown), fieldTakes(markdown), textBack()
 //   marks     syncMarker(id), syncNotices(list), marked(), the IDs with a marker, moved(from, to),
 //             an element's new ID, and dropGone(), some elements left the page
@@ -73,8 +73,7 @@ export function createAnswers(copy, queue, ports) {
   // box's next save replaces them too, so the page takes its HTML in place of all of them.
   function applyScope(id, data, sessionId, sent) {
     var el = elementFor(id);
-    var field = view.box && editing.shownAs(session.id);
-    var typing = !!field && field === document.activeElement && field !== elementFor(session.id);   // in the markdown field
+    var typing = editing.typingInField();
     var focused = el && !typing && el.contains(document.activeElement);
     var spot = focused && el === editing.textEl ? editing.caretSpot() : null;   // the caret goes to the new element
     delete heldHtml[id];   // what this answer holds is newer
@@ -94,8 +93,7 @@ export function createAnswers(copy, queue, ports) {
     if (sessionId) giveBack(sessionId);
     if (view.box && !elementFor(session.id)) box.dropBox();
     else if (view.box) {
-      editing.seatInPage();   // the field in the page stands in for the new element too
-      if (typing) field.focus({ preventScroll: true });   // it left the page with what held its element
+      editing.seatInPage(typing);   // the field in the page stands in for the new element too
       editing.seatText();     // and the text in place is the new element's
       if (spot && editing.textEl) editing.caretInText(spot);
       view.box.setAttribute('aria-label', describe(elementFor(session.id)));
@@ -247,12 +245,13 @@ export function createAnswers(copy, queue, ports) {
       if (boxEl && destroys(el, root, boxEl, kept, KEPT)) { held.push(el); return; }
       plans.push({ el: el, root: root, fields: fields, self: self });
     });
+    var typing = editing.typingInField();
     plans.forEach(function (p) {
       p.fields.forEach(function (f) { takeField(f.own, f.file); });
       if (!p.self) swapOne(p.el, p.root, kept, KEPT, editing.textEl, ports.isTool);
     });
     if (plans.length) {
-      editing.seatInPage();
+      editing.seatInPage(typing);
       editing.seatText();
       box.syncBar();
     }
