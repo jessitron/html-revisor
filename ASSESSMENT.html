@@ -307,21 +307,21 @@
           </tr>
           <tr>
             <td>2</td>
-            <td><a href="#r2">Split <code>scopes.mjs</code> by idea</a></td>
+            <td><a href="#r2">Split <code>scopes.mjs</code> by idea</a> (done)</td>
             <td><span class="pill high">high</span></td>
             <td>low</td>
             <td>fidelity</td>
           </tr>
           <tr>
             <td>3</td>
-            <td><a href="#r3">The client is an app: give it tiers and a protocol</a></td>
+            <td><a href="#r3">The client is an app: give it tiers and a protocol</a> (done)</td>
             <td><span class="pill high">high</span></td>
             <td>high</td>
             <td>fidelity, ergonomics</td>
           </tr>
           <tr>
             <td>4</td>
-            <td><a href="#r4">One owner for the wire protocol</a></td>
+            <td><a href="#r4">One owner for the wire protocol</a> (done)</td>
             <td><span class="pill med">medium</span></td>
             <td>low</td>
             <td>upkeep</td>
@@ -466,7 +466,10 @@
         </p>
       </div>
       <div class="rec" id="r3">
-        <h3>3 · The client is an app: give it tiers and a protocol</h3>
+        <h3>3 · The client is an app: give it tiers and a protocol: done</h3>
+        <p>
+          Done: the client is modules under <code>client/</code>, in the three tiers below, held to them by the architecture test. The server joins them into one inline script on each GET, instead of serving each from a dot path, so a page and its client always match. The names differ from the sketch; README's Design section, "The client", says what each module holds. What follows is the assessment as written.
+        </p>
         <p>
           <code>client.js</code> is the largest file, 1,474 lines, and a whole little app: a view, a sync engine, a server conversation, its own telemetry. It has none of the layering the server has. Its hardest part has no shape: twenty top-level variables that together are a state machine for "what the file holds, what this tab typed, what's in flight, what came back". Every client test drives it through a linkedom tab with a faked focus model and a fast clock, and four CLAUDE.md gotchas are about that harness.
         </p>
@@ -672,7 +675,10 @@
         </ol>
       </div>
       <div class="rec" id="r4">
-        <h3>4 · One owner for the wire protocol</h3>
+        <h3>4 · One owner for the wire protocol: done</h3>
+        <p>
+          Done: <code>domain/protocol.mjs</code> holds each shape with its check and its error message. The server checks bodies with it, the client builds bodies with it, and README has the short table. What follows is the assessment as written.
+        </p>
         <p>
           The PUT, POST, and SSE shapes are written out three times: README's Design section (one bullet runs past 600 words), the comments over <code>putChange</code> and <code>postDone</code>, and the 400 error messages, which describe the shapes by hand. Each change to the protocol touches all three, plus <code>client.js</code>.
         </p>
@@ -732,7 +738,7 @@
         <path d="M210 50 L250 50" class="arrow" marker-end="url(#a5)"></path>
         <rect x="250" y="20" width="230" height="60" rx="8" class="t1"></rect>
         <text x="262" y="44" class="bold small">1 + 4 · revision + protocol</text>
-        <text x="262" y="62" class="small goodtext">1 done; 4 next</text>
+        <text x="262" y="62" class="small goodtext">done</text>
         <path d="M480 50 L520 50" class="arrow" marker-end="url(#a5)"></path>
         <rect x="520" y="20" width="200" height="60" rx="8" class="box"></rect>
         <text x="532" y="44" class="bold small">context map</text>
@@ -740,7 +746,7 @@
         <path d="M720 50 L760 50" class="arrow" marker-end="url(#a5)"></path>
         <rect x="760" y="20" width="228" height="60" rx="8" class="browser"></rect>
         <text x="772" y="44" class="bold small">3 · client in tiers</text>
-        <text x="772" y="62" class="small muted">design pass first</text>
+        <text x="772" y="62" class="small goodtext">done</text>
       </svg>
       <p>5 rides along with whichever change touches the file.</p>
     </section>

@@ -124,6 +124,13 @@
             </td>
           </tr>
           <tr>
+            <td>Plain calls</td>
+            <td><code>client-box-session.test.mjs</code></td>
+            <td>
+              One opening of the box: what it opened with, what stays once it is gone, what you wrote in it, and the docket's words.
+            </td>
+          </tr>
+          <tr>
             <td>Server</td>
             <td><code>acceptance.test.mjs</code></td>
             <td>
@@ -266,6 +273,9 @@
       <h2>Domain, tab, or browser</h2>
       <p>
         A rule goes in the domain and its test in an example table, with no browser: which scopes are text scopes, whose markdown can go in the page, which switch (<code>scopes.test.mjs</code>). While the client keeps a copy of a rule, a tab test holds the copy to the domain's answers on every element of real pages (<code>client-scope-rules.test.mjs</code>).
+      </p>
+      <p>
+        The client has a domain of its own, <code>client/domain/</code>, with no DOM in it. Its tests import a module in plain node and hand it fakes for its ports: the save queue gets a server and a clock that the test drives (<code>save-queue.test.mjs</code>), so the order of saves and what a lost answer leaves behind need no tab and no waiting.
       </p>
       <p>
         The tab (linkedom) tests what the client says and what reaches the file: the box, markers, docket, saves and their answers, the keys it takes. It has no layout, paint, focus, <code>contenteditable</code>, or <code>execCommand</code>, and <code>getBoundingClientRect</code> gives zeros, so it passed while the editing tag's key wrapped and clipped, and while a long paragraph doubled in height the moment its text went in place.
