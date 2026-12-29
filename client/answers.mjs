@@ -5,7 +5,7 @@ import { KEEP } from '../domain/protocol.mjs';
 import { joinTurn, extendsThread, pastSent } from './domain/thread.mjs';
 import { elementFor, describe, returnFocus } from './interface/page.mjs';
 import {
-  fragmentFor, replaceRun, firstElement, bodyContent, destroys, swapOne, keepBasesOf,
+  fragmentFor, replaceRun, firstElement, bodyContent, keepOwn, destroys, swapOne, keepBasesOf,
 } from './interface/swap.mjs';
 import { fit } from './interface/widgets.mjs';
 
@@ -28,11 +28,11 @@ export function createAnswers(copy, queue, ports) {
   var heldHtml = {};        // id -> the answer to an html save, for the page once its text leaves place
 
   // A PUT landed: the page, the box, and the docket take its answer. body is what it sent.
-  // The order matters. First the element: its bases, its directive and where that landed, its new
+  // The order matters. First the element: its bases and markdown, its directive and where that landed, its new
   // HTML, and the marks. Then the versions: copy.version and copy.shown are compared with the
   // file before the save, and only then move on. Last, the docket and the box say how it went.
   function answered(change, data, body) {
-    copy.takeBases(data.bases);
+    copy.takeAnswer(data, change.kind === 'field' ? change.id : null);
     if (change.kind === 'directive') copy.savedDirectives[change.id] = body.directive;
     if (change.kind === 'directive' && data.from) landedOn(change.id, data);
     if (change.kind === 'resolve') copy.savedDirectives[change.id] = '';
@@ -43,7 +43,7 @@ export function createAnswers(copy, queue, ports) {
     if (change.span && typeof data.html === 'string') ports.setText(change.span, 'hrv.html.after', data.html);
     // The file changed since this tab last saw it: catch up on what else changed. The page
     // shows the save's file only when the save was the one change since what it showed.
-    if (data.before !== copy.version) queue.addRefresh(null);
+    if (data.before !== copy.version || (data.before !== copy.shown && !session.held)) queue.addRefresh(null);
     if (data.before === copy.shown && !session.held) copy.shown = data.after;
     copy.version = data.after;
     docket.showProblem(docket.notice(), true);
@@ -57,8 +57,7 @@ export function createAnswers(copy, queue, ports) {
     takeHeld();   // an answer that came after its text left place waited only for its own save to end
   }
 
-  // A markdown save answers with the HTML that replaced the scope. The page takes it, and the
-  // markdown of the scopes around it. Elements the edit deleted take their directives with them.
+  // A markdown save answers with the HTML that replaced the scope. The page takes it. Elements the edit deleted take their directives with them.
   // If the scope's own element went (a list typed into a paragraph), its ID moves to the one
   // that holds it now, and so do its directive, the box, and changes not yet sent.
   // A save can make elements beside the scope's own (a <p> typed in a paragraph splits it): the
@@ -69,7 +68,6 @@ export function createAnswers(copy, queue, ports) {
     var spot = focused && el === editing.textEl ? editing.caretSpot() : null;   // the caret goes to the new element
     delete heldHtml[id];   // what this answer holds is newer
     if (el) replaceRun([el].concat((sent || []).map(elementFor).filter(Boolean)), fragmentFor(el, data.html));
-    for (var k in data.markdowns) copy.markdowns[k] = data.markdowns[k];
     if (data.id && data.id !== id) moveId(id, data.id);
     if (focused) returnFocus(elementFor(data.id || id));   // focus came back here on close
     delete queue.spills[id];
@@ -96,10 +94,9 @@ export function createAnswers(copy, queue, ports) {
 
   // An html save answers as a markdown save does, but the page you type in can't change under
   // the caret: while its text is in place, the answer waits (heldHtml), and the page takes it
-  // when the text leaves place (seatText). The markdown comes now, and the markdown field
+  // when the text leaves place (seatText). The markdown came with the bases, and the markdown field
   // follows the page until you type in the field.
   function tookHtml(id, data) {
-    for (var k in data.markdowns) copy.markdowns[k] = data.markdowns[k];
     heldHtml[id] = data;
     var field = view.box && session.id === id && editing.field;
     if (field && !editing.fieldTyped && typeof copy.markdowns[id] === 'string') {
@@ -193,12 +190,14 @@ export function createAnswers(copy, queue, ports) {
   // version the page shows. In each, <!--hrv-keep N--> stands for an element the tab already has
   // unchanged, wherever it sits now: the tab puts that element itself there, so it stays the same
   // node, with the open box on it. A swap that would change the open box's element, or take it
-  // out of the page, is held until the box closes; the docket says so. A swap the page already
-  // shows (its base is the tab's) is no change. Bases and markdowns come from the state, except
+  // out of the page, is held until the box closes; the docket says so. An element the page already
+  // shows as the state has it (its base is the tab's), as when the tab saved it, is no change: its
+  // swap is dropped, and inside another swap the tab's own element stays. Bases and markdowns come from the state, except
   // for held elements and those around them, which keep the old: a content save there is
   // refused, as it was. Gives {count, held}.
   function swapIn(state) {
     var swaps = state.swaps || [];
+    var shows = function (id) { return id in copy.bases && copy.bases[id] === state.bases[id]; };
     var kept = {};
     Array.prototype.forEach.call(document.querySelectorAll('[data-hrv]'), function (el) {
       if (!ports.inLayer(el)) kept[el.getAttribute('data-hrv')] = el;
@@ -208,8 +207,9 @@ export function createAnswers(copy, queue, ports) {
     swaps.forEach(function (s) {
       var el = kept[s.id];
       if (!el) { lost = true; return; }
-      if (copy.bases[s.id] === state.bases[s.id]) return;
+      if (shows(s.id)) return;
       var made = fragmentFor(el, s.html);
+      keepOwn(made, function (id) { return id !== s.id && !!kept[id] && shows(id); }, KEEP);
       var root = el === document.body ? bodyContent(made) : firstElement(made);
       if (!root) { lost = true; return; }
       if (boxEl && destroys(el, root, boxEl, kept, KEPT)) { held.push(el); return; }

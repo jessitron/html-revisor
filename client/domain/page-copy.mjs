@@ -14,7 +14,7 @@ export function createPageCopy(served) {
     shown: served.version,         // the version of the file whose content the page shows; catching up starts from it
     savedDirectives: Object.assign({}, served.directives), // id -> directive text as the file on disk holds it
     hasText, hasThread, lastSaid, isNewReply, repliesSeen,
-    setDirective, moveId, takeTurns, takeBases, hold, boxClosed, caughtUp
+    setDirective, moveId, takeTurns, takeAnswer, hold, boxClosed, caughtUp
   };
   var heldBases = {};       // id -> true: elements whose base stays as the tab had it until the box closes
   // id -> true: elements held for a box now closed. The page shows their old content until the
@@ -71,10 +71,21 @@ export function createPageCopy(served) {
     else delete copy.threads[id];
   }
 
-  // A save's answer brings new bases. An element held for the open box keeps the base the box
-  // opened on, so no content save lands on content the box doesn't show.
-  function takeBases(bases) {
-    for (var id in bases) if (!heldBases[id] && !staleBases[id]) copy.bases[id] = bases[id];
+  // A save's answer brings new bases, and markdowns. The tab never holds a base for content it
+  // doesn't show, or an edit made on the old content would land over the new. So:
+  //   An element held for the open box keeps the base the box opened on.
+  //   When the file had changed beyond what the page shows, the answer says what each base was
+  //   just before the save (were). One that differs from the tab's keeps the tab's, and its
+  //   markdown, until the catch-up shows what changed.
+  // field: the ID of the page's field the save was for. Its base is taken whatever it was: a
+  // field's save writes its value alone, and a swap would take the field from under your typing.
+  function takeAnswer({ bases, were = {}, markdowns = {} }, field) {
+    for (var id in bases) {
+      if (heldBases[id] || staleBases[id]) continue;
+      if (id in were && were[id] !== copy.bases[id] && id !== field) continue;
+      copy.bases[id] = bases[id];
+      if (id in markdowns) copy.markdowns[id] = markdowns[id];
+    }
   }
 
   // The page holds a swap back for the open box: these elements, {id: true}, keep their base and

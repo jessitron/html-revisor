@@ -133,10 +133,11 @@ export function createSaveQueue(copy, ports = {}) {
   // A directive save carries the replies the tab has seen on the element, so the server refuses
   // one typed before a reply came in, instead of writing it again after the reply. It carries the
   // element's ancestors too, for where it lands if the element is gone. A save from a box names
-  // its session, which Done names too. A field's body changes what the next one says (fieldBody):
+  // its session, which Done names too. Every save names the version the page shows, so the answer
+  // tells what else changed since. A field's body changes what the next one says (fieldBody):
   // build one body per request sent, and none to look at.
   function bodyFor(change) {
-    var value, extras = { session: change.session };   // changeBody takes the extras that go with the kind
+    var value, extras = { session: change.session, shown: copy.shown || '' };   // changeBody takes the extras that go with the kind
     if (change.kind === 'field') value = fieldBody(change.id, extras);
     else if (change.kind === 'html') {
       value = queue.htmls[change.id];

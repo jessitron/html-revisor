@@ -235,3 +235,17 @@ test('a reply to an element with no thread, or one that is gone, is a conflict t
   assert.equal(gone.error, 'that element is gone from the file');
   assert.deepEqual(gone.now, {});
 });
+
+test('when the page shows another version than the file held, the answer says what each base was before the save', () => {
+  const shown = page('<div>Why? <p>one</p></div><h2>Two</h2>');
+  const text = shown.replace('Why?', 'Why so?');
+  const [p, div, body] = ['p', 'div', 'body'].map((selector) => at(text, selector));
+  const save = (version) => answerOf(revise(text, { ...p, markdown: 'uno', shown: version }, 'markdown', AI), AI);
+  const answer = save(fingerprint(shown));
+  assert.deepEqual(answer.were, Object.fromEntries([p, div, body].map(({ id, base }) => [id, base])));
+  assert.notEqual(answer.were[div.id], at(shown, 'div').base, 'the tab, which shows the old words, can tell');
+  assert.equal(save(fingerprint(text)).were, undefined);
+  assert.equal(save(undefined).were, undefined);
+  const made = answerOf(revise(text, { ...p, markdown: 'uno\n\ndos', shown: '' }, 'markdown', AI), AI);
+  assert.ok(Object.keys(made.bases).some((id) => !(id in made.were)), 'an element the save made was nothing before');
+});

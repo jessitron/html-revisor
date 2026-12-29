@@ -67,10 +67,13 @@ export const NOTICES_EVENT = 'notices';
 //     "over": "…"         the value the tab last sent: the save lands on it whatever the base
 //   {"id", "base", "resolve": true}            Resolve: removes the element's thread
 // A directive, markdown, html, or attributes change may carry "session", its box session's ID.
+// Any may carry "shown", the version of the file whose content the page shows, "" for none.
 //
 // Answers. Landed, 200:
 //   {"ok": true, "count", "bases": {id: base}, "before", "after"}
 //     count: the directives in the file. bases: the new ones. before, after: the file's versions.
+//   "were": {id: base}, when before isn't the version shown: what the bases were just before the
+//     change. The page shows an element's new base only if it had this one.
 //   markdown, html, attributes add "html" (what replaced the scope, as served), "id" (the one
 //     that holds the scope now, or null), "spill": [id], "markdowns": {id: markdown or null}, "notices"
 //   field adds "notices", and so does a directive that says something
@@ -81,12 +84,12 @@ export const NOTICES_EVENT = 'notices';
 
 // The extras each kind takes, in the order a body carries them.
 const EXTRAS = {
-  directive: ['replies', 'ancestors', 'session'],
-  markdown: ['session', 'spill'],
-  html: ['paragraphs', 'session'],
-  attributes: ['session'],
-  resolve: [],
-  field: ['draft', 'over'],
+  directive: ['replies', 'ancestors', 'session', 'shown'],
+  markdown: ['session', 'spill', 'shown'],
+  html: ['paragraphs', 'session', 'shown'],
+  attributes: ['session', 'shown'],
+  resolve: ['shown'],
+  field: ['draft', 'over', 'shown'],
 };
 
 const isString = (v) => typeof v === 'string';
@@ -101,6 +104,7 @@ const EXTRA_FITS = {
   paragraphs: isBoolean,
   draft: isBoolean,
   over: isString,
+  shown: isString,
 };
 
 const KIND_FITS = {
@@ -126,7 +130,7 @@ export function wrongChange(body) {
   const kind = changeKind(body);
   const extraFits = (name) => body[name] === undefined || (EXTRAS[kind].includes(name) && EXTRA_FITS[name](body[name], body.id));
   if (kind && isString(body.id) && isString(body.base) && Object.keys(EXTRA_FITS).every(extraFits)) return null;
-  return 'body must look like {"id": "<id>", "base": "<base>", "directive": "text", "replies"?: <n>, "ancestors"?: ["<id>"], "session"?: "<box session>"}, or with "markdown": "…", "spill"?: ["<id>"], "session"?: "<box session>"; "html": "…", "paragraphs"?: true, "session"?: "<box session>"; "attributes": {"<name>": "value"}, "session"?: "<box session>"; "resolve": true; or "field": <value>, "draft"?: true, "over"?: "<value>" instead';
+  return 'body must look like {"id": "<id>", "base": "<base>", "directive": "text", "replies"?: <n>, "ancestors"?: ["<id>"], "session"?: "<box session>"}, or with "markdown": "…", "spill"?: ["<id>"], "session"?: "<box session>"; "html": "…", "paragraphs"?: true, "session"?: "<box session>"; "attributes": {"<name>": "value"}, "session"?: "<box session>"; "resolve": true; or "field": <value>, "draft"?: true, "over"?: "<value>" instead; any may add "shown": "<version>"';
 }
 
 // The body of a change. extras: by name, of which the body takes those that go with its kind;

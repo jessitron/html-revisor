@@ -47,7 +47,7 @@ test('a thread moves to the element that holds its scope now, unless one is ther
 test('a held element keeps its base through a save\'s answer and a catch-up while the box is open', () => {
   const copy = page();
   copy.hold({ 1: true, 3: true });
-  copy.takeBases({ 1: 'b1', 2: 'b2', 3: 'b3' });
+  copy.takeAnswer({ bases: { 1: 'b1', 2: 'b2', 3: 'b3' } });
   assert.deepEqual(copy.bases, { 1: 'a1', 2: 'b2', 3: 'a3' });
   copy.caughtUp({ bases: { 1: 'c1', 2: 'c2', 3: 'c3' }, markdowns: { 1: 'un', 2: 'deux' } });
   assert.deepEqual([copy.bases, copy.markdowns], [{ 1: 'a1', 2: 'c2', 3: 'a3' }, { 1: 'one', 2: 'deux' }]);
@@ -57,11 +57,11 @@ test('the box closes: a save\'s answer still leaves the held bases old, until th
   const copy = page();
   copy.hold({ 1: true });
   copy.boxClosed();
-  copy.takeBases({ 1: 'b1', 2: 'b2' });
+  copy.takeAnswer({ bases: { 1: 'b1', 2: 'b2' } });
   assert.deepEqual([copy.bases['1'], copy.bases['2']], ['a1', 'b2'], 'or the swap would look done');
   copy.caughtUp({ bases: { 1: 'c1' }, markdowns: { 1: 'un' } });
   assert.deepEqual([copy.bases['1'], copy.markdowns['1']], ['c1', 'un']);
-  copy.takeBases({ 1: 'd1' });
+  copy.takeAnswer({ bases: { 1: 'd1' } });
   assert.equal(copy.bases['1'], 'd1', 'nothing is held');
 });
 
@@ -72,4 +72,15 @@ test('a second box\'s hold outlasts the catch-up behind the first', () => {
   copy.hold({ 2: true });
   copy.caughtUp({ bases: { 1: 'c1', 2: 'c2' } });
   assert.deepEqual([copy.bases['1'], copy.bases['2']], ['c1', 'a2']);
+});
+
+test('a save\'s answer after the file changed elsewhere: a base that wasn\'t the tab\'s before the save stays old, and its markdown too', () => {
+  const copy = page();
+  copy.takeAnswer({
+    bases: { 1: 'b1', 2: 'b2', 9: 'b9' }, were: { 1: 'a1', 2: 'x2' }, markdowns: { 1: 'un', 2: 'deux', 9: 'neuf' },
+  }, null);
+  assert.deepEqual(copy.bases, { 1: 'b1', 2: 'a2', 3: 'a3', 9: 'b9' }, '9 is new, made by the save');
+  assert.deepEqual(copy.markdowns, { 1: 'un', 2: 'two', 9: 'neuf' });
+  copy.takeAnswer({ bases: { 3: 'b3', 2: 'c2' }, were: { 3: 'x3', 2: 'b2' } }, '3');
+  assert.deepEqual([copy.bases['3'], copy.bases['2']], ['b3', 'a2'], 'the field you saved has the value the tab shows');
 });

@@ -69,7 +69,7 @@ test('typing goes out at the pause, once, as it stands then', () => {
   assert.equal(q.sent.length, 0, 'the pause starts again');
   assert.equal(q.queue.unsent[0].edits, 2);
   q.pass(1);
-  assert.deepEqual(q.sent.map(({ body }) => body), [{ id: '1', base: 'a1', directive: 'softer', replies: 0, ancestors: ['around 1'], session: 's' }]);
+  assert.deepEqual(q.sent.map(({ body }) => body), [{ id: '1', base: 'a1', directive: 'softer', replies: 0, ancestors: ['around 1'], session: 's', shown: 'v1' }]);
 });
 
 test('one PUT at a time, and a change that waits is built as it goes: the latest text, on the latest base', async () => {
@@ -83,12 +83,12 @@ test('one PUT at a time, and a change that waits is built as it goes: the latest
   q.direct('1', 'softer still');
   q.pass(400);
   assert.deepEqual(q.waits(), ['directive 1', 'markdown 2'], 'it joins the one that waits, in its place');
-  q.onAnswer = () => { q.copy.takeBases({ 1: 'b1' }); };
+  q.onAnswer = () => { q.copy.takeAnswer({ bases: { 1: 'b1' } }); };
   await q.last().land(ok);
   assert.equal(q.sent.length, 2);
   assert.deepEqual([q.last().body.directive, q.last().body.base], ['softer still', 'b1']);
   await q.last().land(ok);
-  assert.deepEqual(q.last().body, { id: '2', base: 'a2', markdown: 'two', session: 's' });
+  assert.deepEqual(q.last().body, { id: '2', base: 'a2', markdown: 'two', session: 's', shown: 'v1' });
 });
 
 test('each kind of save carries what goes with it', async () => {
@@ -109,12 +109,12 @@ test('each kind of save carries what goes with it', async () => {
   q.queue.saveNow();
   for (let n = 0; n < 6; n++) await q.sent[n].land(ok);
   assert.deepEqual(q.sent.map(({ body }) => body), [
-    { id: '2', base: 'a2', attributes: { alt: 'a cat', src: 'cat.png' }, session: 's' },
-    { id: '1', base: 'a1', html: 'a<br>b', paragraphs: true, session: 's' },
-    { id: '1', base: 'a1', markdown: 'a\n\nb', session: 's', spill: ['8'] },
-    { id: '1', base: 'a1', directive: '', replies: 1, ancestors: ['around 1'], session: 's' },
-    { id: '1', base: 'a1', resolve: true },
-    { id: 'tick', base: 'at', field: true },
+    { id: '2', base: 'a2', attributes: { alt: 'a cat', src: 'cat.png' }, session: 's', shown: 'v1' },
+    { id: '1', base: 'a1', html: 'a<br>b', paragraphs: true, session: 's', shown: 'v1' },
+    { id: '1', base: 'a1', markdown: 'a\n\nb', session: 's', spill: ['8'], shown: 'v1' },
+    { id: '1', base: 'a1', directive: '', replies: 1, ancestors: ['around 1'], session: 's', shown: 'v1' },
+    { id: '1', base: 'a1', resolve: true, shown: 'v1' },
+    { id: 'tick', base: 'at', field: true, shown: 'v1' },
   ]);
 });
 
@@ -281,7 +281,7 @@ test('an html save counts as pending, waiting or in flight, until its answer', a
 
 // ---- The page's own fields ----
 
-const fieldBodies = (q) => q.sent.map(({ body }) => { const { id, base, ...rest } = body; return rest; });
+const fieldBodies = (q) => q.sent.map(({ body }) => { const { id, base, shown, ...rest } = body; return rest; });
 
 test('a pause sends a draft, over the value sent before it; the save that ends typing is none, and outlives the page', async () => {
   const q = setUp();
@@ -370,7 +370,7 @@ test('a field that left the page is refused with no request, and the queue goes 
 
 test('a held element\'s content save goes on the base its box opened on, and after the box closes, until the catch-up', async () => {
   const q = setUp();
-  q.onAnswer = () => { q.copy.takeBases({ 1: 'b1' }); };
+  q.onAnswer = () => { q.copy.takeAnswer({ bases: { 1: 'b1' } }); };
   q.copy.hold({ 1: true });
   q.direct('1', 'softer');
   q.pass(400);

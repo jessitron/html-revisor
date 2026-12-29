@@ -355,3 +355,136 @@ test('server down: "save failed", then typing again once it is back saves the la
     assert.ok(!tab.docket().classList.contains('hrv-error'));
     tab.close();
   }));
+
+// ---- a save, and the agent's change around it ----
+// The agent changes the words around what you save, and the tab hasn't heard. The save lands on
+// its own element, and the page catches up on the words around it, whatever kind of save it was.
+
+const AROUND = `<html><head><title>t</title></head><body>
+  <div>Why? <p>Because <img src="a.png" alt="a"> it is</p><textarea></textarea><input type="checkbox"></div><h2>Other</h2>
+</body></html>`;
+
+// By kind: what you do, and how the file shows it landed.
+const SAVES_INSIDE = {
+  'a directive': [(tab) => { tab.open('p'); tab.type('softer'); }, /@AI: softer/],
+  'a directive on the changed element itself': [(tab) => { tab.open('div'); tab.type('softer'); }, /@AI: softer/, true],
+  'markdown': [(tab) => { tab.open('p'); tab.type('Because it **was**', tab.content()); }, /<strong>was<\/strong>/],
+  'text in place': [(tab) => {
+    tab.edit('p');
+    tab.el('p').firstChild.data = 'Since ';
+    tab.el('p').dispatchEvent(new tab.window.Event('input', { bubbles: true }));
+  }, /Since /],
+  'an image\'s attributes': [(tab) => {
+    tab.edit('img');
+    const alt = tab.layer.querySelector('.hrv-image-ask input[name="alt"]');
+    tab.type('a cat', alt);
+    tab.key('Enter', {}, alt);
+  }, /alt="a cat"/],
+  'a text field': [(tab) => tab.type('mine', tab.el('textarea')), />mine<\/textarea>/],
+  'a tick': [(tab) => {
+    const box = tab.el('input');
+    box.checked = true;
+    box.dispatchEvent(new tab.window.Event('change', { bubbles: true }));
+  }, /<input[^>]*checked/],
+};
+
+for (const [kind, [save, landed, onIt]] of Object.entries(SAVES_INSIDE)) {
+  test(`${kind} saved inside what the agent just changed: the page shows the agent's words, and an edit of them keeps them`, () =>
+    withServer(async (s) => {
+      s.write('around.html', AROUND);
+      const tab = await openTab(s, 'around.html');
+      const field = tab.el('textarea'), p = tab.el('p');
+      tab.deafen();
+      s.write('around.html', s.read('around.html').replace('Why?', 'Why so?'));
+      save(tab);
+      await until(() => landed.test(s.read('around.html')));
+      if (onIt) {
+        await until(() => tab.message() === HELD);
+        tab.done();
+      }
+      await until(() => tab.el('div').textContent.includes('Why so?'));
+      assert.ok(tab.el(`[data-hrv="${field.getAttribute('data-hrv')}"]`) === field, 'the field you may be typing in is the same node');
+      if (kind !== 'markdown') assert.ok(tab.el('p') === p, 'and so is what you edit');
+      assert.equal(tab.message(), '');
+      const boxed = tab.layer.querySelector('.hrv-box');
+      if (boxed) tab.done();
+      tab.open('div');
+      const content = tab.content();
+      assert.match(content.value, /Why so\?/);
+      tab.type(content.value.replace('Why so?', 'Why so, then?'), content);
+      await until(() => s.read('around.html').includes('Why so, then?'));
+      assert.match(s.read('around.html'), landed);
+      tab.close();
+    }));
+}
+
+test('a directive on a link in the paragraph the agent just changed: the text you edit in place next is the agent\'s', () =>
+  withServer(async (s) => {
+    s.write('around.html', '<html><head><title>t</title></head><body><p>Why? <a href="b">see</a> end</p></body></html>');
+    const tab = await openTab(s, 'around.html');
+    tab.deafen();
+    s.write('around.html', s.read('around.html').replace('Why?', 'Why so?'));
+    tab.open('a');
+    tab.type('softer');
+    await until(() => tab.el('p').textContent.includes('Why so?'));
+    tab.edit('p');
+    tab.el('p').append(', mine');
+    tab.el('p').dispatchEvent(new tab.window.Event('input', { bubbles: true }));
+    await until(() => s.read('around.html').includes('end, mine'));
+    assert.ok(s.read('around.html').includes('Why so?'), 'the agent\'s words stay in the file');
+    tab.close();
+  }));
+
+test('a catch-up that failed after a save: the next save tries again, and the bases stay old until one lands', () =>
+  withServer(async (s) => {
+    s.write('around.html', AROUND);
+    const tab = await openTab(s, 'around.html');
+    tab.deafen();
+    const { fetch } = tab.context;
+    let failed = 0;
+    tab.context.fetch = (url, options) => (options?.method !== 'PUT' && !failed++ ? Promise.reject(new TypeError('Failed to fetch')) : fetch(url, options));
+    s.write('around.html', s.read('around.html').replace('Why?', 'Why so?'));
+    tab.type('mine', tab.el('textarea'));
+    await until(() => failed);
+    assert.ok(!tab.el('div').textContent.includes('Why so?'));
+    tab.type('mine, more', tab.el('textarea'));
+    await until(() => tab.el('div').textContent.includes('Why so?'));
+    tab.close();
+  }));
+
+test('a tick in the paragraph you edit, as the agent changes another: your edit goes on, and nothing is held', () =>
+  withServer(async (s) => {
+    s.write('around.html', AROUND.replace('it is</p>', 'it is <input name="in" type="checkbox"></p>'));
+    const tab = await openTab(s, 'around.html');
+    tab.deafen();
+    tab.edit('p');
+    s.write('around.html', s.read('around.html').replace('Other', 'Another'));
+    const box = tab.el('input[name="in"]');
+    box.checked = true;
+    box.dispatchEvent(new tab.window.Event('change', { bubbles: true }));
+    await until(() => tab.el('h2').textContent === 'Another');
+    assert.equal(tab.message(), '');
+    const content = tab.content();
+    tab.type(content.value.replace('Because', 'Since'), content);
+    await until(() => /Since /.test(s.read('around.html')));
+    assert.match(s.read('around.html'), /<input[^>]*checked[^>]*>\s*<\/p>/, 'the tick stays');
+    assert.equal(tab.message(), '');
+    tab.close();
+  }));
+
+test('a paragraph split in two, as the agent changes the words around it: both stay, and the box stays on the first', () =>
+  withServer(async (s) => {
+    s.write('around.html', AROUND);
+    const tab = await openTab(s, 'around.html');
+    tab.deafen();
+    tab.open('p');
+    s.write('around.html', s.read('around.html').replace('Why?', 'Why so?'));
+    tab.type('One\n\nTwo', tab.content());
+    await until(() => tab.el('div').textContent.includes('Why so?'));
+    assert.deepEqual([...tab.document.querySelectorAll('div > p, div > div > p')].map((e) => e.textContent.trim()), ['One', 'Two']);
+    assert.equal(tab.message(), '');
+    tab.type('One\n\nTwo, more', tab.content());
+    await until(() => s.read('around.html').includes('Two, more'));
+    assert.equal(s.read('around.html').split('One').length, 2, 'the next save replaces both');
+    tab.close();
+  }));

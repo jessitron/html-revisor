@@ -45,6 +45,14 @@ export function bodyContent(fragment) {
   return only && only.localName === 'body' ? only : fragment;
 }
 
+// A comment stands for each of the outermost elements the tab has as the fragment does, own(id).
+export function keepOwn(fragment, own, keepName) {
+  Array.prototype.forEach.call(fragment.querySelectorAll('[data-hrv]'), function (el) {
+    var id = el.getAttribute('data-hrv');
+    if (own(id) && fragment.contains(el)) el.parentNode.replaceChild(document.createComment(keepName + ' ' + id), el);
+  });
+}
+
 function keepOf(node, keep) {
   var m = node.nodeType === 8 && keep.exec(node.data);
   return m ? m[1] : null;

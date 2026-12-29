@@ -116,7 +116,7 @@ function reviseAttributes(document, el, { id, attributes }, author, step) {
   return { document, changed: around([saved.el]), answer: { html: servedHTML([saved.el], author), id, spill: [] } };
 }
 
-// change: {id, base, directive, replies?, ancestors?} | {id, base, markdown, spill?} | {id, base, html, paragraphs?}
+// change: {id, base, shown?} with one of: {id, base, directive, replies?, ancestors?} | {id, base, markdown, spill?} | {id, base, html, paragraphs?}
 // | {id, base, attributes} | {id, base}, by kind: "directive", "markdown", "html" (a text scope's
 // inner HTML, edited in place, or an svg label's text), "attributes" (an image's alt and src, a
 // link's href), "resolve", or "field" (change.field: the field's value, as
@@ -161,7 +161,7 @@ export function revise(text, change, kind, author, step = justRun, said = '') {
   const written = step('serialize', () => serialize(revised.document));
   // A save the canonical file can't tell from what it holds writes nothing: a directive
   // differing only in edge whitespace (it's trimmed), markdown differing only in a trailing space.
-  return { ...revised, kind, ended, text, written, wrote: written !== text, ...(contentBefore === undefined ? {} : { contentBefore }), ...(fieldBefore === undefined ? {} : { fieldBefore }) };
+  return { ...revised, kind, ended, text, shown: change.shown, written, wrote: written !== text, ...(contentBefore === undefined ? {} : { contentBefore }), ...(fieldBefore === undefined ? {} : { fieldBefore }) };
 }
 
 // What a directive save lands, as the file holds it: trimmed, escaped. A box session keeps it,
@@ -170,8 +170,10 @@ export const landed = (directive) => escapeDirectiveText(directive.trim());
 
 // The answer to a change that landed, with bases and markdown as a reload would serve them: from
 // the file in canonical layout. Orchestration calls it after the write, so a trace shows the steps
-// in the order they ran.
-export function answerOf({ document, changed, answer, kind, text, written }, author, step = justRun) {
+// in the order they ran. When the page the tab shows isn't the file as it was before the change,
+// what else changed is in the new bases too: the answer adds what each was (were), so the tab
+// takes no base for content it doesn't show.
+export function answerOf({ document, changed, answer, kind, text, shown, written }, author, step = justRun) {
   const count = Object.keys(collectDirectives(document, author)).length;
   const served = step('reparse', () => {
     const doc = parse(written);
@@ -184,7 +186,15 @@ export function answerOf({ document, changed, answer, kind, text, written }, aut
     return basesOf(now, author);
   });
   const markdowns = CONTENT.includes(kind) ? { markdowns: step('markdowns', (note) => markdownsNear(served, now, note)) } : {};
-  return { ok: true, count, ...answer, bases, ...markdowns, before: fingerprint(text), after: fingerprint(written) };
+  const before = fingerprint(text);
+  const were = shown === undefined || shown === before ? {} : { were: step('bases before', () => basesIn(text, Object.keys(bases), author)) };
+  return { ok: true, count, ...answer, bases, ...were, ...markdowns, before, after: fingerprint(written) };
+}
+
+// The bases of the elements with these IDs that the file's text holds.
+function basesIn(text, ids, author) {
+  const document = readRevision(text);
+  return basesOf(ids.map((id) => elementById(document, id)).filter(Boolean), author);
 }
 
 // The agent's reply: {id, thread, reply}, thread being the thread base it started from. A turn

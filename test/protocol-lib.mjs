@@ -6,7 +6,7 @@ import { changeKind, wrongChange, wrongAck, wrongDone } from '../domain/protocol
 
 // What a body of the wrong shape gets, with a 400.
 export const REFUSALS = {
-  change: 'body must look like {"id": "<id>", "base": "<base>", "directive": "text", "replies"?: <n>, "ancestors"?: ["<id>"], "session"?: "<box session>"}, or with "markdown": "…", "spill"?: ["<id>"], "session"?: "<box session>"; "html": "…", "paragraphs"?: true, "session"?: "<box session>"; "attributes": {"<name>": "value"}, "session"?: "<box session>"; "resolve": true; or "field": <value>, "draft"?: true, "over"?: "<value>" instead',
+  change: 'body must look like {"id": "<id>", "base": "<base>", "directive": "text", "replies"?: <n>, "ancestors"?: ["<id>"], "session"?: "<box session>"}, or with "markdown": "…", "spill"?: ["<id>"], "session"?: "<box session>"; "html": "…", "paragraphs"?: true, "session"?: "<box session>"; "attributes": {"<name>": "value"}, "session"?: "<box session>"; "resolve": true; or "field": <value>, "draft"?: true, "over"?: "<value>" instead; any may add "shown": "<version>"',
   reply: 'a reply must look like {"id": "<id>", "thread": "<thread base>", "reply": "text"}, with text',
   agentChange: 'an agent change must look like {"change": "replace", "id", "version", "html"}, {"change": "add", "where", "id", "html"}, {"change": "remove", "id", "version"}, or {"change": "move", "id", "where", "to"}, where is after, before, or into; any may add "because", a string',
   ack: 'body must look like {"ack": "<id>"} or {"ack": "all"}',
@@ -28,6 +28,7 @@ export const BODIES = {
       on({ field: 'a' }), on({ field: true }), on({ field: ['a'] }), on({ field: null }), on({ field: 3 }),
       on({ field: 'a', draft: true, over: '' }), on({ field: 'a', draft: false, over: 'b' }),
       { id: '9999', base: '', directive: 'a' },
+      on({ directive: 'a', shown: 'v' }), on({ markdown: 'a', shown: '' }), on({ field: true, shown: 'v' }), on({ resolve: true, shown: 'v' }),
       on({ directive: 'a', text: 'a name it does not know' }),
       on({ directive: 'a', markdown: 3, html: null, attributes: [], resolve: false }),   // only a kind of the right type counts
     ],
@@ -44,6 +45,7 @@ export const BODIES = {
       on({ directive: 'a', session: '' }), on({ directive: 'a', session: 3 }), on({ directive: 'a', session: null }), on({ resolve: true, session: 's' }), on({ field: 'a', session: 's' }),
       on({ field: 'a', draft: 'yes' }), on({ field: 'a', draft: null }), on({ markdown: 'a', draft: true }), on({ directive: 'a', draft: false }),
       on({ field: 'a', over: 3 }), on({ field: 'a', over: null }), on({ html: 'a', over: 'b' }),
+      on({ directive: 'a', shown: 3 }), on({ field: 'a', shown: null }),
     ],
   },
   reply: {
@@ -119,7 +121,7 @@ const misfitAll = (shapes, value) => {
 
 const notices = listOf({ id: string, kind: oneOf('changed', 'new'), 'because?': string });
 const threads = byId(listOf({ prefix: string, text: string }));
-const saved = { ok: is(true), count, bases: byId(string), before: string, after: string };
+const saved = { ok: is(true), count, bases: byId(string), 'were?': byId(string), before: string, after: string };
 const content = { ...saved, html: string, id: orNull(string), spill: listOf(string), markdowns: byId(orNull(string)), notices };
 
 // By the kind of change saved. A directive that says something answers with the notices, and one

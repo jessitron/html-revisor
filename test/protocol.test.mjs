@@ -33,14 +33,14 @@ test('a body holds one kind of change, or none that counts', () => {
 
 // As text, so the names come in the order the tab sends them today.
 test('the builders make the bodies the tab sends', () => {
-  const all = { replies: 0, ancestors: ['5'], session: 's', spill: ['8'], paragraphs: true, draft: true, over: '' };
+  const all = { replies: 0, ancestors: ['5'], session: 's', spill: ['8'], paragraphs: true, draft: true, over: '', shown: 'v' };
   for (const [kind, value, text] of [
-    ['directive', 'a', '"directive":"a","replies":0,"ancestors":["5"],"session":"s"'],
-    ['markdown', 'a', '"markdown":"a","session":"s","spill":["8"]'],
-    ['html', 'a', '"html":"a","paragraphs":true,"session":"s"'],
-    ['attributes', { alt: 'a' }, '"attributes":{"alt":"a"},"session":"s"'],
-    ['field', false, '"field":false,"draft":true,"over":""'],
-    ['resolve', undefined, '"resolve":true'],
+    ['directive', 'a', '"directive":"a","replies":0,"ancestors":["5"],"session":"s","shown":"v"'],
+    ['markdown', 'a', '"markdown":"a","session":"s","spill":["8"],"shown":"v"'],
+    ['html', 'a', '"html":"a","paragraphs":true,"session":"s","shown":"v"'],
+    ['attributes', { alt: 'a' }, '"attributes":{"alt":"a"},"session":"s","shown":"v"'],
+    ['field', false, '"field":false,"draft":true,"over":"","shown":"v"'],
+    ['resolve', undefined, '"resolve":true,"shown":"v"'],
   ]) {
     const body = changeBody(kind, '7', 'x', value, all);
     assert.equal(JSON.stringify(body), `{"id":"7","base":"x",${text}}`);
@@ -132,6 +132,9 @@ test('each answer has its shape', () =>
     await save('attributes', { id: img, attributes: { alt: 'b' } });
     await save('field', { id: input, field: 'y' });
     await save('field', { id: input, field: 'yz', draft: true });
+    const { version: shown } = await state();
+    assert.equal((await put({ id: input, base: now[input], field: 'y', shown })).were, undefined, 'the page shows what the file held');
+    await save('field', { id: input, field: 'yz', shown });
 
     assert.equal(wrongConflict(await put({ id: p, base: 'old', markdown: 'x' }, 412)), null);
     const stale = await put({ id: two, thread: 'old', reply: 'r' }, 412);

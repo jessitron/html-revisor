@@ -12,7 +12,7 @@ async function tabOn(s, name, options) {
   const { fetch } = tab.context;
   tab.sent = [];
   tab.context.fetch = (url, init) => {
-    if (init?.body) tab.sent.push(init.body.replace(/"(base|saw|session)":"[^"]+"/g, '"$1":"…"'));
+    if (init?.body) tab.sent.push(init.body.replace(/"(base|saw|session|shown)":"[^"]+"/g, '"$1":"…"'));
     return fetch(url, init);
   };
   return tab;
@@ -32,7 +32,7 @@ test('a directive, then Done: the replies seen, the elements around it, the sess
     tab.done();
     await until(() => tab.sent.length === 2);
     assert.deepEqual(tab.sent, [
-      `{"id":"${item}","base":"…","directive":"softer","replies":0,"ancestors":${JSON.stringify(around)},"session":"…"}`,
+      `{"id":"${item}","base":"…","directive":"softer","replies":0,"ancestors":${JSON.stringify(around)},"session":"…","shown":"…"}`,
       `{"id":"${item}","session":"…","directive":"","saw":"…","ancestors":${JSON.stringify(around)}}`,
     ]);
     tab.close();
@@ -56,9 +56,9 @@ test('a turn after a reply counts it; an empty one and Resolve', () =>
     tab.click(tab.button('Resolve'));
     await until(() => tab.sent.length === 4);
     assert.deepEqual(tab.sent, [
-      `{"id":"${p}","base":"…","directive":"and","replies":1,"ancestors":["${body}"],"session":"…"}`,
-      `{"id":"${p}","base":"…","directive":"","replies":1,"ancestors":["${body}"],"session":"…"}`,
-      `{"id":"${p}","base":"…","resolve":true}`,
+      `{"id":"${p}","base":"…","directive":"and","replies":1,"ancestors":["${body}"],"session":"…","shown":"…"}`,
+      `{"id":"${p}","base":"…","directive":"","replies":1,"ancestors":["${body}"],"session":"…","shown":"…"}`,
+      `{"id":"${p}","base":"…","resolve":true,"shown":"…"}`,
       `{"id":"${p}","session":"…","directive":"","saw":"…","ancestors":["${body}"]}`,
     ]);
     tab.close();
@@ -75,8 +75,8 @@ test('markdown, and the elements the last save made', () =>
     tab.type('One <p>two, and', tab.content());
     await until(() => tab.sent.length === 2);
     assert.deepEqual(tab.sent, [
-      `{"id":"${p}","base":"…","markdown":"One <p>two","session":"…"}`,
-      `{"id":"${p}","base":"…","markdown":"One <p>two, and","session":"…","spill":${JSON.stringify(spill)}}`,
+      `{"id":"${p}","base":"…","markdown":"One <p>two","session":"…","shown":"…"}`,
+      `{"id":"${p}","base":"…","markdown":"One <p>two, and","session":"…","spill":${JSON.stringify(spill)},"shown":"…"}`,
     ]);
     tab.close();
   }));
@@ -91,8 +91,8 @@ test('text in place, and its lines as paragraphs once it is done', () =>
     tab.done();
     await until(() => tab.sent.length === 3);
     assert.deepEqual(tab.sent.slice(0, 2), [
-      `{"id":"${p}","base":"…","html":"One<br>two","session":"…"}`,
-      `{"id":"${p}","base":"…","html":"One\\ntwo","paragraphs":true,"session":"…"}`,
+      `{"id":"${p}","base":"…","html":"One<br>two","session":"…","shown":"…"}`,
+      `{"id":"${p}","base":"…","html":"One\\ntwo","paragraphs":true,"session":"…","shown":"…"}`,
     ]);
     tab.close();
   }));
@@ -105,7 +105,7 @@ test('an image\'s attributes', () =>
     tab.layer.querySelector('.hrv-image-ask input[name="alt"]').value = 'a drawing';
     tab.key('Enter', {}, tab.layer.querySelector('.hrv-image-ask input[name="alt"]'));
     await until(() => tab.sent.length === 2);
-    assert.equal(tab.sent[0], `{"id":"${img}","base":"…","attributes":{"alt":"a drawing"},"session":"…"}`);
+    assert.equal(tab.sent[0], `{"id":"${img}","base":"…","attributes":{"alt":"a drawing"},"session":"…","shown":"…"}`);
     tab.close();
   }));
 
@@ -138,14 +138,14 @@ test('fields: a draft as you type, over what was sent before, then the save that
     change(days);
     await saved(8);
     assert.deepEqual(tab.sent, [
-      `{"id":"${whyId}","base":"…","field":"be","draft":true}`,
-      `{"id":"${whyId}","base":"…","field":"because","draft":true,"over":"be"}`,
-      `{"id":"${whyId}","base":"…","field":"because","over":"because"}`,
-      `{"id":"${whyId}","base":"…","field":"","draft":true,"over":"because"}`,
-      `{"id":"${whyId}","base":"…","field":"","over":""}`,
-      `{"id":"${okId}","base":"…","field":true}`,
-      `{"id":"${okId}","base":"…","field":false}`,
-      `{"id":"${daysId}","base":"…","field":["m","t"]}`,
+      `{"id":"${whyId}","base":"…","field":"be","draft":true,"shown":"…"}`,
+      `{"id":"${whyId}","base":"…","field":"because","draft":true,"over":"be","shown":"…"}`,
+      `{"id":"${whyId}","base":"…","field":"because","over":"because","shown":"…"}`,
+      `{"id":"${whyId}","base":"…","field":"","draft":true,"over":"because","shown":"…"}`,
+      `{"id":"${whyId}","base":"…","field":"","over":"","shown":"…"}`,
+      `{"id":"${okId}","base":"…","field":true,"shown":"…"}`,
+      `{"id":"${okId}","base":"…","field":false,"shown":"…"}`,
+      `{"id":"${daysId}","base":"…","field":["m","t"],"shown":"…"}`,
     ]);
     tab.close();
   }));
