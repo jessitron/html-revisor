@@ -62,7 +62,7 @@ export function createSaveQueue(copy, ports = {}) {
     attrs: {},              // id -> {name: value}: an image's alt and src, or a link's href, as you set them, not yet answered
     spills: {},             // id -> {session, ids}: the other elements a box's last save made, which its next save replaces
     splitting: {},          // id -> true from the save that splits its lines into paragraphs until its answer
-    addUnsent, schedule, saveNow, sendWaiting, moreToSave, waiting, htmlPending,
+    addUnsent, schedule, saveNow, sendWaiting, moreToSave, waiting, htmlPending, markdownPending,
     addDone, addAck, addRefresh, heard, addAttributes, markReverted, addMarkdown, markdownSaved, textSaved, sendLeft, moveId, dropLike,
     fieldTyped, fieldChanged, finishTyping, typingUnsaved, fieldInFile
   };
@@ -112,6 +112,12 @@ export function createSaveQueue(copy, ports = {}) {
   function htmlPending(id) {
     return (queue.inFlight && queue.inFlight.kind === 'html' && queue.inFlight.id === id) ||
       queue.unsent.some(function (c) { return c.kind === 'html' && c.id === id; });
+  }
+
+  // Markdown typed for id has no answer yet, so the page doesn't show it.
+  function markdownPending(id) {
+    return (!!queue.inFlight && queue.inFlight.kind === 'markdown' && queue.inFlight.id === id && !queue.inFlight.landed) ||
+      queue.unsent.some(function (c) { return c.kind === 'markdown' && c.id === id; });
   }
 
   // The span for a change going out: how long it waited, and the scope's content before and after.
@@ -367,6 +373,7 @@ export function createSaveQueue(copy, ports = {}) {
 
   // A markdown save landed. What you typed since stands on it.
   function markdownSaved(id, text) {
+    if (queue.inFlight) queue.inFlight.landed = true;
     if (queue.grounds[id]) queue.grounds[id] = groundOf(text);
   }
 

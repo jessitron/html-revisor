@@ -34,12 +34,14 @@ export function createEditing(copy, queue, ports) {
   var fieldTyped = false;   // the markdown field holds what you typed, not in the file yet, or refused
   var ground = null;        // the markdown the field had as it came in the page (rebase.mjs), or null when what you type takes the place of any edit before it
   var late = null;          // markdown for the field that came while an input method composed in it
-  var placed = null;        // {spot, text, at}: the spot the caret was last put for, and where it went
+  var toText = false;       // the text takes the field's place once the markdown on its way is in the page
+  var typedSince = false;   // you typed in the field since toText was set
+  var placed = null;      // {spot, text, at}: the spot the caret was last put for, and where it went
 
   var tag = createEditingTag(ports.layer, ports.keys, { switchPlace: function () { switchPlace(); }, revert: revertScope, direct: direct });
 
   var markdown = createMarkdownField({
-    typed: markdownTyped, composed: function () { if (late !== null) fieldTakes(late); }, switchPlace: function () { switchPlace(); }, close: box.closeBox, step: box.stepScope
+    typed: markdownTyped, composed: function () { if (late !== null) fieldTakes(late); textBack(); }, switchPlace: function () { switchPlace(); }, close: box.closeBox, step: box.stepScope
   });
 
   var asks = createAsks(ports.layer, ports.keys.modeKey, {
@@ -80,6 +82,7 @@ export function createEditing(copy, queue, ports) {
     heldSpot = caretSpot() || heldSpot;
     asks.commit();   // an image's or a label's field saves and goes
     if (markdown.inPage) markdown.leave();
+    toText = false;
     finishText();
     queue.sendWaiting();   // the last edit goes out as the element leaves its editing state
     seatText();
@@ -119,7 +122,7 @@ export function createEditing(copy, queue, ports) {
     fieldTyped = false;
     ground = late = null;
     heldSpot = spot || null;
-    markdown.open(isScope(id) ? copy.markdowns[id] : null);
+    markdown.open(!isScope(id) ? null : queue.markdownPending(id) ? queue.edits[id] : copy.markdowns[id]);
     tag.open();
   }
 
@@ -132,17 +135,22 @@ export function createEditing(copy, queue, ports) {
   // The box is gone, and all that edits its element with it.
   function close() {
     markdown.close();
+    toText = false;
     asks.dropAsk();
     tag.remove();
     heldSpot = null;
   }
 
-  // The box's element goes into its editing state, the caret at the spot.
+  // The box's element goes into its editing state, the caret at the spot. A text whose markdown
+  // is on its way isn't in place yet: its markdown goes in the page until it is.
   function enter(id, spot) {
     if (textEl) caretInText(spot);
     else if (isImage(id)) asks.askImage(elementFor(id));
     else if (isLabel(id)) asks.askLabel(elementFor(id));
-    else switchPlace(spot);
+    else {
+      switchPlace(spot);
+      if (markdown.inPage && isTextScope(id)) waitForText(true);
+    }
   }
 
   // ---- markdown in the page ----
@@ -169,6 +177,8 @@ export function createEditing(copy, queue, ports) {
     spot = spot || caretSpot();
     if (markdown.inPage) {
       if (!isTextScope(session.id)) return;   // its blocks have no text to edit in place
+      if (queue.markdownPending(session.id)) return waitForText(!toText);
+      toText = false;
       markdown.leave();
     } else {
       var el = elementFor(session.id);
@@ -192,6 +202,25 @@ export function createEditing(copy, queue, ports) {
     schedulePosition();
   }
 
+  // The element on the page is from before the markdown on its way, and an edit of its text would
+  // go over that markdown. So the text comes back in place when the page has the markdown
+  // (textBack). Until then the field stays, and what you type goes in it, and out at once.
+  function waitForText(wanted) {
+    toText = wanted;
+    typedSince = false;
+    if (wanted) queue.saveNow();
+  }
+
+  // A save is over: the text you asked for takes the field's place, unless more markdown waits. A
+  // space you just typed ends no edit: the file would drop it, and the text would come without
+  // it, so the field stays until the word after it. Markdown the server refused stays, to copy.
+  function textBack() {
+    if (!toText || !markdown.inPage || markdown.composing || queue.markdownPending(session.id)) return;
+    var field = markdown.field;
+    if ((session.refused && session.refused.markdown) || !isTextScope(session.id)) toText = false;
+    else if (!typedSince || !/\s$/.test(field.value.slice(0, field.selectionEnd))) switchPlace();
+  }
+
   // The field sits by its element, and the element hides. A save's answer and a swap put in a
   // new element, or move nodes around the field; this puts it back.
   function seatInPage() {
@@ -206,12 +235,13 @@ export function createEditing(copy, queue, ports) {
   function markdownTyped(text) {
     schedulePosition();
     box.syncActions();
-    fieldTyped = true;
+    fieldTyped = typedSince = true;
     if (text.replace(SPACE, '') === '') return;
     var said = late === null ? { text: text, ground: ground } : rebase(ground, text, late);
     queue.addMarkdown(session.id, said.text, said.ground);
     if (session.refused && session.refused.markdown) return view.status('not saved');
     scheduleSave('markdown', session.id);
+    if (toText) queue.sendWaiting();
   }
 
   // The field's save landed: what you type from here stands on it.
@@ -298,10 +328,10 @@ export function createEditing(copy, queue, ports) {
   // the markdown in the page in its place, as for any scope, and ⌘/ again brings the text back.
   // Escape and ⌘↵ close the box. One element at a time: the rest of the page doesn't change.
 
-  // The box's element is in place when it is a text scope and its markdown isn't in the page.
-  // An element that leaves place takes the answer its last save held.
+  // The box's element is in place when it is a text scope and its markdown is neither in the page
+  // nor on its way there. An element that leaves place takes the answer its last save held.
   function seatText() {
-    var want = view.box && !directing && !markdown.inPage && !queue.splitting[session.id] && isTextScope(session.id) ? elementFor(session.id) : null;
+    var want = view.box && !directing && !markdown.inPage && !queue.splitting[session.id] && !queue.markdownPending(session.id) && isTextScope(session.id) ? elementFor(session.id) : null;
     if (textEl && textEl !== want) {
       textEl.removeAttribute('contenteditable');
       asks.dropLinkAsk();
@@ -463,6 +493,6 @@ export function createEditing(copy, queue, ports) {
     get textEl() { return textEl; },
     get inPage() { return markdown.inPage; },
     setDirecting, open, finish, close, enter, shownAs, switchPlace, seatInPage, syncEditing, positionTag,
-    seatText, inText, textInput, beforeInput, textKey, caretSpot, caretInText, fieldSaved, fieldTakes,
+    seatText, inText, textInput, beforeInput, textKey, caretSpot, caretInText, fieldSaved, fieldTakes, textBack,
   };
 }

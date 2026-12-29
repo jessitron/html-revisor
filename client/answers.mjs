@@ -18,7 +18,7 @@ var KEPT = new RegExp('^' + KEEP + ' (\\d+)$');
 //   box       dropBox(), syncBar(), syncActions(), showThread()
 //   editing   what you edit in the page: textEl, read as it is now;
 //             seatText(), seatInPage(), caretSpot(), caretInText(spot),
-//             fieldSaved(markdown), fieldTakes(markdown)
+//             fieldSaved(markdown), fieldTakes(markdown), textBack()
 //   marks     syncMarker(id), syncNotices(list), marked(), the IDs with a marker, moved(from, to),
 //             an element's new ID, and dropGone(), some elements left the page
 //   docket    updateDocket(), showProblem(text, isNotice), showNotice(), notice(), replyArrived()
@@ -61,6 +61,7 @@ export function createAnswers(copy, queue, ports) {
   function settled(change) {
     if (change.kind === 'field') docket.updateDocket();   // "saving…" goes
     takeHeld();   // an answer that came after its text left place waited only for its own save to end
+    editing.textBack();
   }
 
   // A markdown save answers with the HTML that replaced the scope. The page takes it. Elements the edit deleted take their directives with them.

@@ -395,6 +395,42 @@ test('server down as you type in the text, ⌘/, and type in the markdown: once 
     tab.close();
   }));
 
+test('server down as you type markdown and press ⌘/: the markdown stays in the page until it is saved, and then the text comes', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html');
+    tab.edit('p');
+    const field = tab.content();
+    s.down = true;
+    tab.type('First **bold**', field);
+    tab.key('/', { metaKey: true }, field);
+    await until(() => tab.message().startsWith('save failed'));
+    assert.ok(tab.document.getElementById('hrv-in-page') === field, 'the page has no text for it yet');
+    s.down = false;
+    tab.type('First **bold** typed', field);
+    await until(() => tab.el('p').getAttribute('contenteditable'));
+    assert.equal(tab.el('p').textContent, 'First bold typed');
+    assert.match(s.read('page.html'), /First <strong>bold<\/strong> typed<\/p>/);
+    tab.close();
+  }));
+
+test('markdown the server refuses after ⌘/ stays in the page to copy', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html');
+    tab.edit('p');
+    const field = tab.content();
+    tab.deafen();
+    s.write('page.html', s.read('page.html').replace('First paragraph', 'Their paragraph'));
+    tab.type('First **bold**', field);
+    tab.key('/', { metaKey: true }, field);
+    await until(() => tab.hint() === 'not saved');
+    await new Promise((r) => setTimeout(r, 100));
+    assert.ok(tab.document.getElementById('hrv-in-page') === field);
+    assert.equal(field.value, 'First **bold**');
+    tab.key('/', { metaKey: true }, field);
+    assert.ok(!tab.document.getElementById('hrv-in-page'), 'nothing is on its way: ⌘/ switches');
+    tab.close();
+  }));
+
 test('server down as you type a directive and press Done: once it is back, the directive lands before its Done', () =>
   withServer(async (s) => {
     const tab = await openTab(s, 'page.html');

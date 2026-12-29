@@ -336,6 +336,24 @@ test('an html save counts as pending, waiting or in flight, until its answer', a
   assert.ok(!q.queue.htmlPending('1'));
 });
 
+test('markdown counts as pending, waiting, in flight, or with no answer, until it is saved', async () => {
+  const q = setUp();
+  const pending = () => q.queue.markdownPending('1');
+  q.edit('1', 'one');
+  assert.ok(pending() && !q.queue.markdownPending('2'));
+  q.pass(400);
+  assert.ok(pending());
+  await q.last().lose('Failed to fetch');
+  assert.ok(pending());
+  q.onAnswer = () => {
+    q.queue.markdownSaved('1', 'one');
+    assert.ok(!pending(), 'as its answer goes in the page');
+  };
+  q.queue.saveNow();
+  await q.last().land(ok);
+  assert.deepEqual([q.told.at(-1)[0], pending()], ['settled', false]);
+});
+
 // ---- Markdown typed before the text's last save answered ----
 
 const typedOver = (q) => {

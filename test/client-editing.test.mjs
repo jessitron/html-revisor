@@ -49,10 +49,10 @@ test('a text scope says Text and ⌘/ markdown; ⌘/ puts its markdown in the pa
 
     tab.type('First *paragraph*', field);
     assert.ok(press(tab, field, '/', { metaKey: true }));
-    assert.ok(!inPage(tab));
+    await until(() => !inPage(tab));   // once the page has what you typed
+    assert.ok(tab.el('p em'));
     assert.ok(tab.tucked(), 'the edit goes on');
     assert.deepEqual(said(tab), ['Text', '⌘/ markdown', '⌘\\']);
-    await until(() => tab.el('p em'));
     const now = tab.el('p');
     assert.equal(now.getAttribute(EDITABLE), 'plaintext-only', 'its text is in place');
     assert.ok(tab.document.activeElement === now, 'the caret in the text');

@@ -154,6 +154,100 @@ browserTest('⌘/, then an edit elsewhere in the field at once: both edits are i
     assert.deepEqual((await saysField(page)).slice(1), [7, 7], 'the caret stays after what you typed');
   }));
 
+// ---- back to the text on the keystroke ----
+// The text is the element the last answer made, so while markdown is on its way the field stays,
+// and what you type goes in it. The text takes its place when the save answers.
+
+// The paragraph, its text in place, holds the focus and says this, the caret this far in.
+async function textHas(page, id, says, at = says.length) {
+  const now = () => page.evaluate((id) => {
+    const el = document.querySelector(`[data-hrv="${id}"]`), sel = getSelection(), r = document.createRange();
+    if (document.activeElement !== el) return [document.activeElement.id || document.activeElement.localName];
+    r.setStart(el, 0);
+    r.setEnd(sel.focusNode, sel.focusOffset);
+    return [el.getAttribute('contenteditable'), el.textContent, r.toString().length];
+  }, id);
+  await until(async () => (await now())[1] === says).catch(() => {});
+  assert.deepEqual(await now(), ['plaintext-only', says, at]);
+}
+
+for (const slow of [0, 300]) {
+  const when = slow ? ', when saves are slow' : '';
+  browserTest(`type markdown, ⌘/, and type on at once: both are in the file, and the text comes in place${when}`, () =>
+    withBrowser(async ({ page, s }) => {
+      const id = await openTwo(page, s, slow);
+      await page.keyboard.press('Meta+/');
+      await page.keyboard.type(' **bold** and');
+      await page.keyboard.press('Meta+/');
+      await page.keyboard.type(' typed');
+      await comesTo(page, s, '<p>First words here. <strong>bold</strong> and typed</p> <p>Second</p>');
+      await textHas(page, id, 'First words here. bold and typed');
+      await page.keyboard.type(' and on');
+      await comesTo(page, s, '<p>First words here. <strong>bold</strong> and typed and on</p> <p>Second</p>');
+    }));
+
+  browserTest(`type markdown, ⌘/, and type on at a person's speed: every word and space is in the file${when}`, () =>
+    withBrowser(async ({ page, s }) => {
+      const id = await openTwo(page, s, slow);
+      await page.keyboard.press('Meta+/');
+      await page.keyboard.type(' **bold** and');
+      await page.keyboard.press('Meta+/');
+      await page.keyboard.type(' a b c and then more', { delay: 45 });
+      await comesTo(page, s, '<p>First words here. <strong>bold</strong> and a b c and then more</p> <p>Second</p>');
+      await textHas(page, id, 'First words here. bold and a b c and then more');
+    }));
+
+  browserTest(`type markdown in the middle, ⌘/, and type on at once: it goes in after what you typed${when}`, () =>
+    withBrowser(async ({ page, s }) => {
+      const id = await openTwo(page, s, slow);
+      await page.keyboard.press('Meta+/');
+      for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft');
+      await page.keyboard.type(' *odd* or');
+      await page.keyboard.press('Meta+/');
+      await page.keyboard.type(' old');
+      await comesTo(page, s, '<p>First words <em>odd</em> or old here.</p> <p>Second</p>');
+      await textHas(page, id, 'First words odd or old here.', 'First words odd or old'.length);
+    }));
+
+  browserTest(`type markdown, ⌘\\ twice, and type on at once: both are in the file${when}`, () =>
+    withBrowser(async ({ page, s }) => {
+      const id = await openTwo(page, s, slow);
+      await page.keyboard.press('Meta+/');
+      await page.keyboard.type(' **bold** and');
+      await page.keyboard.press('Meta+Backslash');
+      await page.keyboard.press('Meta+Backslash');
+      await page.keyboard.type(' typed');
+      await comesTo(page, s, '<p>First words here. <strong>bold</strong> and typed</p> <p>Second</p>');
+      await textHas(page, id, 'First words here. bold and typed');
+    }));
+
+  browserTest(`type markdown, Escape, click the paragraph again, and type at once: both are in the file${when}`, () =>
+    withBrowser(async ({ page, s }) => {
+      const id = await openTwo(page, s, slow);
+      const { x, y } = await page.locator(sel(id)).boundingBox();   // the answer may put in a new paragraph as you click
+      await page.keyboard.press('Meta+/');
+      await page.keyboard.type(' **bold** and');
+      await page.keyboard.press('Escape');
+      await page.mouse.click(x + 40, y + 10);
+      await page.keyboard.press('Meta+ArrowRight');
+      await page.keyboard.type(' typed');
+      await comesTo(page, s, '<p>First words here. <strong>bold</strong> and typed</p> <p>Second</p>');
+      await textHas(page, id, 'First words here. bold and typed');
+    }));
+}
+
+browserTest('type markdown, then ⌘/ twice before the save answers: you stay in the markdown', () =>
+  withBrowser(async ({ page, s }) => {
+    await openTwo(page, s, 300);
+    await page.keyboard.press('Meta+/');
+    await page.keyboard.type(' **bold** and');
+    await page.keyboard.press('Meta+/');
+    await page.keyboard.press('Meta+/');
+    await page.keyboard.type(' *typed*');
+    await comesTo(page, s, '<p>First words here. <strong>bold</strong> and <em>typed</em></p> <p>Second</p>');
+    assert.equal(await focused(page), '#hrv-in-page');
+  }));
+
 browserTest('⌘/, then composing at once: the composition goes on as the save answers', () =>
   withBrowser(async ({ page, s }) => {
     await openTwo(page, s, 200);
