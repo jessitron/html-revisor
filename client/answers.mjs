@@ -13,8 +13,7 @@ import { fit } from './interface/widgets.mjs';
 var KEPT = new RegExp('^' + KEEP + ' (\\d+)$');
 
 // ports, from main.mjs:
-//   session   the open box's session: id, opened, sent, behind, held, movedTo. Its values are
-//             read as they are now, and set here
+//   session   the open box's session (domain/box-session.mjs), one object whichever box is open
 //   view      the open box: box, its element or null; drop(), syncBar(), status(text)
 //   editing   what you edit in the page: textEl, inPage, and fieldTyped, read as they are now;
 //             seatText(), seatInPage(), caretSpot(), caretInText(spot), caretInField(spot)

@@ -63,7 +63,7 @@ const $1 = (function () { const { joinTurn, pastSent: past } = $0; /* body */ re
 | `page-copy.mjs` | The tab's copy of the page as the server last said it | hasText, hasThread, lastSaid, isNewReply, repliesSeen; the data half of setDirective, moveId, applyState (`takeTurns`); taking bases past held ones (`takeBases`) | `createPageCopy(served)`: the data are properties, the functions beside them |
 | `notices.mjs` | Notices heard, and acks on their way | becauseOf, beingAcked, settleAck (`settle`); the list half of syncNotices (`hear`) and ackNotice (`ack`). Port: `holds(outerId, innerId)` | `createNotices(list, ports)` |
 | `save-queue.mjs` | What waits, what is in flight, what each PUT carries | addUnsent, bodyFor, saveNow, scheduleSave (`schedule`), refused (queue half), sendDone, sendAck, addRefresh, refresh, waiting, htmlPending, markReverted, sendLeft, moveId (queue half), startSave, listen's version check (`heard`); and a text field's typing: isTypedSave, typingUnsaved, fieldBody, finishTyping, and what the `input` and `change` listeners do to the queue (`fieldTyped`, `fieldChanged`) | `createSaveQueue(copy, ports)`, `isContent(kind)` |
-| `box-session.mjs` | One opening of the box, data only | draftOf, notice() (the docket's words), isWorking, refused's messages | `createBoxSession()` |
+| `box-session.mjs` | One opening of the box, data only | draftOf, notice() (the docket's words), isWorking, refused's messages | `createBoxSession(copy, ports)`: one object for every box, its data properties. Ports: replying, `tagOf(id)` |
 
 `createSaveQueue` ports, each with a do-nothing default as in `domain/step-port.mjs`:
 
@@ -206,15 +206,16 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 **Stage 5. The sync engine.** Done. The riskiest coupling and the best covered: client-sync, client-agent, client-fields, browser-fields, client.test's reply and spill tests, two text-in-place race tests. Three commits, suite green at each. The suite after it is 714 tests: 713 pass, 1 skipped.
 - **5a.** Done: `page-copy` and `notices`. In `main.mjs`, `copy` is the page copy, but a `copy` inside editSelection and what it calls is the element's clone.
 - **5b.** Done: `save-queue` with its ports. The answer order above is `answered`, and its end is `settled`.
-- **5c.** Done: `client/answers.mjs`, with answered and settled in it too, so the whole order is in one file. Its `session`, `editing`, `marks` and `docket` ports read main's loose variables through getters and set them through setters. In stage 6 the box session takes the place of the `session` port, whose names (id, opened, sent, behind, held, movedTo) are the ones to give it; stages 7 and 8 do the same for the rest. `refused` and `acked` stay in main: the first is the box's words, for stage 6, the second the marks'.
+- **5c.** Done: `client/answers.mjs`, with answered and settled in it too, so the whole order is in one file. Its `view` and `editing` ports read main's loose variables through getters, until stage 8 gives them owners. `refused` and `acked` stay in main.
 - Tested first, in the tab: a refused field save outside a box says "Reload to see the page as it is now"; an ack during a save waits its turn; a state naming an element the tab lacks makes the next catch-up take the whole body.
 - `test/save-queue.test.mjs` and `test/page-copy.test.mjs` are in plain node with a fake server and clock: coalescing, one PUT at a time, the pagehide exception, typed saves first when you leave, `draft` and `over` across saves, Done after its saves, retry after no answer, a 412 dropping queued content saves but not directives, held and stale bases.
 
-**Stage 6. Box session.**
-- Create `client/domain/box-session.mjs`; replace the box's loose variables, then move draftOf, notice and the refusal words.
-- Protected by: client-agent's held-box tests, client-step-up, client-sync, client.test's working and reply tests.
-- Add `test/client-box-session.test.mjs` (`box-session.test.mjs` exists and is the server's): the docket's words and their priority (refused, moved, held, behind).
-- Keep closeBox's order: it reads refused and moved after dropBox, before clearing them.
+**Stage 6. Box session.** Done: `box-session`. In `main.mjs`, `session` is the box session, one object for every box the tab opens, and answers holds it too, so change it and never replace it. The suite after it is 721 tests: 720 pass, 1 skipped.
+
+- `session.drop()` clears what dropBox did: id, tucked, opened, sent. What the file did under the box and what was refused stay for closeBox, which reads refused and movedTo after dropBox, before clearing them.
+- `session.opened` is the object a waiting Done holds, and the queue changes its directive.
+- The words for a refused save from no box ("Reload to see the page as it is now") stay in main's `refused`.
+- `test/client-box-session.test.mjs` is in plain node (`box-session.test.mjs` is the server's).
 
 **Stage 7. Marks and docket.**
 - Move `marks`, `docket`, `client/stepping.mjs`.
