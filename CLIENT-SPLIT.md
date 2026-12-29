@@ -105,7 +105,7 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
 | `main.mjs` | reads the served state, creates everything, connects ports, registers page listeners in order, starts; positionAll and schedulePosition |
 | `box.mjs` | openBox, closeBox, dropBox, moveBox, stepScope, boxScopes, resolveThread |
 | `editing.mjs` | setDirecting, toDirecting, toEditing, switchPlace, seatText, finishText, markText, editSelection, linkText, setAttributes, revertScope, revert, shownAs, inText, linkAround, caretSpot, caretInField, caretInText |
-| `answers.mjs` | what the server says goes into the page: applyScope, tookHtml, takeHeld, landedOn, applyState, swapIn, turnInBox, moveId |
+| `answers.mjs` | what the server says goes into the page: answered, settled, applyScope, tookHtml, takeHeld, landedOn, applyState, swapIn, turnInBox, moveId. `createAnswers(copy, queue, ports)` gives answered, settled, applyState and takeHeld |
 | `stepping.mjs` | step, firstChange, ackCurrent, directiveElements, the c, d, n, p, space and Enter rules |
 
 ### The shared variables: writers today, owner after
@@ -203,12 +203,12 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 - `leave`, which calls flushSpans, is in main, in its place in the order.
 - After an ack that fails, the queue waits for the next change; after a Done or a catch-up that fails, it goes on. A save that gets no answer goes back in the queue and waits; one refused lets it go on.
 
-**Stage 5. The sync engine.** The riskiest coupling and the best covered: client-sync, client-agent, client-fields, browser-fields, client.test's reply and spill tests, two text-in-place race tests. Three commits, suite green at each:
+**Stage 5. The sync engine.** Done. The riskiest coupling and the best covered: client-sync, client-agent, client-fields, browser-fields, client.test's reply and spill tests, two text-in-place race tests. Three commits, suite green at each. The suite after it is 714 tests: 713 pass, 1 skipped.
 - **5a.** Done: `page-copy` and `notices`. In `main.mjs`, `copy` is the page copy, but a `copy` inside editSelection and what it calls is the element's clone.
-- **5b.** Done: `save-queue` with its ports. The answer order above is `answered`, still in main, and its end is `settled`.
-- **5c.** Gather applyScope, tookHtml, takeHeld, landedOn, applyState, swapIn, turnInBox and moveId into `client/answers.mjs`.
-- Tests first, in the tab: a refused field save outside a box says "Reload to see the page as it is now"; an ack during a save waits its turn; a state naming an element the tab lacks makes the next catch-up take the whole body.
-- Add with it `test/save-queue.test.mjs` and `test/page-copy.test.mjs` in plain node with a fake server and clock: coalescing, one PUT at a time, the pagehide exception, typed saves first when you leave, `draft` and `over` across saves, Done after its saves, retry after no answer, a 412 dropping queued content saves but not directives, held and stale bases.
+- **5b.** Done: `save-queue` with its ports. The answer order above is `answered`, and its end is `settled`.
+- **5c.** Done: `client/answers.mjs`, with answered and settled in it too, so the whole order is in one file. Its `session`, `editing`, `marks` and `docket` ports read main's loose variables through getters and set them through setters. In stage 6 the box session takes the place of the `session` port, whose names (id, opened, sent, behind, held, movedTo) are the ones to give it; stages 7 and 8 do the same for the rest. `refused` and `acked` stay in main: the first is the box's words, for stage 6, the second the marks'.
+- Tested first, in the tab: a refused field save outside a box says "Reload to see the page as it is now"; an ack during a save waits its turn; a state naming an element the tab lacks makes the next catch-up take the whole body.
+- `test/save-queue.test.mjs` and `test/page-copy.test.mjs` are in plain node with a fake server and clock: coalescing, one PUT at a time, the pagehide exception, typed saves first when you leave, `draft` and `over` across saves, Done after its saves, retry after no answer, a 412 dropping queued content saves but not directives, held and stale bases.
 
 **Stage 6. Box session.**
 - Create `client/domain/box-session.mjs`; replace the box's loose variables, then move draftOf, notice and the refusal words.
@@ -241,7 +241,8 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 - No server file imports `client/`. Only the joiner reads it, as text.
 - `domain/protocol.mjs` imports nothing.
 - `client/domain/`, with comments and strings stripped, names no `document`, `window`, `fetch`, `location`, `navigator`, `localStorage`, `setTimeout`, `performance`, `EventSource` or `crypto`.
-- Add a made-up violation of each to the existing "catches each kind" test. Don't loosen a rule. The rule that Tier I modules don't import each other, `main.mjs` aside, isn't in the test: add it with the first of them, in stage 5.
+- Add a made-up violation of each to the existing "catches each kind" test. Don't loosen a rule.
+- Tier I modules don't import each other, `client/main.mjs` aside (since stage 5).
 
 **Docs**
 

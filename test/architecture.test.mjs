@@ -10,7 +10,8 @@
 // The client is an app of its own with the same tiers, under client/: client/*.mjs is Tier I,
 // client/domain/ Tier II, client/interface/ Tier III. It runs in the page, and shares one file
 // with the server, domain/protocol.mjs. The server reads it as text (domain/client-script.mjs
-// joins it) and never imports it.
+// joins it) and never imports it. Its Tier I modules don't import each other: client/main.mjs
+// imports them all, and connects them with callbacks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -50,6 +51,7 @@ const tierOf = (file) => {
   return within.includes('/') ? TIER_DIRS[within.split('/')[0]] : 1;
 };
 const PROTOCOL = 'domain/protocol.mjs';
+const CLIENT_MAIN = 'client/main.mjs';
 
 // The domain is pure: it computes, and these are the only builtins it needs to.
 const DOMAIN_BUILTINS = new Set(['node:crypto']);
@@ -92,6 +94,7 @@ function violations(edges, text = (file) => fs.readFileSync(path.join(ROOT, file
       if (!to) found.push(`${file}: imports ${target}, in no tier`);
       else if (to < tier) found.push(`${file}: Tier ${tier} imports ${target}, Tier ${to}`);
       else if (tier === 2 && !/^((client\/)?domain|vendor)\//.test(target)) found.push(`${file}: domain imports ${target}`);
+      else if (tier === 1 && to === 1 && isClient(file) && file !== CLIENT_MAIN) found.push(`${file}: only client/main.mjs imports ${target}, Tier 1`);
       else if (tier === 1 && target.startsWith('vendor/')) found.push(`${file}: orchestration imports ${target}`);
     }
     if (tier === 2 && /\b(process|console)\./.test(text(file))) found.push(`${file}: domain uses process or console`);
@@ -131,6 +134,7 @@ test('the tier rules catch each kind of violation', () => {
 test('the client\'s rules catch each kind of violation', () => {
   const edges = new Map([
     ['client/main.mjs', ['client/box.mjs', 'client/domain/a.mjs', 'client/interface/x.mjs', 'domain/protocol.mjs', 'domain/scopes.mjs', 'server.mjs', 'node:crypto', 'vendor/lib.mjs']],
+    ['client/box.mjs', ['client/editing.mjs', 'client/main.mjs', 'client/domain/a.mjs', 'client/interface/x.mjs', 'domain/protocol.mjs']],
     ['client/domain/a.mjs', ['client/domain/b.mjs', 'domain/protocol.mjs', 'client/interface/x.mjs', 'client/main.mjs', 'domain/bases.mjs', 'node:crypto']],
     ['client/domain/b.mjs', []],
     ['client/interface/x.mjs', ['client/interface/y.mjs', 'client/domain/a.mjs', 'domain/protocol.mjs', 'interface/files.mjs', 'node:fs']],
@@ -146,6 +150,8 @@ test('the client\'s rules catch each kind of violation', () => {
     'client/main.mjs: the client imports server.mjs',
     'client/main.mjs: the client imports node:crypto',
     'client/main.mjs: the client imports vendor/lib.mjs',
+    'client/box.mjs: only client/main.mjs imports client/editing.mjs, Tier 1',
+    'client/box.mjs: only client/main.mjs imports client/main.mjs, Tier 1',
     'client/domain/a.mjs: domain imports client/interface/x.mjs',
     'client/domain/a.mjs: Tier 2 imports client/main.mjs, Tier 1',
     'client/domain/a.mjs: the client imports domain/bases.mjs',

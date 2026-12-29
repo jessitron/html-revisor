@@ -1,12 +1,13 @@
 // html-revisor client. Directives live in the file on disk; this script edits them through PUT,
 // and tells the server when a box closes (Done) through POST. An event stream from the server
 // tells it when the file changes, and it catches up (Live notice).
-import { PAGE_DATA, REPLY, KEEP, SPANS_PATH, CHANGE_EVENT, NOTICES_EVENT } from '../domain/protocol.mjs';
+import { PAGE_DATA, REPLY, SPANS_PATH, CHANGE_EVENT, NOTICES_EVENT } from '../domain/protocol.mjs';
+import { createAnswers } from './answers.mjs';
 import { offsetIn } from './domain/caret-spot.mjs';
 import { createNotices } from './domain/notices.mjs';
 import { createPageCopy } from './domain/page-copy.mjs';
 import { createSaveQueue, isContent } from './domain/save-queue.mjs';
-import { joinTurn, extendsThread, pastSent } from './domain/thread.mjs';
+import { joinTurn } from './domain/thread.mjs';
 import { readBoxSize, saveBoxSize } from './interface/box-size.mjs';
 import { getState, hearEvents, postAck, postDone, putChange } from './interface/gateway.mjs';
 import { keysFor, isModeKey, isPlaceKey, stepKey, markKey, typingSomewhere } from './interface/keys.mjs';
@@ -21,9 +22,6 @@ import {
 } from './interface/rich-text.mjs';
 import { createScopeRules } from './interface/scope-rules.mjs';
 import { clock, createSpans, randomHex } from './interface/spans.mjs';
-import {
-  fragmentFor, replaceRun, firstElement, bodyContent, destroys, swapOne, keepBasesOf,
-} from './interface/swap.mjs';
 import { icon, button, label, fieldAction, fit, setField, typeOver } from './interface/widgets.mjs';
 
 (function () {
@@ -70,7 +68,12 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
       htmlOf: function (id) { return elementFor(id).outerHTML; },
       boxOpen: function () { return !!box; }
     },
-    told: { answered: answered, refused: refused, settled: settled, caughtUp: applyState, acked: acked, problem: showProblem, status: boxStatus }
+    told: {
+      answered: function (change, data, body) { answers.answered(change, data, body); },
+      settled: function (change) { answers.settled(change); },
+      caughtUp: function (state, retry) { return answers.applyState(state, retry); },
+      refused: refused, acked: acked, problem: showProblem, status: boxStatus
+    }
   });
 
   // Replies: an agent answers in the page, so a turn you send is its to work on. Off, you and the
@@ -82,6 +85,35 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   const {
     isScope, isTextScope, isLabel, isImage, canGoInPage, canSwitch, hasEditingState, editScope,
   } = createScopeRules(function (id) { return copy.markdowns[id]; });
+
+  // What the server says goes into the page.
+  var answers = createAnswers(copy, queue, {
+    session: {
+      get id() { return boxId; }, set id(id) { boxId = id; },
+      get opened() { return boxOpened; },
+      get sent() { return boxSent; }, set sent(text) { boxSent = text; },
+      get behind() { return boxBehind; }, set behind(is) { boxBehind = is; },
+      get held() { return boxHeld; }, set held(is) { boxHeld = is; },
+      get movedTo() { return boxMovedTo; }, set movedTo(id) { boxMovedTo = id; }
+    },
+    view: { get box() { return box; }, drop: dropBox, syncBar: syncBar, status: boxStatus },
+    editing: {
+      get textEl() { return textEl; }, get inPage() { return inPage; }, get fieldTyped() { return fieldTyped; },
+      seatText: seatText, seatInPage: seatInPage, caretSpot: caretSpot, caretInText: caretInText, caretInField: caretInField
+    },
+    marks: {
+      syncMarker: syncMarker, syncNotices: syncNotices,
+      marked: function () { return Object.keys(markers); },
+      moved: function (from, to) { if (current === from) current = to; },
+      dropGone: function () {
+        if (hovered && !hovered.isConnected) hovered = null;
+        if (flashed && !flashed.isConnected) flashed = null;
+      }
+    },
+    docket: { updateDocket: updateDocket, showProblem: showProblem, showNotice: showNotice, notice: notice, replyArrived: replyArrived },
+    setDirective: setDirective, scheduleSave: scheduleSave, schedulePosition: schedulePosition,
+    setText: setText, inLayer: inLayer, isTool: isTool
+  });
 
   // ---- helpers ----
 
@@ -743,97 +775,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     return Object.keys(markers).filter(copy.hasThread).length;
   }
 
-  // A markdown save answers with the HTML that replaced the scope. The page takes it, and the
-  // markdown of the scopes around it. Elements the edit deleted take their directives with them.
-  // If the scope's own element went (a list typed into a paragraph), its ID moves to the one
-  // that holds it now, and so do its directive, the box, and changes not yet sent.
-  // A save can make elements beside the scope's own (a <p> typed in a paragraph splits it): the
-  // box's next save replaces them too, so the page takes its HTML in place of all of them.
-  function applyScope(id, data, session, sent) {
-    var el = elementFor(id);
-    var focused = el && el.contains(document.activeElement);
-    var spot = focused && el === textEl ? caretSpot() : null;   // the caret goes to the new element
-    delete heldHtml[id];   // what this answer holds is newer
-    if (el) replaceRun([el].concat((sent || []).map(elementFor).filter(Boolean)), fragmentFor(el, data.html));
-    for (var k in data.markdowns) copy.markdowns[k] = data.markdowns[k];
-    if (data.id && data.id !== id) moveId(id, data.id);
-    if (focused) returnFocus(elementFor(data.id || id));   // focus came back here on close
-    delete queue.spills[id];
-    if (data.id && data.spill && data.spill.length) queue.spills[data.id] = { session: session, ids: data.spill };
-    for (var d in markers) {
-      if (!elementFor(d)) {
-        delete copy.directives[d];
-        delete copy.threads[d];
-        syncMarker(d);
-      }
-    }
-    if (box && !elementFor(boxId)) dropBox();
-    else if (box) {
-      seatInPage();   // the field in the page stands in for the new element too
-      seatText();     // and the text in place is the new element's
-      if (spot && textEl) caretInText(spot);
-      box.setAttribute('aria-label', describe(elementFor(boxId)));
-      box.hrvSyncActions();   // a scope that moved to a new ID has no commit to revert to
-      syncBar();
-    }
-    updateDocket();
-    schedulePosition();
-  }
-
-  // An html save answers as a markdown save does, but the page you type in can't change under
-  // the caret: while its text is in place, the answer waits (heldHtml), and the page takes it
-  // when the text leaves place (seatText). The markdown comes now, and the markdown field
-  // follows the page until you type in the field.
-  function tookHtml(id, data) {
-    for (var k in data.markdowns) copy.markdowns[k] = data.markdowns[k];
-    heldHtml[id] = data;
-    var c = box && boxId === id && box.hrvContent;
-    if (c && !fieldTyped && typeof copy.markdowns[id] === 'string') {
-      var spot = inPage ? caretSpot() : null;   // a new value sends the caret to the end
-      c.field.value = copy.markdowns[id];
-      if (inPage) caretInField(spot);
-      fit(c.field);
-      box.hrvSyncActions();
-    }
-    takeHeld();
-  }
-
-  function moveId(from, to) {
-    copy.moveId(from, to);
-    if (boxId === from) boxId = to;
-    syncMarker(from);
-    syncMarker(to);
-    queue.moveId(from, to);
-    if (current === from) current = to;
-  }
-
-  // A PUT landed: the page, the box, and the docket take its answer. body is what it sent.
-  function answered(change, data, body) {
-    copy.takeBases(data.bases);
-    if (change.kind === 'directive') copy.savedDirectives[change.id] = body.directive;
-    if (change.kind === 'directive' && data.from) landedOn(change.id, data);
-    if (change.kind === 'resolve') copy.savedDirectives[change.id] = '';
-    if (change.kind === 'markdown') applyScope(change.id, data, change.session, body.spill);
-    if (body.paragraphs) delete queue.splitting[change.id];
-    if (change.kind === 'html' || change.kind === 'attributes') tookHtml(change.id, data);
-    if (data.notices) syncNotices(data.notices);
-    if (change.span && typeof data.html === 'string') setText(change.span, 'hrv.html.after', data.html);
-    // The file changed since this tab last saw it: catch up on what else changed. The page
-    // shows the save's file only when the save was the one change since what it showed.
-    if (data.before !== copy.version) queue.addRefresh(null);
-    if (data.before === copy.shown && !boxHeld) copy.shown = data.after;
-    copy.version = data.after;
-    showProblem(notice(), true);
-    // A newer edit, waiting or queued, keeps the box at "saving…".
-    if (change.fromBox && box && !queue.moreToSave()) boxStatus('saved');
-  }
-
-  // A PUT is over, landed or not.
-  function settled(change) {
-    if (change.kind === 'field') updateDocket();   // "saving…" goes
-    takeHeld();   // an answer that came after its text left place waited only for its own save to end
-  }
-
   // A save the server refused can't land on a retry while the box stays open: the content it
   // started from is held until the box closes. So the box's saves of that kind stop, the docket
   // says why once, and what you typed stays in the field to copy. Your directive still saves.
@@ -855,16 +796,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     showProblem(notice(), true);
   }
 
-  // The open box's element is gone from the file, and its directive landed on the nearest element
-  // around it: its marker shows there, and the docket says where.
-  function landedOn(from, data) {
-    copy.directives[data.id] = data.directive;
-    copy.savedDirectives[data.id] = data.directive;
-    syncMarker(data.id);
-    if (box && boxId === from) boxMovedTo = data.id;
-    updateDocket();
-  }
-
   // ---- live notice ----
 
   // The server tells the tab of every change to the file: the tab's saves and other tabs',
@@ -880,129 +811,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
       syncNotices(heard.notices || []);
     };
     hearEvents(handlers);
-  }
-
-  // Take the file's content and threads, so the page, markers, and the docket match it. Content
-  // first: the swaps (swapIn) put in what changed, so a new element's directive finds it. A
-  // reply turns its marker to the bubble, a directive the agent removed takes its marker away. A
-  // thread that changed under the open box shows in the box, and the field keeps what you typed
-  // past what the file had (turnInBox). The box's directive changed on disk waits until the box
-  // closes, so nothing changes under the user's typing, and so does an element with a change of
-  // the tab's waiting to go out. retry is a turn the server refused because a reply came in
-  // first: {id, text}.
-  function applyState(state, retry) {
-    var swapped = swapIn(state);
-    var ids = {}, updated = 0, later = false, came = false;
-    [copy.directives, copy.threads, state.directives, state.threads].forEach(function (m) {
-      for (var k in m) ids[k] = true;
-    });
-    for (var id in ids) {
-      var there = !!elementFor(id);   // an element new to the file shows after a reload
-      var directive = there ? state.directives[id] : undefined;
-      var thread = there ? state.threads[id] : undefined;
-      var threadNow = JSON.stringify(thread || null) !== JSON.stringify(copy.threads[id] || null);
-      if (thread && extendsThread(thread, copy.threads[id] || []) && (id === boxId || !queue.waiting(id))) came = true;
-      if (id === boxId) {
-        if (threadNow) {
-          turnInBox(thread, directive || '');
-          updated++;
-        } else if (!boxMovedTo && (directive || '') !== (copy.savedDirectives[id] || '')) boxBehind = true;
-        continue;
-      }
-      var retried = retry && retry.id === id;
-      if (!retried && !threadNow && (directive || '') === (copy.directives[id] || '')) continue;
-      if (queue.waiting(id)) { later = true; continue; }
-      var left = retried ? pastSent(retry.text, copy.savedDirectives[id] || '') : '';
-      copy.takeTurns(id, directive, thread);
-      if (retried) queue.sendLeft(id, left, directive || '');
-      syncMarker(id);
-      updated++;
-    }
-    copy.version = state.version;
-    if (state.notices) syncNotices(state.notices);
-    if (later) queue.addRefresh(null);
-    if (came) replyArrived();
-    updateDocket();
-    showNotice();
-    schedulePosition();
-    return { swapped: swapped.count, held: swapped.held, updated: updated };
-  }
-
-  // ---- swapping in content the tab didn't save ----
-
-  // The comment that stands for an element the tab has, its ID in the group.
-  var KEPT = new RegExp('^' + KEEP + ' (\\d+)$');
-
-  // The state's swaps: [{id, html}], the outermost elements whose content changed since the
-  // version the page shows. In each, <!--hrv-keep N--> stands for an element the tab already has
-  // unchanged, wherever it sits now: the tab puts that element itself there, so it stays the same
-  // node, with the open box on it. A swap that would change the open box's element, or take it
-  // out of the page, is held until the box closes; the docket says so. A swap the page already
-  // shows (its base is the tab's) is no change. Bases and markdowns come from the state, except
-  // for held elements and those around them, which keep the old: a content save there is
-  // refused, as it was. Gives {count, held}.
-  function swapIn(state) {
-    var swaps = state.swaps || [];
-    var kept = {};
-    Array.prototype.forEach.call(document.querySelectorAll('[data-hrv]'), function (el) {
-      if (!inLayer(el)) kept[el.getAttribute('data-hrv')] = el;
-    });
-    var boxEl = box ? elementFor(boxId) : null;
-    var plans = [], held = [], lost = false;
-    swaps.forEach(function (s) {
-      var el = kept[s.id];
-      if (!el) { lost = true; return; }
-      if (copy.bases[s.id] === state.bases[s.id]) return;
-      var made = fragmentFor(el, s.html);
-      var root = el === document.body ? bodyContent(made) : firstElement(made);
-      if (!root) { lost = true; return; }
-      if (boxEl && destroys(el, root, boxEl, kept, KEPT)) { held.push(el); return; }
-      plans.push({ el: el, root: root });
-    });
-    plans.forEach(function (p) { swapOne(p.el, p.root, kept, KEPT, textEl, isTool); });
-    if (plans.length) {
-      seatInPage();
-      seatText();
-      syncBar();
-    }
-    // A page that lost track keeps its bases, so no save lands on content it doesn't show.
-    copy.hold(keepBasesOf(held));
-    if (!lost) copy.caughtUp(state);
-    if (held.length) boxHeld = true;
-    else if (lost) copy.shown = null;   // the page isn't the version it named: the next catch-up takes the whole body
-    else if (state.swaps) copy.shown = state.version;
-    if (lost) queue.addRefresh(null);
-    if (plans.length) {
-      if (hovered && !hovered.isConnected) hovered = null;
-      if (flashed && !flashed.isConnected) flashed = null;
-      if (box && boxEl) box.setAttribute('aria-label', describe(boxEl));
-    }
-    return { count: plans.length, held: held.length };
-  }
-
-  // The thread changed under the open box. It shows in the box. A reply after the turns the file
-  // held settles them: they go up into the thread, and the field keeps what you typed past them,
-  // to send as your next turn. Done then tells what you added since the reply.
-  function turnInBox(thread, directive) {
-    var ta = box.querySelector('textarea.hrv-directive');
-    var grew = !!thread && extendsThread(thread, copy.threads[boxId] || []);
-    if (thread) copy.threads[boxId] = thread;
-    else delete copy.threads[boxId];
-    if (grew) {
-      var left = pastSent(joinTurn(boxSent, ta.value), copy.savedDirectives[boxId] || '');
-      copy.savedDirectives[boxId] = directive;
-      boxOpened.directive = directive;
-      boxSent = directive;
-      if (left !== ta.value) {
-        ta.value = left;
-        fit(ta);
-      }
-      setDirective(boxId, joinTurn(boxSent, left));
-      if (left.trim()) scheduleSave('directive', boxId);
-    }
-    box.hrvSyncActions();
-    box.hrvShowThread();
-    syncMarker(boxId);
   }
 
   function scheduleSave(kind, id) {
@@ -1339,7 +1147,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // the markdown in the page in its place, as for any scope, and ⌘/ again brings the text back.
   // Escape and ⌘↵ close the box. One element at a time: the rest of the page doesn't change.
   var textEl = null;        // the element whose text is in place
-  var heldHtml = {};        // id -> the answer to an html save, for the page once its text leaves place
   var fieldTyped = false;   // you typed in the markdown field since the text was edited in place
 
   // The box's element is in place when it is a text scope and its markdown isn't in the page.
@@ -1355,17 +1162,8 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
       if (want.localName !== 'pre') collapseSpace(want);
       want.setAttribute('contenteditable', 'plaintext-only');
     }
-    takeHeld();
+    answers.takeHeld();
     syncEditing();
-  }
-
-  function takeHeld() {
-    for (var id in heldHtml) {
-      if ((textEl && textEl === elementFor(id)) || queue.htmlPending(id)) continue;
-      var data = heldHtml[id];
-      delete heldHtml[id];
-      applyScope(id, data);
-    }
   }
 
   function inText(node) {
