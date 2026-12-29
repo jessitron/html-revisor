@@ -118,6 +118,19 @@ test('each kind of save carries what goes with it', async () => {
   ]);
 });
 
+test('more to save is an edit that waits: an ack, a Done, or a catch-up behind a save is none', () => {
+  const q = setUp();
+  q.direct('1', 'softer');
+  assert.ok(q.queue.moreToSave(), 'waiting for the pause');
+  q.queue.saveNow();
+  q.queue.addAck('2');
+  q.done('3');
+  q.queue.addRefresh(null);
+  assert.deepEqual([q.waits(), q.queue.moreToSave()], [['ack 2', 'done 3', 'refresh'], false]);
+  q.queue.addUnsent('field', 'tick', null);
+  assert.ok(q.queue.moreToSave());
+});
+
 test('a spill is its own box session\'s: another session\'s save leaves it out', () => {
   const q = setUp();
   q.queue.spills['1'] = { session: 'before', ids: ['8'] };

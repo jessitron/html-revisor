@@ -187,8 +187,28 @@ test('an ack during a save takes its mark off at once, and waits its turn to go'
     await until(() => tab.sent.some(isAck));
     assert.deepEqual(tab.sent.find(isAck).body, { ack: p });
     assert.ok(s.read('page.html').includes('<!-- @AI: louder -->'), 'after the save landed');
+    await until(() => tab.hint() === 'saved');
     await new Promise((r) => setTimeout(r, 100));
     assert.equal(mark(), null);
+    tab.close();
+  }));
+
+test('a box opened while the last one\'s save is on its way doesn\'t call that save its own', () =>
+  withServer(async (s) => {
+    const tab = await tabOn(s);
+    const { opened, open } = gate();
+    tab.stand(isPut, (go) => opened.then(go));
+    tab.open('h1');
+    tab.type('louder');
+    await until(() => tab.sent.some(isPut));
+    tab.open('p');
+    const hint = tab.hint();
+    const seen = [];
+    const { fetch } = tab.context;
+    tab.context.fetch = (url, options) => { seen.push(tab.hint()); return fetch(url, options); };
+    open();
+    await until(() => tab.sent.some(isDone));
+    assert.deepEqual([...seen, tab.hint()], [hint, hint]);
     tab.close();
   }));
 

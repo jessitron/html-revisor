@@ -52,8 +52,9 @@ export function createAnswers(copy, queue, ports) {
     if (data.before === copy.shown && !session.held) copy.shown = data.after;
     copy.version = data.after;
     docket.showProblem(docket.notice(), true);
-    // A newer edit, waiting or queued, keeps the box at "saving…".
-    if (change.fromBox && view.box && !queue.moreToSave()) view.status('saved');
+    // A newer edit, waiting or queued, keeps the box at "saving…". Another box's save says nothing
+    // in this one; a field's, from no box, does.
+    if (change.fromBox && view.box && (!change.session || session.owns(change)) && !queue.moreToSave()) view.status('saved');
   }
 
   // A PUT is over, landed or not.

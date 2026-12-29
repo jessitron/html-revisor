@@ -36,6 +36,11 @@ export function isContent(kind) {
   return /^(markdown|html|attributes)$/.test(kind);
 }
 
+// The changes to the file: all but a Done, an ack, and a catch-up.
+function isEdit(kind) {
+  return !/^(done|ack|refresh)$/.test(kind);
+}
+
 // copy: the tab's copy of the page (page-copy.mjs).
 export function createSaveQueue(copy, ports = {}) {
   const server = Object.assign({}, NO_PORTS.server, ports.server);
@@ -91,14 +96,14 @@ export function createSaveQueue(copy, ports = {}) {
     if (saveTimer) saveNow();
   }
 
-  // A newer edit, waiting or queued. A catch-up waiting is no save: the notice of a save queues one.
+  // A newer edit, waiting or queued.
   function moreToSave() {
-    return !!saveTimer || queue.unsent.some(function (c) { return c.kind !== 'refresh'; });
+    return !!saveTimer || queue.unsent.some(function (c) { return isEdit(c.kind); });
   }
 
   // A change for id waits to go out: the state from the server doesn't have it yet.
   function waiting(id) {
-    return queue.unsent.some(function (c) { return c.id === id && c.kind !== 'done' && c.kind !== 'ack'; });
+    return queue.unsent.some(function (c) { return c.id === id && isEdit(c.kind); });
   }
 
   function htmlPending(id) {
