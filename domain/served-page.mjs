@@ -34,47 +34,26 @@ export function injectClient(document, { directives, threads = {}, bases, markdo
   style.textContent = css;
   head.appendChild(style);
 
-  const data = document.createElement('script');
-  data.setAttribute('type', 'application/json');
-  data.setAttribute('id', PAGE_DATA.directives);
-  if (version) data.setAttribute('data-version', version);
-  if (replies) data.setAttribute('data-replies', '');
-  if (telemetry) data.setAttribute('data-telemetry', '');
-  data.textContent = JSON.stringify(directives).replace(/</g, '\\u003c');
-  body.appendChild(data);
-
-  const threadData = document.createElement('script');
-  threadData.setAttribute('type', 'application/json');
-  threadData.setAttribute('id', PAGE_DATA.threads);
-  threadData.textContent = JSON.stringify(threads).replace(/</g, '\\u003c');
-  body.appendChild(threadData);
-
-  const baseData = document.createElement('script');
-  baseData.setAttribute('type', 'application/json');
-  baseData.setAttribute('id', PAGE_DATA.bases);
-  baseData.textContent = JSON.stringify(bases);
-  body.appendChild(baseData);
-
-  const markdownData = document.createElement('script');
-  markdownData.setAttribute('type', 'application/json');
-  markdownData.setAttribute('id', PAGE_DATA.markdown);
-  markdownData.textContent = JSON.stringify(markdowns).replace(/</g, '\\u003c');
-  body.appendChild(markdownData);
-
-  const committedData = document.createElement('script');
-  committedData.setAttribute('type', 'application/json');
-  committedData.setAttribute('id', PAGE_DATA.committed);
-  committedData.textContent = JSON.stringify(committed).replace(/</g, '\\u003c');
-  body.appendChild(committedData);
-
-  const noticeData = document.createElement('script');
-  noticeData.setAttribute('type', 'application/json');
-  noticeData.setAttribute('id', PAGE_DATA.notices);
-  noticeData.textContent = JSON.stringify(notices);
-  body.appendChild(noticeData);
+  const flags = {
+    ...(version && { 'data-version': version }), ...(replies && { 'data-replies': '' }), ...(telemetry && { 'data-telemetry': '' }),
+  };
+  addData(body, PAGE_DATA.directives, directives, flags);
+  addData(body, PAGE_DATA.threads, threads);
+  addData(body, PAGE_DATA.bases, bases);
+  addData(body, PAGE_DATA.markdown, markdowns);
+  addData(body, PAGE_DATA.committed, committed);
+  addData(body, PAGE_DATA.notices, notices);
 
   const script = document.createElement('script');
   script.setAttribute('id', 'hrv-client');
   script.textContent = js;
+  body.appendChild(script);
+}
+
+// A JSON script. Its < are escaped, so no words in the data, yours or the agent's, end it.
+function addData(body, id, value, attributes = {}) {
+  const script = body.ownerDocument.createElement('script');
+  for (const [name, text] of Object.entries({ type: 'application/json', id, ...attributes })) script.setAttribute(name, text);
+  script.textContent = JSON.stringify(value).replace(/</g, '\\u003c');
   body.appendChild(script);
 }

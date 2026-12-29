@@ -170,6 +170,20 @@ test('9b. injection: json script escapes <, client assets are last', () =>
     assert.match(html, /<\/script><\/body>\s*<\/html>\s*$/);
   }));
 
+test('9b. injection: the words of an agent\'s because stay in the notices script', () =>
+  withServer(async (s) => {
+    const { document } = await s.page('page.html');
+    const id = idOf(document, 'p');
+    const { version } = await (await fetch(`${s.base}page.html?scope=${id}`, { headers: { Accept: 'application/json' } })).json();
+    const because = 'a </script><b id="out">out</b>';
+    const res = await s.put('page.html', { change: 'replace', id, version, html: '<p>By the agent</p>', because });
+    assert.equal(res.status, 200, await res.text());
+    const html = await (await fetch(s.base + 'page.html')).text();
+    const jsonScript = html.match(/<script [^>]*id="hrv-notices"[^>]*>(.*?)<\/script>/s)[1];
+    assert.deepEqual(JSON.parse(jsonScript), [{ id, kind: 'changed', because }]);
+    assert.equal(parseHTML(html).document.getElementById('out'), null);
+  }));
+
 function rawGet(base, rawPath) {
   const { port } = new URL(base);
   return new Promise((resolve, reject) => {
