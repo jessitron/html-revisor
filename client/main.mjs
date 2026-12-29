@@ -13,11 +13,12 @@ import { readBoxSize, saveBoxSize } from './interface/box-size.mjs';
 import { getState, hearEvents, postAck, postDone, putChange } from './interface/gateway.mjs';
 import { keysFor, isModeKey, isPlaceKey, stepKey, markKey, typingSomewhere } from './interface/keys.mjs';
 import { createLayer } from './interface/layer.mjs';
+import { createMarks } from './interface/marks.mjs';
 import {
   readServed, elementFor, noRevise, targetElement, SPACE, describe, isHidden, isCell, follows, innerFirst, scopesOut, ancestorIds,
   isField, isPageField, isTyped, fieldValue, placeInPage, scrollToShow, returnFocus,
 } from './interface/page.mjs';
-import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp, markerSpot } from './interface/placement.mjs';
+import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp } from './interface/placement.mjs';
 import {
   inOrder, pathTo, nodeAt, cut, textsBetween, markOf, wrapIn, unwrap, unmark, mergeMarks, draftHtml, collapseSpace, takesLines,
 } from './interface/rich-text.mjs';
@@ -32,7 +33,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
 
   var served = readServed(PAGE_DATA);
   var copy = createPageCopy(served);
-  var markers = {};         // id -> marker element
   var box = null;           // the open directive box, if any
 
   // The open box's session: which element it is for, and what happened there while it was open.
@@ -78,6 +78,18 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
 
   const { layer, inLayer, isTool, layerOrigin, makeCrop, positionCrop } = createLayer();
 
+  // What the tool shows beside and around the page's elements.
+  var marks = createMarks({ layer, layerOrigin, makeCrop, positionCrop }, {
+    boxElement: function () { return elementFor(session.id); },
+    shownAs: shownAs, lastSaid: copy.lastSaid, because: notices.becauseOf,
+    opened: function (id) {
+      current = id;
+      if (!directing) setDirecting(true);
+      openBox(id);
+    },
+    seen: ackNotice
+  });
+
   const {
     isScope, isTextScope, isLabel, isImage, canGoInPage, canSwitch, hasEditingState, editScope,
   } = createScopeRules(function (id) { return copy.markdowns[id]; });
@@ -92,12 +104,9 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     },
     marks: {
       syncMarker: syncMarker, syncNotices: syncNotices,
-      marked: function () { return Object.keys(markers); },
+      marked: marks.marked,
       moved: function (from, to) { if (current === from) current = to; },
-      dropGone: function () {
-        if (hovered && !hovered.isConnected) hovered = null;
-        if (flashed && !flashed.isConnected) flashed = null;
-      }
+      dropGone: marks.dropGone
     },
     docket: { updateDocket: updateDocket, showProblem: showProblem, showNotice: showNotice, notice: session.notice, replyArrived: replyArrived },
     setDirective: setDirective, scheduleSave: scheduleSave, schedulePosition: schedulePosition,
@@ -106,172 +115,32 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
 
   // ---- hover ----
 
-  var hovered = null;
-  var flashed = null;       // the element the docket just stepped to; its marks show for a moment
   // The mode: directive mode, where a page opens, or edit mode. In directive mode a click
   // opens the box on any scope, and the box's Edit ⌘\ switches to edit mode; in edit mode a click
   // on an editable scope edits it, and its tag's ✎ ⌘\ switches back (setDirecting).
   var directing = true;
-  var hoverCrop = makeCrop('hrv-crop');
-  var selectedCrop = makeCrop('hrv-crop hrv-selected');
-
-  // The open box's element shows its heavier marks instead.
-  function positionHover() {
-    var el = flashed || hovered;
-    positionCrop(hoverCrop, el && el !== elementFor(session.id) ? el : null);
-  }
-
-  function setHover(el) {
-    if (el === hovered) return;
-    hovered = el;
-    positionHover();
-  }
 
   // Over a marker, a check tile, or a scope on the box's bar, its element shows crop marks too.
   document.addEventListener('mouseover', function (e) {
-    if (!inLayer(e.target)) { setHover(targetElement(e.target)); return; }
+    if (!inLayer(e.target)) { marks.setHover(targetElement(e.target)); return; }
     var marker = e.target.closest('.hrv-marker, .hrv-seen, .hrv-up-step');
-    setHover(marker ? elementFor(marker.getAttribute('data-for')) : null);
+    marks.setHover(marker ? elementFor(marker.getAttribute('data-for')) : null);
   }, true);
 
   document.addEventListener('mouseout', function (e) {
-    if (!e.relatedTarget) setHover(null);
+    if (!e.relatedTarget) marks.setHover(null);
   }, true);
 
-  // ---- markers ----
-
-  // A notice's check tile places the same way, as a marker: beside its element's marker, the
-  // marker nearest, or alone in the marker's spot.
-  function positionMarkers() {
-    var o = layerOrigin();
-    var els = [];
-    function add(tile, id, second) {
-      var el = shownAs(id);
-      var rect = el && el.getBoundingClientRect();
-      if (!rect || isHidden(rect)) { tile.style.display = 'none'; return; }
-      els.push({ tile: tile, el: el, rect: rect, second: second });
-    }
-    for (var id in markers) add(markers[id], id, false);
-    for (var n in noticeMarks) add(noticeMarks[n].tile, n, true);
-    // Later in the document first, so a child places before its parent; an element's marker
-    // before its check tile.
-    els.sort(function (a, b) {
-      if (a.el === b.el) return a.second ? 1 : -1;
-      return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? 1 : -1;
-    });
-    var placed = [];
-    els.forEach(function (m) {
-      var spot = markerSpot(m.rect.left + window.scrollX, m.rect.top + window.scrollY, placed);
-      placed.push(spot);
-      var marker = m.tile;
-      marker.style.display = 'block';
-      marker.style.left = spot.x - o.x + 'px';
-      marker.style.top = spot.y - o.y + 'px';
-    });
-    positionTip();
-  }
-
-  // Our own tooltip, in the material: what was said last, beside the marker under the pointer.
-  var tip = document.createElement('div');
-  tip.className = 'hrv-tip';
-  tip.style.display = 'none';
-  layer.appendChild(tip);
-  var tipId = null;
-  var tipOfNotice = false;   // the tip is beside a check tile, and says what the change is for
-
-  function showTip(id, ofNotice) {
-    tipId = id;
-    tipOfNotice = !!ofNotice;
-    positionTip();
-  }
-
-  function hideTip() {
-    tipId = null;
-    tip.style.display = 'none';
-  }
-
-  var SEEN = 'Seen: take this mark off';
-
   // A tip from stepping stays until the next click.
-  document.addEventListener('mousedown', hideTip, true);
-
-  // Above the marker, left edges aligned; below it with no room above. Kept inside the window.
-  function positionTip() {
-    var marker = tipId && (tipOfNotice ? noticeMarks[tipId] && noticeMarks[tipId].tile : markers[tipId]);
-    var because = tipId && tipOfNotice && notices.becauseOf(tipId);
-    var said = tipId && (tipOfNotice ? because && { text: because, reply: true } : copy.lastSaid(tipId));
-    if (!marker || marker.style.display === 'none' || !said) { hideTip(); return; }
-    tip.textContent = said.text;
-    tip.className = 'hrv-tip' + (said.reply ? ' hrv-tip-reply' : '');
-    tip.style.display = 'block';
-    var o = layerOrigin();
-    var m = marker.getBoundingClientRect();
-    var viewW = document.documentElement.clientWidth;
-    var width = tip.offsetWidth, height = tip.offsetHeight;
-    var left = Math.max(8, Math.min(m.left, viewW - width - 8));
-    var top = m.top - height - 6;
-    if (top < 8) top = m.bottom + 6;
-    tip.style.left = left + window.scrollX - o.x + 'px';
-    tip.style.top = top + window.scrollY - o.y + 'px';
-  }
+  document.addEventListener('mousedown', marks.hideTip, true);
 
   // ---- notices ----
-
-  // Content that changed since you last saw it wears green crop marks, and a check tile placed
-  // as a marker is (positionMarkers), beside the element's marker when it has one. Clicking the
-  // tile acks the notice:
-  // the mark goes at once, and the server's answer is the truth. An element the tab doesn't have
-  // (new on disk, shown after a reload) wears none; one whose content changed on disk wears its
-  // mark over what the tab still shows.
-  var noticeMarks = {};     // id -> {crop, tile}
 
   // Take the server's notices, and mark what they name.
   function syncNotices(list) {
     notices.hear(list);
-    var wanted = {};
-    notices.list.forEach(function (n) { if (elementFor(n.id)) wanted[n.id] = true; });
-    for (var id in noticeMarks) {
-      if (wanted[id]) continue;
-      noticeMarks[id].crop.remove();
-      noticeMarks[id].tile.remove();
-      delete noticeMarks[id];
-    }
-    for (var w in wanted) {
-      if (!noticeMarks[w]) noticeMarks[w] = noticeMark(w);
-      // With the agent's words, our tip says both; the browser's own tooltip would cover it.
-      var because = notices.becauseOf(w), tile = noticeMarks[w].tile;
-      tile.title = because ? '' : SEEN;
-      tile.setAttribute('aria-label', because ? because + ' ' + SEEN : SEEN);
-    }
-    positionNotices();
-    positionMarkers();
+    marks.syncNotices(notices.list);
     updateDocket();
-  }
-
-  function noticeMark(id) {
-    var tile = document.createElement('div');
-    tile.className = 'hrv-seen';
-    tile.setAttribute('data-for', id);
-    tile.addEventListener('mouseenter', function () { showTip(id, true); });
-    tile.addEventListener('mouseleave', hideTip);
-    tile.addEventListener('click', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      ackNotice(id);
-    });
-    layer.appendChild(tile);
-    return { crop: makeCrop('hrv-crop hrv-notice'), tile: tile };
-  }
-
-  // The crop marks; the tiles place with the markers (positionMarkers).
-  function positionNotices() {
-    for (var id in noticeMarks) positionCrop(noticeMarks[id].crop, elementFor(id));
-  }
-
-  // The marked elements the tab has, inner first: what the docket counts and steps through.
-  function noticeElements() {
-    return Object.keys(noticeMarks).map(elementFor).filter(Boolean)
-      .sort(function (a, b) { return innerFirst(a, b) ? -1 : 1; });
   }
 
   // Ack: you've seen it. id 'all' acks every notice. It takes its turn with the saves.
@@ -359,12 +228,12 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   }
 
   function positionAll() {
-    positionMarkers();
-    positionNotices();
+    marks.positionMarkers();
+    marks.positionNotices();
     positionBox();
     positionEditing();
-    positionCrop(selectedCrop, box ? shownAs(session.id) : null);
-    positionHover();
+    marks.positionSelected(box ? shownAs(session.id) : null);
+    marks.positionHover();
   }
 
   var frame = 0;
@@ -376,42 +245,9 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     });
   }
 
-  // Make the marker match the thread: a pencil, or a bubble for a new reply.
-  // A marker added or removed can move the others. In edit mode a click on one is ⌘\ on its
-  // element: directive mode, its box in sight, focus in the directive.
+  // Make the element's marker match its thread, or its lack of one.
   function syncMarker(id) {
-    if (copy.hasThread(id)) {
-      var marker = markers[id];
-      if (!marker) {
-        marker = document.createElement('div');
-        marker.className = 'hrv-marker';
-        marker.setAttribute('data-for', id);
-        // Focus stays where it is until the click: an image's or a label's field saves and goes
-        // as the box shows, not as a click away.
-        marker.addEventListener('mousedown', function (e) { e.preventDefault(); });
-        marker.addEventListener('click', function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          hideTip();
-          current = id;
-          if (!directing) setDirecting(true);
-          openBox(id);
-        });
-        marker.addEventListener('mouseenter', function () { showTip(id); });
-        marker.addEventListener('mouseleave', hideTip);
-        layer.appendChild(marker);
-        markers[id] = marker;
-      }
-      var fresh = copy.isNewReply(id), working = session.isWorking(id);
-      marker.classList.toggle('hrv-answered', fresh);
-      marker.classList.toggle('hrv-working', working);
-      var said = copy.lastSaid(id);
-      marker.setAttribute('aria-label', said ? (fresh ? 'New reply: ' : working ? 'Agent working on: ' : '') + said.text : 'Directive');
-    } else if (markers[id]) {
-      markers[id].remove();
-      delete markers[id];
-    }
-    positionMarkers();
+    marks.syncMarker(id, copy.hasThread(id) ? { fresh: copy.isNewReply(id), working: session.isWorking(id) } : null);
   }
 
   window.addEventListener('scroll', schedulePosition, { passive: true });
@@ -492,8 +328,8 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   changesMain.title = 'First change (c)';
   changesMain.addEventListener('click', firstChange);
   docket.appendChild(changesMain);
-  docket.appendChild(stepButton('↑', 'Previous change', -1, null, noticeElements)).classList.add('hrv-row3');
-  docket.appendChild(stepButton('↓', 'Next change', 1, null, noticeElements)).classList.add('hrv-row3');
+  docket.appendChild(stepButton('↑', 'Previous change', -1, null, marks.noticeElements)).classList.add('hrv-row3');
+  docket.appendChild(stepButton('↓', 'Next change', 1, null, marks.noticeElements)).classList.add('hrv-row3');
   layer.appendChild(docket);
 
   // source: the elements to step through, when not the directives'.
@@ -503,18 +339,18 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     b.textContent = arrow;
     b.title = title;
     b.addEventListener('click', function () {
-      flipping = source === noticeElements;
+      flipping = source === marks.noticeElements;
       step(dir, only, source);
     });
     return b;
   }
 
   function newReplyCount() {
-    return Object.keys(markers).filter(copy.isNewReply).length;
+    return marks.marked().filter(copy.isNewReply).length;
   }
 
   function updateDocket() {
-    var n = directiveCount(), r = newReplyCount(), c = noticeElements().length;
+    var n = directiveCount(), r = newReplyCount(), c = marks.noticeElements().length;
     docketCount.textContent = n + (n === 1 ? ' directive' : ' directives');
     docketMode.textContent = directing ? DIRECTIVE_MODE : EDIT_MODE;
     docketModeKey.textContent = modeKey() + ' ' + (directing ? EDIT_MODE : DIRECTIVE_MODE);
@@ -560,10 +396,10 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // Elements with open threads, in document order; only those that pass only(id), if given.
   function directiveElements(only) {
     var els = [];
-    for (var id in markers) {
+    marks.marked().forEach(function (id) {
       var el = elementFor(id);
       if (el && copy.hasThread(id) && (!only || only(id))) els.push(el);
-    }
+    });
     return els.sort(function (a, b) { return follows(a, b) ? -1 : 1; });
   }
 
@@ -576,7 +412,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   function step(dir, only, source) {
     var els = source ? source() : directiveElements(only);
     if (!els.length) return;
-    var before = source === noticeElements ? innerFirst : follows;
+    var before = source === marks.noticeElements ? innerFirst : follows;
     var from = current !== null && elementFor(current);
     var target = null;
     if (dir > 0) {
@@ -589,14 +425,10 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     closeBox('step');
     current = target.getAttribute('data-hrv');
     scrollToShow(target);
-    flashed = target;
-    positionHover();
-    showTip(current, !!source);
+    marks.flash(target);
+    marks.showTip(current, !!source);
     clearTimeout(flashTimer);
-    flashTimer = setTimeout(function () {
-      flashed = null;
-      positionHover();
-    }, 2000);
+    flashTimer = setTimeout(function () { marks.flash(null); }, 2000);
   }
 
   // Switch between edit mode and directive mode. The open box stays open on its element, the
@@ -700,13 +532,13 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   function firstChange() {
     flipping = true;
     current = null;
-    step(1, null, noticeElements);
+    step(1, null, marks.noticeElements);
   }
 
   window.addEventListener('keydown', function (e) {
     if (e.defaultPrevented || box || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
     if (typingSomewhere(e.target)) return;
-    var changes = noticeElements().length > 0;
+    var changes = marks.noticeElements().length > 0;
     if (!changes) flipping = false;
     var key = e.key;
     if (key === 'c' && changes) {
@@ -720,14 +552,14 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
       flipping = false;
       return;
     } else if (key === 'ArrowDown' || key === 'n') {
-      step(1, null, noticeElements);
+      step(1, null, marks.noticeElements);
     } else if (key === 'ArrowUp' || key === 'p') {
-      step(-1, null, noticeElements);
+      step(-1, null, marks.noticeElements);
     } else if (key === ' ') {
       ackCurrent();
     } else if (key === 'Enter') {
       ackCurrent();
-      step(1, null, noticeElements);
+      step(1, null, marks.noticeElements);
     } else {
       return;
     }
@@ -735,14 +567,14 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   });
 
   function ackCurrent() {
-    if (current !== null && noticeMarks[current]) ackNotice(current);
+    if (current !== null && marks.hasNotice(current)) ackNotice(current);
   }
 
   // ---- saving ----
 
   // The docket counts open threads: a directive, or turns the agent answered.
   function directiveCount() {
-    return Object.keys(markers).filter(copy.hasThread).length;
+    return marks.marked().filter(copy.hasThread).length;
   }
 
   // A save the server refused can't land on a retry while the box stays open: the content it
@@ -849,8 +681,8 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     session.drop();
     if (tucked) syncMarker(id);
     seatText();
-    positionCrop(selectedCrop, null);
-    positionHover();
+    marks.positionSelected(null);
+    marks.positionHover();
   }
 
   // ---- markdown in the page ----
@@ -1980,8 +1812,8 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     fieldTyped = false;
     seatText();
     positionBox();
-    positionCrop(selectedCrop, el);
-    positionHover();
+    marks.positionSelected(el);
+    marks.positionHover();
     if (session.tucked) {
       if (textEl) return caretInText(spot);
       if (isImage(id)) return askImage();
