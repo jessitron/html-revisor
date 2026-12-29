@@ -134,9 +134,8 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
 
 ### Order that must not change
 
-1. **Page listeners**, in this order (c = capture): document mouseover c, mouseout c, mousedown c (hideTip); window scroll, resize, ResizeObserver; document keydown c (`⌘\`); window keydown (`m`); document keydown (⌥ arrows); document click c (ends flipping); window keydown (flip keys); document visibilitychange, window pagehide (flushSpans); document input, beforeinput, keydown c (text in place); document change (a field's save), document input (typing in a field); window blur, window visibilitychange c, window pagehide c (finishTyping); document submit, click c (main). linkedom has no capture phase, so in the test tab this order is the behavior.
-   - The `c` on window's visibilitychange is what puts a field's last save ahead of flushSpans, though flushSpans registers first: a keepalive request and a beacon share one 64 KB allowance, and the save must get it. The event fires on the document, so window's capture listener hears it first. Drop that `c`, or move flushSpans into capture, and the telemetry can cost you the edit. Only a browser shows this order (`test/browser-fields.test.mjs`).
-   - pagehide fires on the window itself, where Chrome runs the listeners in the order they registered, `c` or not: the spans go first there, and a big batch of them costs you the edit. That is a bug the split found, with a yak ("The spans go out ahead of a field's last save on pagehide"). Keep the order as it is until the yak is done.
+1. **Page listeners**, in this order (c = capture): document mouseover c, mouseout c, mousedown c (hideTip); window scroll, resize, ResizeObserver; document keydown c (`⌘\`); window keydown (`m`); document keydown (⌥ arrows); document click c (ends flipping); window keydown (flip keys); document input, beforeinput, keydown c (text in place); document change (a field's save), document input (typing in a field); window blur, window visibilitychange c, window pagehide c (`leave`: finishTyping, then flushSpans); document submit, click c (main). linkedom has no capture phase, so in the test tab this order is the behavior.
+   - `leave` calls finishTyping, then flushSpans: a keepalive request and a beacon share one 64 KB allowance, and a field's last save must get it. Keep both calls in one function. pagehide fires on the window itself, where Chrome runs the listeners in the order they registered, `c` or not, so two listeners would put first whichever registered first. Only a browser shows this (`test/browser-fields.test.mjs`).
    - The window's blur listener takes no capture: with it, it would hear every element's blur.
    - The two document input listeners each check their own target (inText, isPageField), so their order doesn't show.
 2. **Layer children**: hover crop, selected crop, tip, docket, then markers, then notices.
@@ -201,7 +200,7 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 
 - `test/client-gateway.test.mjs` pins the spans and the requests that fail, for stage 5 too: an ack, a Done or a catch-up that fails leaves the queue as it should. `test/client-placement.test.mjs` has the box's dragged size.
 - `boxSize`, FIELD_MAX, applyBoxSize and grip stay in main until stage 8. `layer.hrvRules` is set in main.
-- The listeners that call flushSpans are in main, in their place in the order.
+- `leave`, which calls flushSpans, is in main, in its place in the order.
 - After an ack that fails, the queue waits for the next change; after a Done or a catch-up that fails, it goes on. A save that gets no answer goes back in the queue and waits; one refused lets it go on.
 
 **Stage 5. The sync engine.** The riskiest coupling and the best covered: client-sync, client-agent, client-fields, browser-fields, client.test's reply and spill tests, two text-in-place race tests. Three commits, suite green at each:

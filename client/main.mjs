@@ -786,14 +786,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     if (current !== null && noticeMarks[current]) ackNotice(current);
   }
 
-  // ---- telemetry ----
-
-  // A tab going away may not fire pagehide; hidden is the last moment it reliably sees.
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') flushSpans();
-  });
-  window.addEventListener('pagehide', flushSpans);
-
   // ---- saving ----
 
   // The docket counts open threads: a directive, or turns the agent answered.
@@ -2633,12 +2625,21 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     updateDocket();
   }
 
-  // In capture, so these saves go ahead of the telemetry's beacons, which share the 64 KB.
+  // The page goes out of sight, or away: the save, then the spans. A save that outlives the page
+  // and the spans' beacon share 64 KB, and the browser refuses what comes after it's full, so one
+  // function calls both. (Two listeners won't do: pagehide fires on the window itself, where
+  // capture puts neither first.)
+  function leave(going) {
+    finishTyping(going);
+    flushSpans();
+  }
+
   window.addEventListener('blur', function () { finishTyping(false); });   // the window's own: an element's blur doesn't bubble
+  // A tab going away may not fire pagehide; hidden is the last moment it reliably sees.
   window.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') finishTyping(false);
+    if (document.visibilityState === 'hidden') leave(false);
   }, true);
-  window.addEventListener('pagehide', function () { finishTyping(true); }, true);
+  window.addEventListener('pagehide', function () { leave(true); }, true);
 
   // A form's values go to the file, and nowhere else: Enter in a text field saves it, and the
   // page stays.

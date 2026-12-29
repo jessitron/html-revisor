@@ -73,3 +73,47 @@ browserTest('fields: as the page is hidden, the last text goes out ahead of the 
     }), ['save, outliving the page', 'spans']);
     await until(() => why(s) === 'first and last');
   }, { extra: { 'form.html': form }, telemetry: true }));
+
+// pagehide fires on the window itself, where Chrome runs listeners in the order they registered,
+// capture or not: only a real navigation shows what goes first. The spans here are big, and so is
+// the save, so the browser refuses whichever comes second. The page's 2 s timers never fire, so
+// the spans wait for the page to go, and at the end neither does the 400 ms pause before a save.
+// What went is told by the page after it, of the same origin.
+const big = path.join(path.dirname(form), 'big.html');
+fs.writeFileSync(big, `<html><head><title>t</title></head><body><p>${'words '.repeat(7500)}</p><form><textarea></textarea></form></body></html>`);
+browserTest('fields: as the page goes elsewhere, the last text goes out ahead of a big batch of spans, and is in the file', () =>
+  withBrowser(async ({ page, s }) => {
+    await page.addInitScript(() => {
+      const { setTimeout, fetch } = window;
+      window.setTimeout = (f, ms, ...args) => setTimeout(f, ms === 2000 || (ms === 400 && window.going) ? 1e6 : ms, ...args);
+      window.addEventListener('pagehide', () => localStorage.setItem('went', ''));   // the first to hear it
+      const went = (what) => localStorage.setItem('went', (localStorage.getItem('went') ?? '') + what + '\n');
+      window.fetch = (url, options) => {
+        if (options?.method === 'PUT') went(options.keepalive ? 'save, outliving the page' : 'save');
+        return fetch(url, options);
+      };
+      const { sendBeacon } = Navigator.prototype;
+      Navigator.prototype.sendBeacon = function (url, blob) { went(blob.size > 40000 ? 'many spans' : 'spans'); return sendBeacon.call(this, url, blob); };
+    });
+    const typed = () => /<textarea[^>]*>([^<]*)<\/textarea>/.exec(s.read('big.html'))?.[1] ?? '';
+    const answered = () => until(async () => !(await page.locator('.hrv-docket-msg').isVisible()));
+    await open(page, s, 'big.html', { mode: 'directive' });
+    await page.fill('textarea', 'x'.repeat(25000));
+    await until(() => typed().length === 25000);
+    await answered();
+    await page.evaluate(() => document.activeElement.blur());
+    await page.click('p', { position: { x: 20, y: 10 } });
+    await page.keyboard.type('shorter');
+    await until(async () => (await page.locator('.hrv-box .hrv-hint').textContent()) === 'saved');
+    await page.evaluate(() => {
+      window.going = true;
+      const field = document.querySelector('textarea');
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    });
+    await page.keyboard.type(' and last');
+    await page.goto(`${s.base}/page.html`);
+    const went = await page.evaluate(() => localStorage.getItem('went').trim().split('\n'));
+    assert.deepEqual(went, ['save, outliving the page', 'many spans']);
+    await until(() => typed().endsWith(' and last'));
+  }, { extra: { 'big.html': big }, telemetry: true }));
