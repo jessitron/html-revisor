@@ -2,6 +2,7 @@
 // text in place, its markdown in the page, or a field of its own for an image or a label; and
 // where the caret goes between them. Tier I.
 import { offsetIn } from './domain/caret-spot.mjs';
+import { rebase, groundOf } from './domain/rebase.mjs';
 import { createAsks } from './interface/asks.mjs';
 import { createEditingTag } from './interface/editing-tag.mjs';
 import { isPlaceKey, stepKey, markKey } from './interface/keys.mjs';
@@ -30,13 +31,15 @@ export function createEditing(copy, queue, ports) {
   var directing = true;     // directive mode, or edit mode
   var heldSpot = null;      // where the caret goes as edit mode comes back: the click that opened the box, or where it was
   var textEl = null;        // the element whose text is in place
-  var fieldTyped = false;   // you typed in the markdown field since the text was edited in place
+  var fieldTyped = false;   // the markdown field holds what you typed, not in the file yet, or refused
+  var ground = null;        // the markdown the field had as it came in the page (rebase.mjs), or null when what you type takes the place of any edit before it
+  var late = null;          // markdown for the field that came while an input method composed in it
   var placed = null;        // {spot, text, at}: the spot the caret was last put for, and where it went
 
   var tag = createEditingTag(ports.layer, ports.keys, { switchPlace: function () { switchPlace(); }, revert: revertScope, direct: direct });
 
   var markdown = createMarkdownField({
-    typed: markdownTyped, switchPlace: function () { switchPlace(); }, close: box.closeBox, step: box.stepScope
+    typed: markdownTyped, composed: function () { if (late !== null) fieldTakes(late); }, switchPlace: function () { switchPlace(); }, close: box.closeBox, step: box.stepScope
   });
 
   var asks = createAsks(ports.layer, ports.keys.modeKey, {
@@ -114,6 +117,7 @@ export function createEditing(copy, queue, ports) {
   // still, and the tag goes in the layer. spot: the click that opened it.
   function open(id, spot) {
     fieldTyped = false;
+    ground = late = null;
     heldSpot = spot || null;
     markdown.open(isScope(id) ? copy.markdowns[id] : null);
     tag.open();
@@ -182,6 +186,8 @@ export function createEditing(copy, queue, ports) {
     else {
       field.focus({ preventScroll: true });
       caretInField(spot);
+      // The last edit of the text is on its way still: the field takes it when it answers.
+      ground = { text: field.value, at: field.selectionEnd, spot: placed && placed.spot };
     }
     schedulePosition();
   }
@@ -200,11 +206,45 @@ export function createEditing(copy, queue, ports) {
   function markdownTyped(text) {
     schedulePosition();
     box.syncActions();
-    if (text.replace(SPACE, '') === '') return;
-    queue.edits[session.id] = text;
     fieldTyped = true;
+    if (text.replace(SPACE, '') === '') return;
+    var said = late === null ? { text: text, ground: ground } : rebase(ground, text, late);
+    queue.addMarkdown(session.id, said.text, said.ground);
     if (session.refused && session.refused.markdown) return view.status('not saved');
     scheduleSave('markdown', session.id);
+  }
+
+  // The field's save landed: what you type from here stands on it.
+  function fieldSaved(text) {
+    if (!markdown.field || late !== null) return;
+    if (markdown.field.value === text) fieldTyped = false;
+    if (ground) ground = groundOf(text);
+  }
+
+  // The save of the text in place answered: the field takes the markdown it made. What you typed
+  // in the field since stays, and the caret stays at the same words.
+  function fieldTakes(markdownNow) {
+    var field = markdown.field;
+    if (!field || (fieldTyped && !ground)) return;
+    if (markdown.composing) {
+      late = markdownNow;
+      return;
+    }
+    late = null;
+    if (fieldTyped) {
+      var both = rebase(ground, field.value, markdownNow);
+      var from = both.moved(field.selectionStart), to = both.moved(field.selectionEnd);
+      ground = both.ground;
+      field.value = both.text;   // a new value sends the caret to the end
+      if (markdown.inPage) field.setSelectionRange(from, to);
+    } else {
+      var spot = markdown.inPage ? caretSpot() : null;
+      field.value = markdownNow;
+      if (markdown.inPage) caretInField(spot);
+      ground = { text: markdownNow, at: field.selectionEnd, spot: spot };
+    }
+    fit(field);
+    box.syncActions();
   }
 
   // ---- the editing tag ----
@@ -226,6 +266,7 @@ export function createEditing(copy, queue, ports) {
   function revertScope() {
     if (!view.box || !markdown.field) return;
     var field = markdown.field;
+    ground = late = null;   // the commit's markdown takes the place of an edit still on its way
     if (markdown.inPage) revert(field, session.id);
     else {
       setField(field, copy.committed[session.id]);
@@ -421,9 +462,7 @@ export function createEditing(copy, queue, ports) {
     get directing() { return directing; },
     get textEl() { return textEl; },
     get inPage() { return markdown.inPage; },
-    get field() { return markdown.field; },
-    get fieldTyped() { return fieldTyped; },
     setDirecting, open, finish, close, enter, shownAs, switchPlace, seatInPage, syncEditing, positionTag,
-    seatText, inText, textInput, beforeInput, textKey, caretSpot, caretInField, caretInText,
+    seatText, inText, textInput, beforeInput, textKey, caretSpot, caretInText, fieldSaved, fieldTakes,
   };
 }

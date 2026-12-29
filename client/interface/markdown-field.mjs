@@ -13,15 +13,18 @@ var SPACED = ['margin-top', 'margin-right', 'margin-bottom', 'margin-left',
 // One object for every box: field is the open one's, or null; inPage, whether it is in the page.
 // ports, what the field tells:
 //   typed(text)      you typed in it
+//   composed()       an input method is done composing in it
 //   switchPlace(), close(by), step(dir)   ⌘/, Escape or ⌘↵, and ⌘> or ⌘<
 export function createMarkdownField(ports) {
   var field = null;
   var inPage = false;       // the open box's markdown field is in the page
+  var composing = false;    // an input method is composing in the field: a new value would end that
   var standIn = null;       // the cell that holds the field in a row, while it stands in for a cell
 
   // A box opens: its scope's field is made, out of the page still.
   // text: the scope's markdown, or null when it is no editable scope, and there is no field.
   function open(text) {
+    composing = false;
     field = text === null ? null : makeField(text);
   }
 
@@ -33,6 +36,11 @@ export function createMarkdownField(ports) {
     textArea.addEventListener('input', function () {
       fit(textArea);
       ports.typed(textArea.value);
+    });
+    textArea.addEventListener('compositionstart', function () { composing = true; });
+    textArea.addEventListener('compositionend', function () {
+      composing = false;
+      if (field === textArea) ports.composed();
     });
     // The field is outside the box, so it takes the keys the box would: ⌘/ switches to the
     // text in place, Escape and ⌘↵ end the edit. Its keys stay away from the page's shortcuts.
@@ -135,6 +143,7 @@ export function createMarkdownField(ports) {
   return {
     get field() { return field; },
     get inPage() { return inPage; },
+    get composing() { return composing; },
     open, close, enter, seat, leave,
   };
 }

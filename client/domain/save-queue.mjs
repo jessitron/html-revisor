@@ -2,6 +2,7 @@
 // request at a time, one change per PUT, and each body built as its request goes out. Tier II:
 // the server, the clock, the spans, and the page are ports, and so is who hears the answers.
 import { changeBody, doneBody, ackBody } from '../../domain/protocol.mjs';
+import { rebase, groundOf } from './rebase.mjs';
 
 // Left out, a port does nothing: no answer comes, no time passes, and no element is there.
 var unanswered = function () { return new Promise(function () {}); };
@@ -50,12 +51,13 @@ export function createSaveQueue(copy, ports = {}) {
     inFlight: null,         // the change the PUT in flight carries
     // What each change's body takes, as its request goes out:
     edits: {},              // id -> markdown typed for an editable scope in this tab, not yet answered
+    grounds: {},            // id -> what those edits were typed on (rebase.mjs), or null when no edit before them may join in
     htmls: {},              // id -> inner HTML of a text scope as you edited it in place, not yet answered
     attrs: {},              // id -> {name: value}: an image's alt and src, or a link's href, as you set them, not yet answered
     spills: {},             // id -> {session, ids}: the other elements a box's last save made, which its next save replaces
     splitting: {},          // id -> true from the save that splits its lines into paragraphs until its answer
     addUnsent, schedule, saveNow, sendWaiting, moreToSave, waiting, htmlPending,
-    addDone, addAck, addRefresh, heard, addAttributes, markReverted, sendLeft, moveId, dropLike,
+    addDone, addAck, addRefresh, heard, addAttributes, markReverted, addMarkdown, markdownSaved, textSaved, sendLeft, moveId, dropLike,
     fieldTyped, fieldChanged, finishTyping, typingUnsaved
   };
   var saveTimer = null;
@@ -330,6 +332,25 @@ export function createSaveQueue(copy, ports = {}) {
     queue.attrs[id] = waiting ? Object.assign(queue.attrs[id] || {}, changed) : changed;
   }
 
+  // Markdown as you typed it, on its ground.
+  function addMarkdown(id, text, ground) {
+    queue.edits[id] = text;
+    queue.grounds[id] = ground;
+  }
+
+  // A markdown save landed. What you typed since stands on it.
+  function markdownSaved(id, text) {
+    if (queue.grounds[id]) queue.grounds[id] = groundOf(text);
+  }
+
+  // The save of the scope's text in place answered, with the markdown it made. Markdown you typed
+  // since, before the field had that, takes it in ahead of its own save.
+  function textSaved(id, markdown) {
+    if (!queue.grounds[id] || !queue.unsent.some(function (c) { return c.kind === 'markdown' && c.id === id; })) return;
+    var both = rebase(queue.grounds[id], queue.edits[id], markdown);
+    addMarkdown(id, both.text, both.ground);
+  }
+
   function markReverted(id) {
     queue.unsent.forEach(function (c) { if (c.kind === 'markdown' && c.id === id) c.reverted = true; });
   }
@@ -354,6 +375,8 @@ export function createSaveQueue(copy, ports = {}) {
   function moveId(from, to) {
     if (from in queue.edits) queue.edits[to] = queue.edits[from];
     delete queue.edits[from];
+    if (from in queue.grounds) queue.grounds[to] = queue.grounds[from];
+    delete queue.grounds[from];
     if (from in queue.htmls) queue.htmls[to] = queue.htmls[from];
     delete queue.htmls[from];
     if (from in queue.attrs) queue.attrs[to] = queue.attrs[from];

@@ -279,6 +279,43 @@ test('an html save counts as pending, waiting or in flight, until its answer', a
   assert.ok(!q.queue.htmlPending('1'));
 });
 
+// ---- Markdown typed before the text's last save answered ----
+
+const typedOver = (q) => {
+  q.queue.htmls['1'] = 'one two';
+  q.queue.schedule('html', '1', 's');
+  q.pass(400);
+  q.queue.addMarkdown('1', 'one!', { text: 'one', at: 3, spot: { text: 'one two', at: 7, markdown: false } });
+  q.queue.schedule('markdown', '1', 's');
+};
+
+test('markdown typed while the text\'s save is on its way takes that edit in before it goes', async () => {
+  const q = setUp();
+  typedOver(q);
+  q.onAnswer = () => { q.queue.textSaved('1', 'one two'); };
+  q.queue.sendWaiting();
+  await q.last().land(ok);
+  assert.deepEqual([q.last().body.markdown, q.sent.length], ['one two!', 2]);
+  q.onAnswer = () => { q.queue.markdownSaved('1', 'one two!'); };
+  q.queue.addMarkdown('1', 'one two! Three', q.queue.grounds['1']);
+  q.queue.schedule('markdown', '1', 's');
+  await q.last().land(ok);
+  q.pass(400);
+  assert.equal(q.last().body.markdown, 'one two! Three');
+  q.queue.textSaved('1', 'one two!');
+  assert.equal(q.queue.edits['1'], 'one two! Three', 'on its way, it stays as it went');
+});
+
+test('with no ground, as after a Revert, the markdown goes as it is', async () => {
+  const q = setUp();
+  typedOver(q);
+  q.queue.addMarkdown('1', 'committed', null);
+  q.onAnswer = () => { q.queue.textSaved('1', 'one two'); };
+  q.queue.sendWaiting();
+  await q.last().land(ok);
+  assert.equal(q.last().body.markdown, 'committed');
+});
+
 // ---- The page's own fields ----
 
 const fieldBodies = (q) => q.sent.map(({ body }) => { const { id, base, shown, ...rest } = body; return rest; });

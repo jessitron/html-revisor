@@ -209,6 +209,27 @@ test('Revert shows once a scope differs from the commit, and puts the committed 
     tab.close();
   }));
 
+test('text edited, ⌘/, and Revert at once: the commit\'s markdown, without the edit still on its way', () =>
+  withServer(async (s) => {
+    commitAll(s.dir);
+    const tab = await openTab(s, 'page.html');
+    const { fetch } = tab.context;
+    tab.context.fetch = async (url, options) => {
+      const res = await fetch(url, options);
+      if (options?.method === 'PUT') await new Promise((r) => setTimeout(r, 50));
+      return res;
+    };
+    tab.edit('p');
+    tab.el('p').append(', edited');
+    tab.el('p').dispatchEvent(new tab.window.Event('input', { bubbles: true }));
+    tab.type('First paragraph, typed', tab.content());
+    tab.click(tab.button('Revert'));
+    await until(() => tab.hint() === 'saved');
+    assert.match(s.read('page.html'), />First paragraph<\/p>/);
+    assert.equal(tab.content().value, 'First paragraph');
+    tab.close();
+  }));
+
 // The tab's save markdown spans, once count of them have been posted.
 const markdownSaves = (tab, count) => until(async () => {
   const saves = (await tab.spans()).filter((span) => span.name === 'save markdown');

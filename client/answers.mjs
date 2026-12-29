@@ -16,8 +16,9 @@ var KEPT = new RegExp('^' + KEEP + ' (\\d+)$');
 //   session   the open box's session (domain/box-session.mjs), one object whichever box is open
 //   view      the open box as you see it (interface/box-view.mjs): box, its element or null
 //   box       dropBox(), syncBar(), syncActions(), showThread()
-//   editing   what you edit in the page: textEl, inPage, field, and fieldTyped, read as they are now;
-//             seatText(), seatInPage(), caretSpot(), caretInText(spot), caretInField(spot)
+//   editing   what you edit in the page: textEl, read as it is now;
+//             seatText(), seatInPage(), caretSpot(), caretInText(spot),
+//             fieldSaved(markdown), fieldTakes(markdown)
 //   marks     syncMarker(id), syncNotices(list), marked(), the IDs with a marker, moved(from, to),
 //             an element's new ID, and dropGone(), some elements left the page
 //   docket    updateDocket(), showProblem(text, isNotice), showNotice(), notice(), replyArrived()
@@ -36,7 +37,11 @@ export function createAnswers(copy, queue, ports) {
     if (change.kind === 'directive') copy.savedDirectives[change.id] = body.directive;
     if (change.kind === 'directive' && data.from) landedOn(change.id, data);
     if (change.kind === 'resolve') copy.savedDirectives[change.id] = '';
-    if (change.kind === 'markdown') applyScope(change.id, data, change.session, body.spill);
+    if (change.kind === 'markdown') {
+      queue.markdownSaved(change.id, body.markdown);
+      if (view.box && session.id === change.id) editing.fieldSaved(body.markdown);
+      applyScope(change.id, data, change.session, body.spill);
+    }
     if (body.paragraphs) delete queue.splitting[change.id];
     if (change.kind === 'html' || change.kind === 'attributes') tookHtml(change.id, data);
     if (data.notices) marks.syncNotices(data.notices);
@@ -95,16 +100,12 @@ export function createAnswers(copy, queue, ports) {
   // An html save answers as a markdown save does, but the page you type in can't change under
   // the caret: while its text is in place, the answer waits (heldHtml), and the page takes it
   // when the text leaves place (seatText). The markdown came with the bases, and the markdown field
-  // follows the page until you type in the field.
+  // takes it, with what you typed in the field since.
   function tookHtml(id, data) {
     heldHtml[id] = data;
-    var field = view.box && session.id === id && editing.field;
-    if (field && !editing.fieldTyped && typeof copy.markdowns[id] === 'string') {
-      var spot = editing.inPage ? editing.caretSpot() : null;   // a new value sends the caret to the end
-      field.value = copy.markdowns[id];
-      if (editing.inPage) editing.caretInField(spot);
-      fit(field);
-      box.syncActions();
+    if (typeof copy.markdowns[id] === 'string') {
+      queue.textSaved(id, copy.markdowns[id]);
+      if (view.box && session.id === id) editing.fieldTakes(copy.markdowns[id]);
     }
     takeHeld();
   }
