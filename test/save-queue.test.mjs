@@ -193,14 +193,57 @@ test('no answer: the change waits again, marked as it was, and the queue with it
   q.queue.saveNow();
   await q.last().lose('Failed to fetch');
   assert.deepEqual(q.told, [['status', ''], ['problem', 'save failed: Failed to fetch'], ['settled', 'markdown', '1', null]]);
-  assert.deepEqual([q.sent.length, q.waits()], [1, ['directive 2', 'markdown 1']]);
-  assert.equal(q.queue.unsent[1].reverted, true);
+  assert.deepEqual([q.sent.length, q.waits()], [1, ['markdown 1', 'directive 2']]);
+  assert.equal(q.queue.unsent[0].reverted, true);
   q.pass(10000);
   assert.equal(q.sent.length, 1, 'nothing tries again by itself');
   q.edit('1', 'as committed');
   q.pass(400);
   await q.last().land(ok);
-  assert.deepEqual(q.sent.map(({ body }) => Object.keys(body)[2]), ['markdown', 'directive', 'markdown']);
+  assert.deepEqual(q.sent.map(({ body }) => Object.keys(body)[2]), ['markdown', 'markdown', 'directive']);
+});
+
+// Each pair: what fails, then what you did next to the same element, while it was on its way.
+const THEN = {
+  'text, then markdown': ['html', 'markdown'],
+  'an address, then markdown': ['attributes', 'markdown'],
+  'a directive, then Resolve': ['directive', 'resolve'],
+  'Resolve, then a new directive': ['resolve', 'directive'],
+};
+for (const [name, [first, next]] of Object.entries(THEN)) {
+  test(`no answer to ${name}: the first goes out again before the next`, async () => {
+    const q = setUp();
+    q.queue.htmls['1'] = q.queue.edits['1'] = 'one';
+    q.queue.addAttributes('1', { href: 'x' });
+    q.queue.addUnsent(first, '1', 's');
+    q.queue.saveNow();
+    q.queue.addUnsent(next, '1', 's');
+    q.queue.addDone('1', { opened: { session: 's', directive: '' }, saw: 'a1', ancestors: [], span: null });
+    await q.last().lose('Failed to fetch');
+    assert.deepEqual(q.waits(), [`${first} 1`, `${next} 1`, 'done 1']);
+  });
+}
+
+test('no answer to a change, and a newer one of its kind waits: they go as one, in the newer one\'s place', async () => {
+  const q = setUp();
+  q.direct('1', 'soft');
+  q.pass(400);
+  q.queue.addUnsent('resolve', '1', 's');
+  q.direct('1', 'softer');
+  await q.last().lose('Failed to fetch');
+  assert.deepEqual([q.waits(), q.queue.unsent[1].edits], [['resolve 1', 'directive 1'], 2]);
+});
+
+test('no answer to an image\'s new alt, and its src set since: both go', async () => {
+  const q = setUp();
+  q.queue.addAttributes('1', { alt: 'a cat', src: 'a.png' });
+  q.queue.addUnsent('attributes', '1', 's');
+  q.queue.saveNow();
+  q.queue.addAttributes('1', { src: 'cat.png' });
+  q.queue.addUnsent('attributes', '1', 's');
+  await q.last().lose('Failed to fetch');
+  q.queue.saveNow();
+  assert.deepEqual([q.last().body.attributes, q.waits()], [{ alt: 'a cat', src: 'cat.png' }, []]);
 });
 
 test('a refused content save takes every content save waiting on its element, and leaves the directive, the Done, and the rest', async () => {

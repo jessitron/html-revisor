@@ -377,6 +377,40 @@ test('server down: "save failed", then typing again once it is back saves the la
     tab.close();
   }));
 
+test('server down as you type in the text, ⌘/, and type in the markdown: once it is back, both are in the file', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html');
+    tab.edit('p');
+    s.down = true;
+    tab.el('p').append(', in text');
+    tab.el('p').dispatchEvent(new tab.window.Event('input', { bubbles: true }));
+    const field = tab.content();
+    tab.type(field.value + ' and markdown', field);
+    await until(() => tab.message().startsWith('save failed'));
+    s.down = false;
+    tab.type(field.value + '!', field);
+    await until(() => tab.hint() === 'saved');
+    assert.match(s.read('page.html'), />First paragraph, in text and markdown!<\/p>/);
+    assert.equal(field.value, 'First paragraph, in text and markdown!');
+    tab.close();
+  }));
+
+test('server down as you type a directive and press Done: once it is back, the directive lands before its Done', () =>
+  withServer(async (s) => {
+    const tab = await openTab(s, 'page.html');
+    tab.open('p');
+    s.down = true;
+    tab.type('say more');
+    tab.done();
+    await until(() => tab.message().startsWith('save failed'));
+    s.down = false;
+    tab.open('h1');
+    tab.type('shorter');
+    await until(() => s.announcements().length === 1);
+    assert.deepEqual(s.announcements()[0].directive, { before: '', after: 'say more' });
+    tab.close();
+  }));
+
 // ---- a save, and the agent's change around it ----
 // The agent changes the words around what you save, and the tab hasn't heard. The save lands on
 // its own element, and the page catches up on the words around it, whatever kind of save it was.

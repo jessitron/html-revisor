@@ -204,8 +204,7 @@ export function createSaveQueue(copy, ports = {}) {
     }).catch(function (err) {
       failed = 'save failed: ' + (err && err.message ? err.message : err);
       trace.end(put, failed);
-      addUnsent(change.kind, change.id, change.session); // a later edit retries it
-      if (change.reverted) markReverted(change.id);
+      putBack(change, body);   // a later edit retries it
       told.status('');
       told.problem(failed);
       unreachable = true;
@@ -218,6 +217,21 @@ export function createSaveQueue(copy, ports = {}) {
       // No answer: the next edit tries again. A refusal is an answer: the queue goes on.
       if (!unreachable) saveNow();
     });
+  }
+
+  // A PUT got no answer: its change waits again, first, since all that waits was made after it. A
+  // change of its kind that waits for its element holds what it had and more, so the two go as
+  // one, where the newer one stands: the older never lands over what came between.
+  function putBack(change, body) {
+    var newer = queue.unsent.filter(function (c) { return c.kind === change.kind && c.id === change.id; })[0];
+    if (newer) {
+      newer.edits += change.edits;
+      newer.firstEdit = change.firstEdit;
+      if (change.kind === 'attributes') queue.attrs[change.id] = Object.assign({}, body.attributes, queue.attrs[change.id]);
+    } else {
+      queue.unsent.unshift({ kind: change.kind, id: change.id, session: change.session, edits: change.edits, firstEdit: change.firstEdit, lastEdit: change.lastEdit });
+    }
+    if (change.reverted) markReverted(change.id);
   }
 
   // A save that can't land. A content save or a field's starts afresh next time.
