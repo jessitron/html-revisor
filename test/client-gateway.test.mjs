@@ -165,6 +165,57 @@ test('spans: with telemetry off, no request names a trace and nothing is posted'
     tab.close();
   }));
 
+// ---- The queue, and what a catch-up asks for ----
+
+test('an ack during a save takes its mark off at once, and waits its turn to go', () =>
+  withServer(async (s) => {
+    const tab = await tabOn(s);
+    const p = tab.idOf('p');
+    const mark = () => tab.layer.querySelector(`.hrv-seen[data-for="${p}"]`);
+    await agentEdit(s, 'First paragraph', 'Opening paragraph');
+    await until(mark);
+    const { opened, open } = gate();
+    tab.stand(isPut, (go) => opened.then(go));
+    tab.open('h1');
+    tab.type('louder');
+    await until(() => tab.sent.some(isPut));
+    tab.click(mark());
+    assert.equal(mark(), null, 'gone at once');
+    await new Promise((r) => setTimeout(r, 100));
+    assert.ok(!tab.sent.some(isAck), 'one at a time: the ack waits');
+    open();
+    await until(() => tab.sent.some(isAck));
+    assert.deepEqual(tab.sent.find(isAck).body, { ack: p });
+    assert.ok(s.read('page.html').includes('<!-- @AI: louder -->'), 'after the save landed');
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(mark(), null);
+    tab.close();
+  }));
+
+test('a state that names an element the tab lacks makes the next catch-up take the whole body', () =>
+  withServer(async (s) => {
+    const tab = await tabOn(s);
+    let stood = false;
+    tab.stand(isCatchUp, async (go) => {
+      const state = await (await go()).json();
+      stood = true;
+      return new Response(JSON.stringify({ ...state, swaps: [{ id: '999', html: '<p data-hrv="999">Not here</p>' }] }));
+    });
+    await agentEdit(s, 'First paragraph', 'Opening paragraph');
+    await until(() => tab.sent.filter(isCatchUp).length === 2);
+    assert.ok(stood);
+    const since = tab.sent.filter(isCatchUp).map(({ url }) => new URL(url, s.base).searchParams.get('since'));
+    assert.notEqual(since[0], 'none');
+    assert.equal(since[1], 'none', 'the page is no version the server knows');
+    await until(() => tab.el('p').textContent.includes('Opening paragraph'));
+    // It kept its bases while it was lost, and has the file's now: a save lands.
+    tab.open('p');
+    tab.type('softer');
+    await until(() => tab.hint() === 'saved');
+    assert.equal(tab.message(), '');
+    tab.close();
+  }));
+
 // ---- Requests that fail ----
 const FAILURES = [
   ['no answer', () => Promise.reject(new TypeError('Failed to fetch')), 'Failed to fetch', undefined],

@@ -178,3 +178,23 @@ test('fields: a field taken out of the page before its save says so, and later s
     await until(() => /value="Aldi"/.test(s.read('form.html')));
     tab.close();
   }));
+
+// A field has no box, so there is none to close to see the change: the docket suggests a reload.
+test('fields: a refused field says to reload, whatever box is open, and the box\'s own saves go on', () =>
+  withServer(async (s) => {
+    const tab = await formTab(s);
+    tab.type('mine', tab.why);
+    await until(() => why(s) === 'mine' && tab.message() === '');
+    tab.open('h1');
+    tab.deafen();
+    s.write('form.html', s.read('form.html').replace('>mine<', '>theirs<'));
+    tab.type('mine too', tab.why);
+    await until(() => tab.message() !== '' && tab.message() !== 'saving…');
+    assert.equal(tab.message(), 'not saved: that element changed on disk. Reload to see the page as it is now');
+    assert.ok(tab.docket().classList.contains('hrv-error'));
+    tab.type('fewer questions');
+    await until(() => s.read('form.html').includes('<!-- @AI: fewer questions -->'));
+    await until(() => tab.hint() === 'saved');
+    assert.equal(why(s), 'theirs');
+    tab.close();
+  }));
