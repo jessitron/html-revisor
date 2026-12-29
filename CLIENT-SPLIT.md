@@ -62,16 +62,16 @@ const $1 = (function () { const { joinTurn, pastSent: past } = $0; /* body */ re
 | `thread.mjs` | Rules for turns | joinTurn, pastSent, extendsThread | those three |
 | `page-copy.mjs` | The tab's copy of the page as the server last said it | hasText, hasThread, lastSaid, isNewReply, repliesSeen; the data half of setDirective, moveId, applyState (`takeTurns`); taking bases past held ones (`takeBases`) | `createPageCopy(served)`: the data are properties, the functions beside them |
 | `notices.mjs` | Notices heard, and acks on their way | becauseOf, beingAcked, settleAck (`settle`); the list half of syncNotices (`hear`) and ackNotice (`ack`). Port: `holds(outerId, innerId)` | `createNotices(list, ports)` |
-| `save-queue.mjs` | What waits, what is in flight, what each PUT carries | addUnsent, bodyFor, saveNow, scheduleSave, refused (queue half), sendDone, sendAck, addRefresh, refresh, waiting, htmlPending, markReverted, sendLeft (queue half), startSave, listen's version check; and a text field's typing: isTypedSave, typingUnsaved, fieldBody, finishTyping, and what the `input` and `change` listeners do to the queue | `createSaveQueue(ports)` |
+| `save-queue.mjs` | What waits, what is in flight, what each PUT carries | addUnsent, bodyFor, saveNow, scheduleSave (`schedule`), refused (queue half), sendDone, sendAck, addRefresh, refresh, waiting, htmlPending, markReverted, sendLeft, moveId (queue half), startSave, listen's version check (`heard`); and a text field's typing: isTypedSave, typingUnsaved, fieldBody, finishTyping, and what the `input` and `change` listeners do to the queue (`fieldTyped`, `fieldChanged`) | `createSaveQueue(copy, ports)`, `isContent(kind)` |
 | `box-session.mjs` | One opening of the box, data only | draftOf, notice() (the docket's words), isWorking, refused's messages | `createBoxSession()` |
 
 `createSaveQueue` ports, each with a do-nothing default as in `domain/step-port.mjs`:
 
 - `server`: put, done, ack, state: the gateway's putChange, postDone, postAck and getState, in their shapes. The queue says which save ends typing and should outlive the page (`outlives` in main today); the gateway decides whether it fits in a keepalive request
 - `clock`: now, later, cancel
-- `trace`: start, event, text, end
-- `page`: has, ancestorsOf, fieldValue, isTyped, tagOf, htmlOf
-- `told`: answered, refused, problem, status, caughtUp, noticesNow, fieldSaved (updateDocket, so "saving…" goes)
+- `trace`: start, text, end. (The one event is closeBox's, on `queue.inFlight.span`)
+- `page`: has, ancestorsOf, fieldValue, isTyped, tagOf, htmlOf, all by ID; boxOpen, which marks the change `fromBox` as it goes
+- `told`: answered(change, data, body), refused(change, why), settled(change), caughtUp(state, retry), acked(id, notices or null), problem, status. `settled` is where main puts updateDocket, so "saving…" goes, and takeHeld. In `refused`, main asks for `queue.dropLike(change)` when the box is the change's own
 
 Building a field's body changes the queue's state: fieldBody writes `sentValues`, which the next body for that field reads as `over`. So build one body per request sent, and never one to look at.
 
@@ -117,8 +117,8 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
 | markdowns; committed | applyScope, swapIn, tookHtml; never | page copy |
 | bases, version, shown, savedDirectives | saveNow, swapIn, applyState, landedOn, turnInBox | page copy |
 | heldBases, staleBases | swapIn, closeBox | page copy (`hold(ids)`, `boxClosed()`, `caughtUp(state)`), private to it; they outlive the box |
-| unsent, saving, inFlight, saveTimer | about 10 functions | save queue |
-| drafts, sentValues | the `input` and `change` listeners, finishTyping, fieldBody, refused | save queue. moveId moves neither: keep it so |
+| unsent, saving, inFlight, saveTimer | about 10 functions | save queue; `saving` and `saveTimer` are private to it (`sendWaiting()`, `moreToSave()`) |
+| drafts, sentValues | the `input` and `change` listeners, finishTyping, fieldBody, refused | save queue, private. moveId moves neither: keep it so |
 | edits, htmls, attrs, spills, splitting | openBox, askLabel, finishText, setAttributes, applyScope, moveId, refused, saveNow | save queue |
 | notices, heardNotices, acking | syncNotices, ackNotice, settleAck | notices |
 | boxId, boxHit, boxOpened, boxSent, boxTucked, boxBehind, boxHeld, boxMovedTo, boxRefused, `box.hrvStart` | openBox, dropBox, moveId, applyState, swapIn, landedOn, refused, closeBox, turnInBox | box session |
@@ -205,7 +205,7 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 
 **Stage 5. The sync engine.** The riskiest coupling and the best covered: client-sync, client-agent, client-fields, browser-fields, client.test's reply and spill tests, two text-in-place race tests. Three commits, suite green at each:
 - **5a.** Done: `page-copy` and `notices`. In `main.mjs`, `copy` is the page copy, but a `copy` inside editSelection and what it calls is the element's clone.
-- **5b.** Create `save-queue` with its ports. The answer order above goes into `told.answered`, still in main.
+- **5b.** Done: `save-queue` with its ports. The answer order above is `answered`, still in main, and its end is `settled`.
 - **5c.** Gather applyScope, tookHtml, takeHeld, landedOn, applyState, swapIn, turnInBox and moveId into `client/answers.mjs`.
 - Tests first, in the tab: a refused field save outside a box says "Reload to see the page as it is now"; an ack during a save waits its turn; a state naming an element the tab lacks makes the next catch-up take the whole body.
 - Add with it `test/save-queue.test.mjs` and `test/page-copy.test.mjs` in plain node with a fake server and clock: coalescing, one PUT at a time, the pagehide exception, typed saves first when you leave, `draft` and `over` across saves, Done after its saves, retry after no answer, a 412 dropping queued content saves but not directives, held and stale bases.

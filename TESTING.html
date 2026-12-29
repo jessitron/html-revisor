@@ -110,6 +110,20 @@
             </td>
           </tr>
           <tr>
+            <td>Plain calls</td>
+            <td><code>save-queue.test.mjs</code></td>
+            <td>
+              The tab's queue of saves with a fake server and clock: what goes out, in what order, what each body holds, and what waits, goes on, or is dropped when the answer is a refusal or never comes.
+            </td>
+          </tr>
+          <tr>
+            <td>Plain calls</td>
+            <td><code>page-copy.test.mjs</code></td>
+            <td>
+              The tab's copy of the page: whose turn it is, and which bases stay old while a box holds a change back.
+            </td>
+          </tr>
+          <tr>
             <td>Server</td>
             <td><code>acceptance.test.mjs</code></td>
             <td>
@@ -165,7 +179,7 @@
             <td>Tab</td>
             <td><code>client-gateway.test.mjs</code></td>
             <td>
-              The spans the tab records of a directive's save, a Done, and a catch-up; and what it does when an ack, a Done, or a catch-up gets no answer or a 500.
+              The spans the tab records of a directive's save, a Done, and a catch-up; an ack that waits its turn, and a catch-up that starts from nothing; and what it does when an ack, a Done, or a catch-up gets no answer or a 500.
             </td>
           </tr>
           <tr>
