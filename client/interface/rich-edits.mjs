@@ -1,6 +1,6 @@
 // Rich edits to an element whose text is in place: marks on the selected text, and links. Tier III.
-import { cut, markOf, mergeMarks, nodeAt, pathTo, textsBetween, unmark, unwrap, wrapIn } from './rich-text.mjs';
-import { putContent, selectionIn, selectTexts } from './selection.mjs';
+import { cut, markOf, mergeMarks, nodeAt, textsBetween, unmark, unwrap, wrapIn } from './rich-text.mjs';
+import { putContent, selectionIn, selectText, textBefore } from './selection.mjs';
 
 // ⌘B and ⌘I mark the selected text strong or em; with it all marked so already, they take the
 // mark off it. In a plaintext-only host Chrome formats nothing and sends no formatBold
@@ -8,7 +8,7 @@ import { putContent, selectionIn, selectTexts } from './selection.mjs';
 // content goes in through execCommand('insertHTML'), so ⌘Z takes it back. insertHTML in a
 // plaintext-only host inserts the text alone, so the host is contenteditable="true" for the
 // call. With no execCommand (the test tab), the content is set and an input fires. The
-// selection comes back on the text it marked.
+// selection comes back on the same words, and a caret where it was.
 export function markText(el, tag) {
   editSelection(el, function (copy, start, end, texts, collapsed) {
     var marked = function (t) { return !!markOf(t, tag, copy); };
@@ -30,21 +30,22 @@ export function markText(el, tag) {
 
 // An edit to the selected text, made on a copy of the element: edit(copy, start, end, texts,
 // collapsed) gets the selection's ends, cut to the places before nodes, and the text nodes
-// between, and says whether it changed anything. The copy's content goes in (putContent),
-// and the selection comes back on the same texts. at: a selection kept (selectionIn).
+// between, and says whether it changed anything. It moves no words. The copy's content goes in
+// (putContent), and the selection comes back by its place in the text: an edit can leave text
+// in several nodes side by side, which are one once the content is in the page. at: a selection kept (selectionIn).
 function editSelection(el, edit, at) {
   at = at || selectionIn(el);
   if (!at) return;
   var copy = el.cloneNode(true);
   var startNode = nodeAt(copy, at.start), endNode = nodeAt(copy, at.end);
   if (!startNode || !endNode) return;
+  var from = textBefore(copy, startNode, at.startOffset), to = textBefore(copy, endNode, at.endOffset);
   var end = cut(endNode, at.endOffset);   // the end first: cutting it leaves the start's place as it was
   var start = cut(startNode, at.startOffset);
   var texts = textsBetween(copy, start, end);
   if (!edit(copy, start, end, texts, at.collapsed)) return;
-  var first = texts[0] && pathTo(texts[0], copy), last = texts.length && pathTo(texts[texts.length - 1], copy);
   putContent(el, copy.innerHTML);
-  if (first) selectTexts(nodeAt(el, first), nodeAt(el, last));
+  selectText(el, from, to);
 }
 
 // The link the kept selection sits in, both ends, in the text as it is.

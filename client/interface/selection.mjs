@@ -43,12 +43,35 @@ export function putContent(el, html) {
   el.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-export function selectTexts(first, last) {
+// How much of the element's text comes before a DOM position. An edit that moves no words, such as
+// a mark made or taken off, leaves this as it was, whatever nodes the text is in after.
+export function textBefore(el, node, offset) {
+  var next = node.nodeType === 3 ? node : node.childNodes[offset], at = node.nodeType === 3 ? offset : 0;
+  var nodes = inOrder(el), end = next ? nodes.indexOf(next) : nodes.length;
+  // At the end of an element, the next node is the first one after it.
+  if (!next && node !== el) for (end = nodes.indexOf(node) + 1; end < nodes.length && node.contains(nodes[end]);) end++;
+  nodes.slice(0, end).forEach(function (n) { if (n.nodeType === 3) at += n.data.length; });
+  return at;
+}
+
+// Select the element's text from one place in it to another (textBefore). Where a place falls
+// between two nodes, the selection takes in the least: it starts in the second, and ends in the first.
+export function selectText(el, from, to) {
   var sel = window.getSelection && window.getSelection();
-  if (!sel || !first || !last || first.nodeType !== 3 || last.nodeType !== 3) return;
+  if (!sel || !document.createRange) return;
+  var start = null, end = null, at = 0;
+  inOrder(el).forEach(function (n) {
+    if (n.nodeType !== 3 || !n.data) return;
+    var after = at + n.data.length;
+    if (!end && to <= after) end = { node: n, offset: to - at };
+    if (!start && from < after) start = { node: n, offset: from - at };
+    at = after;
+  });
+  if (!end) return;
+  if (from === to || !start) start = end;
   var range = document.createRange();
-  range.setStart(first, 0);
-  range.setEnd(last, last.data.length);
+  range.setStart(start.node, start.offset);
+  range.setEnd(end.node, end.offset);
   sel.removeAllRanges();
   sel.addRange(range);
 }
