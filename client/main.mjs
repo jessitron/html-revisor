@@ -10,6 +10,7 @@ import { createPageCopy } from './domain/page-copy.mjs';
 import { createSaveQueue } from './domain/save-queue.mjs';
 import { joinTurn } from './domain/thread.mjs';
 import { readBoxSize, saveBoxSize } from './interface/box-size.mjs';
+import { createDocket } from './interface/docket.mjs';
 import { getState, hearEvents, postAck, postDone, putChange } from './interface/gateway.mjs';
 import { keysFor, isModeKey, isPlaceKey, stepKey, markKey, typingSomewhere } from './interface/keys.mjs';
 import { createLayer } from './interface/layer.mjs';
@@ -72,7 +73,8 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
       answered: function (change, data, body) { answers.answered(change, data, body); },
       settled: function (change) { answers.settled(change); },
       caughtUp: function (state, retry) { return answers.applyState(state, retry); },
-      refused: refused, acked: acked, problem: showProblem, status: boxStatus
+      refused: refused, acked: acked,
+      problem: function (text) { docket.showProblem(text); }, status: boxStatus
     }
   });
 
@@ -88,6 +90,13 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
       openBox(id);
     },
     seen: ackNotice
+  });
+
+  var docket = createDocket(layer, modeKey, {
+    update: updateDocket,
+    switchMode: function () { setDirecting(!directing); },
+    step: stepRow, firstReply: firstReply, firstChange: firstChange,
+    seenAll: function () { ackNotice('all'); }
   });
 
   const {
@@ -108,7 +117,10 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
       moved: function (from, to) { if (current === from) current = to; },
       dropGone: marks.dropGone
     },
-    docket: { updateDocket: updateDocket, showProblem: showProblem, showNotice: showNotice, notice: session.notice, replyArrived: replyArrived },
+    docket: {
+      updateDocket: updateDocket, showProblem: docket.showProblem, notice: session.notice, replyArrived: docket.replyArrived,
+      showNotice: function () { docket.showNotice(session.notice()); }
+    },
     setDirective: setDirective, scheduleSave: scheduleSave, schedulePosition: schedulePosition,
     setText: setText, inLayer: inLayer, isTool: isTool
   });
@@ -256,93 +268,19 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
 
   // ---- the docket ----
 
-  // Bottom right of the window. It counts the directives, steps through them in document order,
-  // and holds a save error or the stale-file warning. Rows below it count new replies and
-  // changes (the notices). It names the mode, then the key that switches it and the mode it
-  // goes to, "⌘\ directive mode"; a click on its first row switches it, as ⌘\ and m do. A click on a row below goes to that row's first.
   var current = null;       // id of the element last stepped to or clicked
-  var problem = null;       // the save error or stale warning the docket shows, if any
   var flashTimer = null;
 
-  var docket = document.createElement('div');
-  docket.className = 'hrv-docket';
-  var docketMsg = document.createElement('div');
-  docketMsg.className = 'hrv-docket-msg';
-  var docketMain = document.createElement('div');
-  docketMain.className = 'hrv-docket-main';
-  var docketCount = document.createElement('span');
-  docketCount.className = 'hrv-count';
-  var docketMode = document.createElement('span');
-  docketMode.className = 'hrv-mode';
-  docketMain.appendChild(icon());
-  docketMain.appendChild(docketCount);
-  docketMain.appendChild(docketMode);
-  // The key that switches, and the mode it goes to, as the editing tag's key says where it goes.
-  var docketModeKey = button();
-  docketModeKey.className = 'hrv-btn hrv-quiet hrv-switch hrv-mode-key';
-  docketModeKey.addEventListener('mousedown', function (e) { e.preventDefault(); });
-  docketModeKey.addEventListener('click', function (e) {
-    e.stopPropagation();
-    setDirecting(!directing);
-  });
-  docketMain.appendChild(docketModeKey);
-  docketMain.addEventListener('click', function () { setDirecting(!directing); });
-  docket.appendChild(docketMsg);
-  docket.appendChild(docketMain);
-  docket.appendChild(stepButton('↑', 'Previous directive (⌥↑)', -1));
-  docket.appendChild(stepButton('↓', 'Next directive (⌥↓)', 1));
-  // The second row counts new replies, threads where the agent spoke last, and steps through
-  // them. A click on it goes to the first. It shows only when there is one.
-  var repliesMain = document.createElement('div');
-  repliesMain.className = 'hrv-docket-main hrv-row2';
-  var replyIcon = document.createElement('span');
-  replyIcon.className = 'hrv-icon-reply';
-  var repliesCount = document.createElement('span');
-  repliesMain.appendChild(replyIcon);
-  repliesMain.appendChild(repliesCount);
-  repliesMain.title = 'First new reply';
-  repliesMain.addEventListener('click', function () {
+  // A docket row's arrow. On the changes row it starts flipping.
+  function stepRow(dir, row) {
+    flipping = row === 'changes';
+    step(dir, row === 'replies' ? copy.isNewReply : null, flipping ? marks.noticeElements : null);
+  }
+
+  // A click on the replies row.
+  function firstReply() {
     current = null;
     step(1, copy.isNewReply);
-  });
-  docket.appendChild(repliesMain);
-  docket.appendChild(stepButton('↑', 'Previous new reply', -1, copy.isNewReply)).classList.add('hrv-row2');
-  docket.appendChild(stepButton('↓', 'Next new reply', 1, copy.isNewReply)).classList.add('hrv-row2');
-  // The third row counts the notices, content changed since you last saw it, steps through
-  // them, goes to the first on a click, and acks them all with its check. It shows only when there is one.
-  var changesMain = document.createElement('div');
-  changesMain.className = 'hrv-docket-main hrv-row3';
-  var changesIcon = document.createElement('span');
-  changesIcon.className = 'hrv-icon-changes';
-  var changesCount = document.createElement('span');
-  var seenAll = document.createElement('div');
-  seenAll.className = 'hrv-seen-all';
-  seenAll.title = 'Seen all: take every mark off';
-  seenAll.addEventListener('click', function (e) {
-    e.stopPropagation();
-    ackNotice('all');
-  });
-  changesMain.appendChild(changesIcon);
-  changesMain.appendChild(changesCount);
-  changesMain.appendChild(seenAll);
-  changesMain.title = 'First change (c)';
-  changesMain.addEventListener('click', firstChange);
-  docket.appendChild(changesMain);
-  docket.appendChild(stepButton('↑', 'Previous change', -1, null, marks.noticeElements)).classList.add('hrv-row3');
-  docket.appendChild(stepButton('↓', 'Next change', 1, null, marks.noticeElements)).classList.add('hrv-row3');
-  layer.appendChild(docket);
-
-  // source: the elements to step through, when not the directives'.
-  function stepButton(arrow, title, dir, only, source) {
-    var b = document.createElement('div');
-    b.className = 'hrv-step';
-    b.textContent = arrow;
-    b.title = title;
-    b.addEventListener('click', function () {
-      flipping = source === marks.noticeElements;
-      step(dir, only, source);
-    });
-    return b;
   }
 
   function newReplyCount() {
@@ -350,47 +288,10 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   }
 
   function updateDocket() {
-    var n = directiveCount(), r = newReplyCount(), c = marks.noticeElements().length;
-    docketCount.textContent = n + (n === 1 ? ' directive' : ' directives');
-    docketMode.textContent = directing ? DIRECTIVE_MODE : EDIT_MODE;
-    docketModeKey.textContent = modeKey() + ' ' + (directing ? EDIT_MODE : DIRECTIVE_MODE);
-    repliesCount.textContent = r + (r === 1 ? ' new reply' : ' new replies');
-    changesCount.textContent = c + (c === 1 ? ' change' : ' changes');
-    var saves = !problem && queue.typingUnsaved();
-    docketMsg.textContent = problem || (saves ? 'saving…' : '');
-    docketMain.title = directing
-      ? 'Directive mode: a click leaves a directive. Click, ' + modeKey() + ', or m, for edit mode'
-      : 'Edit mode: a click edits. Click, ' + modeKey() + ', or m, for directive mode';
-    docket.className = 'hrv-docket' + (n === 0 ? ' hrv-none' : '') + (r > 0 || c > 0 ? ' hrv-stacked' : '') +
-      (r > 0 ? ' hrv-replying' : '') + (c > 0 ? ' hrv-changing' : '') +
-      (directing ? ' hrv-directing' : '') + (problem ? ' hrv-error' : '') + (saves ? ' hrv-saving' : '') + (arrived ? ' hrv-arrived' : '');
-  }
-
-  // A reply just came: the docket takes a green ring for 2 s, since its element may be off screen.
-  var arrived = false;
-  var arrivedTimer = null;
-  function replyArrived() {
-    arrived = true;
-    clearTimeout(arrivedTimer);
-    arrivedTimer = setTimeout(function () {
-      arrived = false;
-      updateDocket();
-    }, 2000);
-    updateDocket();
-  }
-
-  var problemIsNotice = false;   // the docket shows a notice, not an error
-
-  function showProblem(text, isNotice) {
-    problem = text;
-    problemIsNotice = !!(text && isNotice);
-    updateDocket();
-  }
-
-  // A notice takes the docket's message unless an error holds it.
-  function showNotice() {
-    if (problem && !problemIsNotice) return;
-    showProblem(session.notice(), true);
+    docket.render({
+      directives: directiveCount(), newReplies: newReplyCount(), changes: marks.noticeElements().length,
+      directing: directing, typingUnsaved: queue.typingUnsaved()
+    });
   }
 
   // Elements with open threads, in document order; only those that pass only(id), if given.
@@ -438,7 +339,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // click would put it, and the box tucks out of sight; an element with no editing state
   // keeps its box in sight. The cursor rule is the one place the mode reaches the page: an
   // attribute on the html element.
-  var EDIT_MODE = 'edit mode', DIRECTIVE_MODE = 'directive mode';
   // spot: where a click landed (spotUnder), for the caret; with none, the caret goes to the spot
   // the box holds (hrvSpot): the click that opened it, or where the caret was as you left edit
   // mode. With neither, it goes at the end.
@@ -584,13 +484,13 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   function refused(change, error) {
     if (!box || !session.owns(change)) {
       boxStatus('not saved');
-      showProblem('not saved: ' + error + '. Reload to see the page as it is now');
+      docket.showProblem('not saved: ' + error + '. Reload to see the page as it is now');
       return;
     }
     session.refuse(change);
     queue.dropLike(change);
     boxStatus('not saved');
-    showProblem(session.notice(), true);
+    docket.showProblem(session.notice(), true);
   }
 
   // ---- live notice ----
@@ -664,7 +564,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
       session.held = false;
       queue.addRefresh(null);
     }
-    if (told) showProblem(session.notice(), true);
+    if (told) docket.showProblem(session.notice(), true);
     queue.saveNow();
     if (queue.inFlight) addEvent(queue.inFlight.span, 'close box', { 'hrv.close.by': by, 'hrv.scope.id': id, 'hrv.pending': queue.unsent.length });
   }
