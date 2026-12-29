@@ -88,8 +88,8 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
 | `spans.mjs` | randomHex, clock; and startSpan, addEvent, setText, endSpan, flushSpans: `createSpans(path, tracing)` |
 | `gateway.mjs` | the requests, the EventSource, traceparent; putOptions and KEEPALIVE_MAX. `putChange(body, outlive, span, answered)`, `postDone(body, span, answered)`, `postAck(body)`, `getState(since, span)`, `hearEvents(handlers)`. `answered(status)` hears the headers arrive, before the body is read. finishTyping's request as the page goes is `putChange` with its answer and its failure ignored, and no span |
 | `box-size.mjs` | readBoxSize, `saveBoxSize(size)` |
-| `marks.mjs` | hover, markers, tip, notice marks: setHover, positionHover, positionMarkers, showTip, hideTip, positionTip, noticeMark, positionNotices, noticeElements, the drawing half of syncMarker and syncNotices |
-| `docket.mjs` | the docket's DOM, stepButton, updateDocket as `render(facts)`, showProblem, showNotice, replyArrived. The facts hold the counts (directiveCount, newReplyCount, the notices), the mode, and `saves`, which is the queue's typingUnsaved: a problem's words win over "saving…" |
+| `marks.mjs` | hover, markers, tip, notice marks: setHover, positionHover, flash, positionSelected (the open box's crop), positionMarkers, showTip, hideTip, positionTip, noticeMark, positionNotices, noticeElements, dropGone, the drawing half of syncMarker and syncNotices: `createMarks(layer's parts, ports)` |
+| `docket.mjs` | the docket's DOM, stepButton, updateDocket as `render(facts)`, showProblem, `showNotice(text)`, replyArrived: `createDocket(layer, modeKey, ports)`. The facts hold the counts (directives, newReplies, changes), `directing`, and the queue's typingUnsaved: a problem's words win over "saving…". When something of its own changes, its `update` port has main gather the facts and render |
 | `box-view.mjs` | openBox's DOM, grip, applyBoxSize, positionBox, threadView, showThread, syncBar's DOM, boxStatus, wrapTab, clearDirective, toEditButton |
 | `editing-tag.mjs` | editingTag, the drawing half of syncEditing, positionEditing, toDirectiveButton |
 | `rich-text.mjs` | tree work on a copy: inOrder, pathTo, nodeAt, cut, textsBetween, markOf, wrapIn, unwrap, unmark, mergeMarks, draftHtml, collapseSpace, takesLines |
@@ -106,7 +106,7 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
 | `box.mjs` | openBox, closeBox, dropBox, moveBox, stepScope, boxScopes, resolveThread |
 | `editing.mjs` | setDirecting, toDirecting, toEditing, switchPlace, seatText, finishText, markText, editSelection, linkText, setAttributes, revertScope, revert, shownAs, inText, linkAround, caretSpot, caretInField, caretInText |
 | `answers.mjs` | what the server says goes into the page: answered, settled, applyScope, tookHtml, takeHeld, landedOn, applyState, swapIn, turnInBox, moveId. `createAnswers(copy, queue, ports)` gives answered, settled, applyState and takeHeld |
-| `stepping.mjs` | step, firstChange, ackCurrent, directiveElements, the c, d, n, p, space and Enter rules |
+| `stepping.mjs` | step, stepRow, firstReply, firstChange, ackCurrent, directiveElements, directiveCount, newReplyCount, the ⌥ arrows and the c, d, n, p, space and Enter rules, as handlers main registers in their places: `createStepping(copy, marks, ports)` |
 
 ### The shared variables: writers today, owner after
 
@@ -125,8 +125,8 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
 | box, statusTimer, boxSize, and the `box.hrv*` and `tag.hrv*` expandos | openBox, dropBox, grip | box view and editing tag; the expandos become fields on the view object |
 | directing, textEl, inPage, standIn, fieldTyped, placed, `box.hrvSpot` | setDirecting, seatText, switchPlace, leavePage, the input listeners, caretIn* | `editing.mjs` |
 | heldHtml | tookHtml, takeHeld, applyScope | `answers.mjs` |
-| current, flipping, flashTimer | step, firstChange, the marker click, moveId, clicks | `stepping.mjs` (`startFrom(id)`) |
-| hovered, flashed, tipId, tipOfNotice, markers, noticeMarks | setHover, step, swapIn, showTip, hideTip, sync* | marks (`dropGone()` for swapIn) |
+| current, flipping, flashTimer | step, firstChange, the marker click, moveId, clicks | `stepping.mjs` (`startFrom(id)`, `moved(from, to)`) |
+| hovered, flashed, tipId, tipOfNotice, markers, noticeMarks | setHover, step, swapIn, showTip, hideTip, sync* | marks (`dropGone()` for swapIn, `flash(el)` for step) |
 | problem, problemIsNotice, arrived | showProblem, replyArrived | docket |
 | ask, linkAsk, measure | ask*, drop* | asks |
 
@@ -138,7 +138,7 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
    - `leave` calls finishTyping, then flushSpans: a keepalive request and a beacon share one 64 KB allowance, and a field's last save must get it. Keep both calls in one function. pagehide fires on the window itself, where Chrome runs the listeners in the order they registered, `c` or not, so two listeners would put first whichever registered first. Only a browser shows this (`test/browser-fields.test.mjs`).
    - The window's blur listener takes no capture: with it, it would hear every element's blur.
    - The two document input listeners each check their own target (inText, isPageField), so their order doesn't show.
-2. **Layer children**: hover crop, selected crop, tip, docket, then markers, then notices.
+2. **Layer children**: hover crop, selected crop, tip, docket, then markers, then notices (tile, then crop), then the open box's editing tag and the box.
 3. **A PUT's answer**: bases (not held or stale), savedDirectives, landedOn, resolve, applyScope, splitting cleared, tookHtml, syncNotices, span text, addRefresh if `before !== version`, shown, version, showProblem, boxStatus. Then spans end, `saving = false`, `inFlight = null`, updateDocket for a field's save, takeHeld, and saveNow if reachable.
 4. **Bodies are built when the PUT goes out**, not when queued. Coalescing depends on it.
 5. **One PUT at a time, with one exception**: on pagehide, finishTyping sends the typed saves still queued beside the PUT in flight, since no answer may come to start them. They stay in `unsent`, so a page that lives on sends them again, in turn. `over`, the value the tab last sent, is what lets a save with an old base land. finishTyping also moves typed saves to the front of the queue, before saveNow takes one; on blur and hidden it does that and no more.
@@ -217,10 +217,12 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 - The words for a refused save from no box ("Reload to see the page as it is now") stay in main's `refused`.
 - `test/client-box-session.test.mjs` is in plain node (`box-session.test.mjs` is the server's).
 
-**Stage 7. Marks and docket.**
-- Move `marks`, `docket`, `client/stepping.mjs`.
-- Protected by: client-notices, client-keys, client.test's docket tests, browser-page-keys, browser-mode-switch.
-- Tests first: the layer's child order, and that a marker's hover and tip follow a moved ID.
+**Stage 7. Marks and docket.** Done: `marks`, `docket` and `client/stepping.mjs`, a commit each. The suite after it is 723 tests: 722 pass, 1 skipped.
+
+- `test/client-marks.test.mjs` pins the layer's child order, and that a marker's hover and tip, and the next step, follow a moved ID.
+- The selected crop is the marks' too, since it sits between the hover crop and the tip in the layer: `marks.positionSelected(el)`.
+- In main stay the halves that know the page copy and the queue: syncMarker, syncNotices, ackNotice, acked, updateDocket. So do `directing`, setDirecting and shownAs, until stage 8.
+- Create the marks before the docket, for the layer's order. Whatever stage 8 adds to the layer, it adds when a box opens.
 
 **Stage 8. Box view and editing.** Late because linkedom fakes focus and has no layout; by now the state it touches has owners. Two commits:
 - **8a.** `box-view`, `editing-tag`, `client/box.mjs`.

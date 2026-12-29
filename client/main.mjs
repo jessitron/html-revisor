@@ -3,6 +3,7 @@
 // tells it when the file changes, and it catches up (Live notice).
 import { PAGE_DATA, REPLY, SPANS_PATH, CHANGE_EVENT, NOTICES_EVENT } from '../domain/protocol.mjs';
 import { createAnswers } from './answers.mjs';
+import { createStepping } from './stepping.mjs';
 import { createBoxSession } from './domain/box-session.mjs';
 import { offsetIn } from './domain/caret-spot.mjs';
 import { createNotices } from './domain/notices.mjs';
@@ -16,7 +17,7 @@ import { keysFor, isModeKey, isPlaceKey, stepKey, markKey, typingSomewhere } fro
 import { createLayer } from './interface/layer.mjs';
 import { createMarks } from './interface/marks.mjs';
 import {
-  readServed, elementFor, noRevise, targetElement, SPACE, describe, isHidden, isCell, follows, innerFirst, scopesOut, ancestorIds,
+  readServed, elementFor, noRevise, targetElement, SPACE, describe, isHidden, isCell, scopesOut, ancestorIds,
   isField, isPageField, isTyped, fieldValue, placeInPage, scrollToShow, returnFocus,
 } from './interface/page.mjs';
 import { BOX_MARGIN, BOX_WIDTH, TILE, boxSpot, boxWidth, clamp } from './interface/placement.mjs';
@@ -85,17 +86,21 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     boxElement: function () { return elementFor(session.id); },
     shownAs: shownAs, lastSaid: copy.lastSaid, because: notices.becauseOf,
     opened: function (id) {
-      current = id;
+      stepping.startFrom(id);
       if (!directing) setDirecting(true);
       openBox(id);
     },
     seen: ackNotice
   });
 
+  var stepping = createStepping(copy, marks, {
+    boxOpen: function () { return !!box; }, closeBox: closeBox, ackNotice: ackNotice
+  });
+
   var docket = createDocket(layer, modeKey, {
     update: updateDocket,
     switchMode: function () { setDirecting(!directing); },
-    step: stepRow, firstReply: firstReply, firstChange: firstChange,
+    step: stepping.stepRow, firstReply: stepping.firstReply, firstChange: stepping.firstChange,
     seenAll: function () { ackNotice('all'); }
   });
 
@@ -114,7 +119,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     marks: {
       syncMarker: syncMarker, syncNotices: syncNotices,
       marked: marks.marked,
-      moved: function (from, to) { if (current === from) current = to; },
+      moved: stepping.moved,
       dropGone: marks.dropGone
     },
     docket: {
@@ -126,11 +131,6 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   });
 
   // ---- hover ----
-
-  // The mode: directive mode, where a page opens, or edit mode. In directive mode a click
-  // opens the box on any scope, and the box's Edit ⌘\ switches to edit mode; in edit mode a click
-  // on an editable scope edits it, and its tag's ✎ ⌘\ switches back (setDirecting).
-  var directing = true;
 
   // Over a marker, a check tile, or a scope on the box's bar, its element shows crop marks too.
   document.addEventListener('mouseover', function (e) {
@@ -268,69 +268,19 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
 
   // ---- the docket ----
 
-  var current = null;       // id of the element last stepped to or clicked
-  var flashTimer = null;
-
-  // A docket row's arrow. On the changes row it starts flipping.
-  function stepRow(dir, row) {
-    flipping = row === 'changes';
-    step(dir, row === 'replies' ? copy.isNewReply : null, flipping ? marks.noticeElements : null);
-  }
-
-  // A click on the replies row.
-  function firstReply() {
-    current = null;
-    step(1, copy.isNewReply);
-  }
-
-  function newReplyCount() {
-    return marks.marked().filter(copy.isNewReply).length;
-  }
-
   function updateDocket() {
     docket.render({
-      directives: directiveCount(), newReplies: newReplyCount(), changes: marks.noticeElements().length,
+      directives: stepping.directiveCount(), newReplies: stepping.newReplyCount(), changes: marks.noticeElements().length,
       directing: directing, typingUnsaved: queue.typingUnsaved()
     });
   }
 
-  // Elements with open threads, in document order; only those that pass only(id), if given.
-  function directiveElements(only) {
-    var els = [];
-    marks.marked().forEach(function (id) {
-      var el = elementFor(id);
-      if (el && copy.hasThread(id) && (!only || only(id))) els.push(el);
-    });
-    return els.sort(function (a, b) { return follows(a, b) ? -1 : 1; });
-  }
+  // ---- the mode ----
 
-  // Scroll the next (dir 1) or previous (dir -1) directive's element to the middle of the window
-  // and show its crop marks for a moment. Its marker's tip shows what it says, until the next click,
-  // so you can read through the directives without opening each one. Wraps around at the ends.
-  // only narrows the steps, to new replies for the docket's second row. source() gives other
-  // elements to step through, the notices' for the third row, whose tip is beside the check
-  // tile and says what the agent said the change is for, when it said.
-  function step(dir, only, source) {
-    var els = source ? source() : directiveElements(only);
-    if (!els.length) return;
-    var before = source === marks.noticeElements ? innerFirst : follows;
-    var from = current !== null && elementFor(current);
-    var target = null;
-    if (dir > 0) {
-      for (var i = 0; i < els.length && !target; i++) if (!from || before(from, els[i])) target = els[i];
-      target = target || els[0];
-    } else {
-      for (var j = els.length - 1; j >= 0 && !target; j--) if (!from || before(els[j], from)) target = els[j];
-      target = target || els[els.length - 1];
-    }
-    closeBox('step');
-    current = target.getAttribute('data-hrv');
-    scrollToShow(target);
-    marks.flash(target);
-    marks.showTip(current, !!source);
-    clearTimeout(flashTimer);
-    flashTimer = setTimeout(function () { marks.flash(null); }, 2000);
-  }
+  // The mode: directive mode, where a page opens, or edit mode. In directive mode a click
+  // opens the box on any scope, and the box's Edit ⌘\ switches to edit mode; in edit mode a click
+  // on an editable scope edits it, and its tag's ✎ ⌘\ switches back (setDirecting).
+  var directing = true;
 
   // Switch between edit mode and directive mode. The open box stays open on its element, the
   // same box session, so the directive in it and the edits made stay one Done. To directive
@@ -408,74 +358,12 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     setDirecting(!directing);
   });
 
-  // ⌥↓ and ⌥↑ step, unless the reader is typing somewhere.
-  document.addEventListener('keydown', function (e) {
-    if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    if (typingSomewhere(e.target)) return;
-    e.preventDefault();
-    step(e.key === 'ArrowDown' ? 1 : -1);
-  });
+  document.addEventListener('keydown', stepping.arrowKey);   // ⌥↓ and ⌥↑
 
-  // Flipping through changes: a click on the changes row or its arrows, or c, starts it. Then ↓ and n
-  // go to the next change, ↑ and p to the previous, space takes the mark off, and Enter takes it
-  // off and goes to the next. Escape, a click anywhere else, or no changes left ends it, and the
-  // page has its keys back. With no box open, c starts at the first change and d steps to the
-  // next directive. None of these with a modifier held, while you type in the page, or when the
-  // page took the key.
-  var flipping = false;
-  document.addEventListener('click', function (e) {
-    if (!(e.target instanceof Element && e.target.closest('.hrv-row3'))) flipping = false;
-  }, true);
-
-  // c, or a click on the changes row: the first change, and flipping starts.
-  function firstChange() {
-    flipping = true;
-    current = null;
-    step(1, null, marks.noticeElements);
-  }
-
-  window.addEventListener('keydown', function (e) {
-    if (e.defaultPrevented || box || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    if (typingSomewhere(e.target)) return;
-    var changes = marks.noticeElements().length > 0;
-    if (!changes) flipping = false;
-    var key = e.key;
-    if (key === 'c' && changes) {
-      firstChange();
-    } else if (key === 'd' && directiveCount() > 0) {
-      flipping = false;
-      step(1);
-    } else if (!flipping) {
-      return;
-    } else if (key === 'Escape') {
-      flipping = false;
-      return;
-    } else if (key === 'ArrowDown' || key === 'n') {
-      step(1, null, marks.noticeElements);
-    } else if (key === 'ArrowUp' || key === 'p') {
-      step(-1, null, marks.noticeElements);
-    } else if (key === ' ') {
-      ackCurrent();
-    } else if (key === 'Enter') {
-      ackCurrent();
-      step(1, null, marks.noticeElements);
-    } else {
-      return;
-    }
-    e.preventDefault();
-  });
-
-  function ackCurrent() {
-    if (current !== null && marks.hasNotice(current)) ackNotice(current);
-  }
+  document.addEventListener('click', stepping.clicked, true);
+  window.addEventListener('keydown', stepping.pageKey);   // c and d, and the keys that flip through changes
 
   // ---- saving ----
-
-  // The docket counts open threads: a directive, or turns the agent answered.
-  function directiveCount() {
-    return marks.marked().filter(copy.hasThread).length;
-  }
 
   // A save the server refused can't land on a retry while the box stays open: the content it
   // started from is held until the box closes. So the box's saves of that kind stop, the docket
@@ -1817,8 +1705,9 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
       return;
     }
     var edit = directing ? null : editScope(el);
-    current = edit || hit;
-    openBox(current, hit, spotUnder(elementFor(current), e.clientX, e.clientY), !!edit);
+    var id = edit || hit;
+    stepping.startFrom(id);
+    openBox(id, hit, spotUnder(elementFor(id), e.clientX, e.clientY), !!edit);
   }, true);
 
   // The scope rules this script holds a copy of, for the tab test that holds them to the
