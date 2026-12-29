@@ -362,20 +362,62 @@ for (const slow of [0, 300]) {
     }));
 }
 
+// ---- Revert, and typing on the keystroke ----
+// What you type goes on the commit's words, from the text in place or from a section's markdown.
+
+const revert = (page) => page.locator('.hrv-editing button', { hasText: 'Revert' });
+
+// The page as committed, open again, with the caret at the end of its first paragraph's text.
+async function openCommitted(page, s, body, slow) {
+  await openBody(page, s, body, slow);
+  commitAll(s.dir);
+  await page.reload();
+  await page.keyboard.press('m');
+  const id = await idOf(page, 'p');
+  await clickId(page, id);
+  await page.keyboard.press('Meta+ArrowRight');
+  return id;
+}
+
+for (const slow of [0, 300]) {
+  const when = slow ? ', when saves are slow' : '';
+  browserTest(`Revert with the text in place, and type at once: what you type goes on the commit's words${when}`, () =>
+    withBrowser(async ({ page, s }) => {
+      const id = await openCommitted(page, s, '<p>One two</p><p>Three</p>', slow);
+      await page.keyboard.type(' bad');
+      await until(() => s.read('two.html').includes('bad'));
+      await page.waitForTimeout(slow + 100);
+      await revert(page).click();
+      await page.keyboard.type(' more');
+      await comesTo(page, s, '<p>One two more</p> <p>Three</p>');
+      await textHas(page, id, 'One two more');
+      await page.keyboard.type(' still');
+      await comesTo(page, s, '<p>One two more still</p> <p>Three</p>');
+    }));
+
+  browserTest(`Return, a line, Revert, and type at once: the line is gone${when}`, () =>
+    withBrowser(async ({ page, s }) => {
+      const id = await openCommitted(page, s, '<p>One two</p><p>Three</p>', slow);
+      await page.keyboard.type(' bad');
+      await page.keyboard.press('Enter');
+      await page.keyboard.type('line');
+      await revert(page).click();
+      await page.keyboard.type(' more');
+      await comesTo(page, s, '<p>One two more</p> <p>Three</p>');
+      await textHas(page, id, 'One two more');
+    }));
+}
+
 browserTest('put back a section with Revert, step in and type, and step out and type, at once: every edit is in the file', () =>
   withBrowser(async ({ page, s }) => {
-    await openBody(page, s, HOLDS, 300);
-    commitAll(s.dir);
-    await page.reload();
-    await page.keyboard.press('m');
-    await clickId(page, await idOf(page, 'p'));
+    await openCommitted(page, s, HOLDS, 300);
     await page.keyboard.press('Meta+/');
     await page.keyboard.press(STEP_OUT);
     await page.keyboard.press('Meta+ArrowDown');
     await page.keyboard.type(' bad');
     await until(() => s.read('two.html').includes('bad'));
     await page.waitForTimeout(500);
-    await page.locator('.hrv-editing button', { hasText: 'Revert' }).dispatchEvent('click');   // on a page this short, the box covers it
+    await revert(page).dispatchEvent('click');   // on a page this short, the box covers it
     await page.keyboard.type(' four');
     await page.keyboard.press(STEP_IN);
     await page.keyboard.press('Meta+ArrowDown');

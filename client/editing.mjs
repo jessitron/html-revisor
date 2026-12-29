@@ -175,7 +175,6 @@ export function createEditing(copy, queue, ports) {
   // spot: where the caret goes, for a click; with none, it stays at the words it was at.
   function switchPlace(spot) {
     if (!view.box || !markdown.field || directing) return;   // directive mode edits nothing
-    var field = markdown.field;
     spot = spot || caretSpot();
     if (markdown.inPage) {
       if (!isTextScope(session.id)) return;   // its blocks have no text to edit in place
@@ -183,12 +182,21 @@ export function createEditing(copy, queue, ports) {
       toText = false;
       markdown.leave();
     } else {
-      var el = elementFor(session.id);
       if (!canGoInPage(session.id)) return;
       finishText();
-      markdown.enter(el);
-      seatInPage();
+      enterMarkdown();
     }
+    settlePlace(spot);
+  }
+
+  function enterMarkdown() {
+    markdown.enter(elementFor(session.id));
+    seatInPage();
+  }
+
+  // The field came in the page, or left it: the caret goes to the spot in what you edit now.
+  function settlePlace(spot) {
+    var field = markdown.field;
     // The last edit goes out now, so the element, or the field that follows the text, shows it soon.
     queue.sendWaiting();
     seatText();
@@ -296,16 +304,21 @@ export function createEditing(copy, queue, ports) {
   }
 
   // Put back the scope's markdown at its last commit. In the page, it types over the field, so
-  // ⌘Z takes it back; with the text in place, the field out of the document saves it, and the
-  // text shows it when the save answers.
+  // ⌘Z takes it back. With the text in place, the field out of the document saves it, and stands in
+  // for the text until the page shows the commit's words: what you type meanwhile goes on those.
   function revertScope() {
     if (!view.box || !markdown.field) return;
     var field = markdown.field;
     ground = late = null;   // the commit's markdown takes the place of an edit still on its way
     if (markdown.inPage) revert(field, session.id);
     else {
+      var spot = caretSpot();
       setField(field, copy.committed[session.id]);
       queue.markReverted(session.id);
+      if (!textEl || !queue.markdownPending(session.id)) return;   // refused, it doesn't save
+      enterMarkdown();   // no finishText: the lines typed in the text go
+      settlePlace(spot);
+      waitForText(true);
     }
   }
 
