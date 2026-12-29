@@ -60,8 +60,8 @@ const $1 = (function () { const { joinTurn, pastSent: past } = $0; /* body */ re
 |---|---|---|---|
 | `caret-spot.mjs` | Where a caret goes in another text | `SYNTAX`, hideSyntax, wordsOf, pairWords, offsetIn | `offsetIn` |
 | `thread.mjs` | Rules for turns | joinTurn, pastSent, extendsThread | those three |
-| `page-copy.mjs` | The tab's copy of the page as the server last said it | hasText, hasThread, lastSaid, isNewReply, repliesSeen; the data half of setDirective, moveId, applyState; taking bases past held ones | `createPageCopy(served)` |
-| `notices.mjs` | Notices heard, and acks on their way | becauseOf, beingAcked, settleAck; the list half of syncNotices and ackNotice. Port: `holds(outerId, innerId)` | `createNotices(list, ports)` |
+| `page-copy.mjs` | The tab's copy of the page as the server last said it | hasText, hasThread, lastSaid, isNewReply, repliesSeen; the data half of setDirective, moveId, applyState (`takeTurns`); taking bases past held ones (`takeBases`) | `createPageCopy(served)`: the data are properties, the functions beside them |
+| `notices.mjs` | Notices heard, and acks on their way | becauseOf, beingAcked, settleAck (`settle`); the list half of syncNotices (`hear`) and ackNotice (`ack`). Port: `holds(outerId, innerId)` | `createNotices(list, ports)` |
 | `save-queue.mjs` | What waits, what is in flight, what each PUT carries | addUnsent, bodyFor, saveNow, scheduleSave, refused (queue half), sendDone, sendAck, addRefresh, refresh, waiting, htmlPending, markReverted, sendLeft (queue half), startSave, listen's version check; and a text field's typing: isTypedSave, typingUnsaved, fieldBody, finishTyping, and what the `input` and `change` listeners do to the queue | `createSaveQueue(ports)` |
 | `box-session.mjs` | One opening of the box, data only | draftOf, notice() (the docket's words), isWorking, refused's messages | `createBoxSession()` |
 
@@ -116,7 +116,7 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
 | threads | applyScope, applyState, moveId, resolveThread, turnInBox | page copy |
 | markdowns; committed | applyScope, swapIn, tookHtml; never | page copy |
 | bases, version, shown, savedDirectives | saveNow, swapIn, applyState, landedOn, turnInBox | page copy |
-| heldBases, staleBases | swapIn, closeBox | page copy (`hold(ids)`, `boxClosed()`, `caughtUp()`); they outlive the box |
+| heldBases, staleBases | swapIn, closeBox | page copy (`hold(ids)`, `boxClosed()`, `caughtUp(state)`), private to it; they outlive the box |
 | unsent, saving, inFlight, saveTimer | about 10 functions | save queue |
 | drafts, sentValues | the `input` and `change` listeners, finishTyping, fieldBody, refused | save queue. moveId moves neither: keep it so |
 | edits, htmls, attrs, spills, splitting | openBox, askLabel, finishText, setAttributes, applyScope, moveId, refused, saveNow | save queue |
@@ -204,7 +204,7 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 - After an ack that fails, the queue waits for the next change; after a Done or a catch-up that fails, it goes on. A save that gets no answer goes back in the queue and waits; one refused lets it go on.
 
 **Stage 5. The sync engine.** The riskiest coupling and the best covered: client-sync, client-agent, client-fields, browser-fields, client.test's reply and spill tests, two text-in-place race tests. Three commits, suite green at each:
-- **5a.** Create `page-copy` and `notices`. Replace the loose variables with `copy.x` in place, then move the functions.
+- **5a.** Done: `page-copy` and `notices`. In `main.mjs`, `copy` is the page copy, but a `copy` inside editSelection and what it calls is the element's clone.
 - **5b.** Create `save-queue` with its ports. The answer order above goes into `told.answered`, still in main.
 - **5c.** Gather applyScope, tookHtml, takeHeld, landedOn, applyState, swapIn, turnInBox and moveId into `client/answers.mjs`.
 - Tests first, in the tab: a refused field save outside a box says "Reload to see the page as it is now"; an ack during a save waits its turn; a state naming an element the tab lacks makes the next catch-up take the whole body.

@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withServer, openTab, until, agentEdit } from './client-lib.mjs';
+import { createNotices } from '../client/domain/notices.mjs';
 
 const stateOf = async (s) => (await fetch(`${s.base}/page.html`, { headers: { Accept: 'application/json' } })).json();
 
@@ -153,3 +154,20 @@ test('notices: a directive takes the mark off its element, without a reload; you
     assert.deepEqual((await stateOf(s)).notices.map((n) => n.id), [h1]);
     tab.close();
   }));
+
+// The list itself (client/domain/notices.mjs), in plain node.
+test('notices: an ack on its way hides its element\'s notice and those inside it, until each ack settles', () => {
+  const list = [{ id: '1', kind: 'changed', because: 'you asked' }, { id: '2', kind: 'new' }, { id: '3', kind: 'changed' }];
+  const notices = createNotices(list, { holds: (outer, inner) => outer === '1' && inner === '2' });
+  const shown = () => { notices.hear(notices.heard); return notices.list.map(({ id }) => id); };
+  assert.deepEqual([shown(), notices.becauseOf('1'), notices.becauseOf('2')], [['1', '2', '3'], 'you asked', '']);
+  notices.ack('1');
+  notices.ack('1');
+  assert.deepEqual(shown(), ['3']);
+  notices.settle('1');
+  assert.deepEqual(shown(), ['3'], 'one is still on its way');
+  notices.settle('1');
+  assert.deepEqual(shown(), ['1', '2', '3'], 'the server hasn\'t seen it: the mark comes back');
+  notices.ack('all');
+  assert.deepEqual([shown(), notices.heard], [[], list]);
+});
