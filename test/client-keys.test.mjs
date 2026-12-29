@@ -1,10 +1,10 @@
 // Flipping through changes by key: once you step through the docket's changes row, ↓ and n go
 // to the next change, ↑ and p to the previous, space takes the mark off, and Enter takes it off
-// and goes on. c starts at the first change, d steps through the directives. A file of its own,
-// so it runs beside the other tab tests.
+// and goes on. c starts at the first change, d steps through the directives. And Tab in the box,
+// which goes round its fields and buttons. A file of its own, so it runs beside the other tab tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withServer, openTab, until, agentEdit } from './client-lib.mjs';
+import { withServer, openTab, until, agentEdit, reply } from './client-lib.mjs';
 
 const stateOf = async (s) => (await fetch(`${s.base}/page.html`, { headers: { Accept: 'application/json' } })).json();
 
@@ -177,5 +177,53 @@ test('flip: d steps through the directives; with a box open, c and d are the box
     assert.equal(tab.steppedTo(), 'h1');
     assert.ok(!press(tab, 'ArrowDown'), 'd is no flipping through changes');
     assert.ok(!press(tab, 'c'), 'no changes: c is the page\'s');
+    tab.close();
+  }));
+
+// ---- Tab in the box ----
+// Where Tab, or Shift-Tab, goes from a stop: the stop the box gave focus to, or null when it left
+// the key to the browser, which goes to the next stop itself.
+function tabFrom(tab, stop, shiftKey = false) {
+  stop.focus();
+  const took = press(tab, 'Tab', { shiftKey }, stop);
+  const now = tab.document.activeElement;
+  assert.equal(took, now !== stop, 'the key is taken when focus moves, and only then');
+  return took ? now.textContent || now.className : null;
+}
+
+test('Tab in the box wraps at its ends, both ways, and passes the hidden buttons by', () =>
+  withServer(async (s) => {
+    s.write('ruled.html', '<html><head><title>t</title></head><body><p><!-- @AI: do it -->Text</p><hr></body></html>');
+    const tab = await openTab(s, 'ruled.html');
+
+    // An hr has no Edit, and Clear hides while there is no directive: the field is the first stop.
+    tab.open('hr');
+    assert.equal(tabFrom(tab, tab.button('Done')), 'hrv-directive');
+    assert.equal(tabFrom(tab, tab.field(), true), 'Done');
+    assert.equal(tabFrom(tab, tab.field()), null, 'on to Done, by the browser');
+    assert.equal(tabFrom(tab, tab.button('Done'), true), null, 'back to the field, by the browser');
+
+    tab.type('a directive');
+    assert.equal(tabFrom(tab, tab.button('Done')), 'Clear', 'Clear shows now, before the field');
+    assert.equal(tabFrom(tab, tab.button('Clear'), true), 'Done');
+    assert.equal(tabFrom(tab, tab.field(), true), null);
+    tab.type('');
+    assert.equal(tabFrom(tab, tab.button('Done')), 'hrv-directive', 'and hides again');
+    tab.done();
+
+    // With a thread, Resolve sits between the field and Done.
+    await reply(s, 'ruled.html', tab.idOf('p'), 'I did');
+    await until(() => tab.marker('p').classList.contains('hrv-answered'));
+    tab.open('p');
+    const edit = tab.box().querySelector('.hrv-to-edit').textContent;
+    assert.equal(tabFrom(tab, tab.button('Done')), edit);
+    assert.equal(tabFrom(tab, tab.box().querySelector('.hrv-to-edit'), true), 'Done');
+    assert.equal(tabFrom(tab, tab.button('Resolve')), null);
+
+    // The scopes on the bar are no stops, and other keys and modifiers are left alone.
+    tab.button('Done').focus();
+    for (const init of [{ altKey: true }, { metaKey: true }, { ctrlKey: true }]) {
+      assert.ok(!press(tab, 'Tab', init, tab.button('Done')));
+    }
     tab.close();
   }));
