@@ -24,6 +24,7 @@ var KEPT = new RegExp('^' + KEEP + ' (\\d+)$');
 //   docket    updateDocket(), showProblem(text, isNotice), showNotice(), notice(), replyArrived()
 //   setDirective(id, text), scheduleSave(kind, id), schedulePosition(), setText(span, name, words),
 //   inLayer(node), isTool(node)
+//   asLeft(fragment)   the fragment, each details in it open or shut as you left it
 export function createAnswers(copy, queue, ports) {
   const { session, view, box, editing, marks, docket } = ports;
   var heldHtml = {};        // id -> the answer to an html save, for the page once its text leaves place
@@ -74,7 +75,7 @@ export function createAnswers(copy, queue, ports) {
     var focused = el && el.contains(document.activeElement);
     var spot = focused && el === editing.textEl ? editing.caretSpot() : null;   // the caret goes to the new element
     delete heldHtml[id];   // what this answer holds is newer
-    if (el) replaceRun([el].concat((sent || []).map(elementFor).filter(Boolean)), fragmentFor(el, data.html));
+    if (el) replaceRun([el].concat((sent || []).map(elementFor).filter(Boolean)), ports.asLeft(fragmentFor(el, data.html)));
     if (data.id && data.id !== id) moveId(id, data.id);
     if (focused) returnFocus(elementFor(data.id || id));   // focus came back here on close
     delete queue.spills[id];
@@ -212,7 +213,7 @@ export function createAnswers(copy, queue, ports) {
       var el = kept[s.id];
       if (!el) { lost = true; return; }
       if (shows(s.id)) return;
-      var made = fragmentFor(el, s.html);
+      var made = ports.asLeft(fragmentFor(el, s.html));
       keepOwn(made, function (id) { return id !== s.id && !!kept[id] && shows(id); }, KEEP);
       var fields = fieldsToTake(made, kept, KEEP);
       var self = fields.length === 1 && fields[0].own === el;

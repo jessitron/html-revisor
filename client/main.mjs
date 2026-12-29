@@ -15,6 +15,7 @@ import { createNotices } from './domain/notices.mjs';
 import { createPageCopy } from './domain/page-copy.mjs';
 import { createSaveQueue } from './domain/save-queue.mjs';
 import { createBoxView } from './interface/box-view.mjs';
+import { createDetails } from './interface/details.mjs';
 import { createDocket } from './interface/docket.mjs';
 import { getState, hearEvents, postAck, postDone, putChange } from './interface/gateway.mjs';
 import { keysFor, isModeKey, typingSomewhere } from './interface/keys.mjs';
@@ -137,6 +138,9 @@ var box = createBox(copy, queue, {
   showProblem: docket.showProblem
 });
 
+// The page's <details>, open and shut as you left them.
+var details = createDetails(location.pathname);
+
 // What the server says goes into the page.
 var answers = createAnswers(copy, queue, {
   session: session, view: view, box: box, editing: editing,
@@ -151,7 +155,7 @@ var answers = createAnswers(copy, queue, {
     showNotice: function () { docket.showNotice(session.notice()); }
   },
   setDirective: setDirective, scheduleSave: scheduleSave, schedulePosition: schedulePosition,
-  setText: setText, inLayer: inLayer, isTool: isTool
+  setText: setText, inLayer: inLayer, isTool: isTool, asLeft: details.dress
 });
 
 // ---- the page's listeners ----
@@ -235,6 +239,9 @@ function updateDocket() {
     directing: editing.directing, typingUnsaved: queue.typingUnsaved()
   });
 }
+
+// A details opens or shuts: the event doesn't bubble, so it is heard in capture.
+document.addEventListener('toggle', function (e) { details.turned(e.target); }, true);
 
 // ---- keys and clicks on the page ----
 
@@ -404,8 +411,9 @@ layer.hrvRules = {
 };
 
 // ---- start ----
-// What the page came with is marked before the tab listens for more.
+// What the page came with is marked before the tab listens for more, on a page laid out as you left it.
 
+details.dress(document);
 for (var id in copy.directives) syncMarker(id);
 for (var t in copy.threads) syncMarker(t);
 syncNotices(notices.list);
