@@ -7,6 +7,7 @@ import {
 import { offsetIn } from './domain/caret-spot.mjs';
 import { joinTurn, extendsThread, pastSent } from './domain/thread.mjs';
 import { readBoxSize, saveBoxSize } from './interface/box-size.mjs';
+import { getState, hearEvents, postAck, postDone, putChange } from './interface/gateway.mjs';
 import { keysFor, isModeKey, isPlaceKey, stepKey, markKey, typingSomewhere } from './interface/keys.mjs';
 import { createLayer } from './interface/layer.mjs';
 import {
@@ -305,14 +306,7 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
 
   function sendAck(change) {
     var failed = false;
-    fetch(location.pathname, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(ackBody(change.id))
-    }).then(function (res) {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
-    }).then(function (data) {
+    postAck(ackBody(change.id)).then(function (data) {
       settleAck(change.id);
       syncNotices(data.notices || []);
     }).catch(function (err) {
@@ -968,17 +962,11 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     change.span = startSave(change);
     var put = startSpan('PUT', change.span, { 'hrv.queued': unsent.length }, 'client');
     var apply = null;
-    var headers = { 'Content-Type': 'application/json' };
-    if (put) headers.traceparent = '00-' + put.traceId + '-' + put.spanId + '-01';
     var body = bodyFor(change);
-    fetch(location.pathname, putOptions(change, body, headers)).then(function (res) {
-      if (put) put.attributes['http.response.status_code'] = res.status;
+    putChange(body, outlives(change, body), put, function (status) {
+      if (put) put.attributes['http.response.status_code'] = status;
       endSpan(put);
       apply = startSpan('apply', change.span);
-      if (res.ok || res.status === 412) return res.json();
-      return res.text().then(function (t) {
-        throw new Error(t || ('HTTP ' + res.status));
-      });
     }).then(function (data) {
       if (!data.ok && typeof data.replies === 'number') {
         // A reply came in before this turn landed: catch up first, then send what's left of it.
@@ -1073,17 +1061,9 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   function sendDone(change) {
     var span = change.span;
     var body = doneBody(change.id, { session: change.opened.session, directive: change.opened.directive, saw: change.saw, ancestors: change.ancestors });
-    var headers = { 'Content-Type': 'application/json' };
-    if (span) headers.traceparent = '00-' + span.traceId + '-' + span.spanId + '-01';
     var failed = false;
-    fetch(location.pathname, {
-      method: 'POST',
-      headers: headers,
-      body: JSON.stringify(body)
-    }).then(function (res) {
-      if (span) span.attributes['http.response.status_code'] = res.status;
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
+    postDone(body, span, function (status) {
+      if (span) span.attributes['http.response.status_code'] = status;
     }).then(function (data) {
       if (span) span.attributes['hrv.announced'] = !!data.announced;
     }).catch(function (err) {
@@ -1105,21 +1085,17 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
   // saves, so the state it reads includes the tab's saves before it, and an answer to one of them
   // can't land on top of it.
   function listen() {
-    if (!window.EventSource) return;
-    var events = new EventSource(location.pathname);
-    events.addEventListener(CHANGE_EVENT, function (e) {
-      var heard;
-      try { heard = JSON.parse(e.data); } catch (err) { return; }
+    var handlers = {};
+    handlers[CHANGE_EVENT] = function (heard) {
       if (heard.version === version) return;
       addRefresh(heard.version);
       if (!saving && !saveTimer) saveNow();
-    });
+    };
     // An ack, from this tab or another: the notices now.
-    events.addEventListener(NOTICES_EVENT, function (e) {
-      var heard;
-      try { heard = JSON.parse(e.data); } catch (err) { return; }
+    handlers[NOTICES_EVENT] = function (heard) {
       syncNotices(heard.notices || []);
-    });
+    };
+    hearEvents(handlers);
   }
 
   // Queue a catch-up to the version named, or to whatever the file holds when version is null.
@@ -1140,14 +1116,8 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
       return saveNow();
     }
     var span = startSpan('refresh', null, { 'hrv.version.before': version || '', 'hrv.version.target': change.target || '' }, 'client');
-    var headers = { Accept: 'application/json' };
-    if (span) headers.traceparent = '00-' + span.traceId + '-' + span.spanId + '-01';
     var failed = false;
-    // since: the version the page shows, so the answer carries what to swap in.
-    fetch(location.pathname + '?since=' + encodeURIComponent(shown || 'none'), { headers: headers, cache: 'no-store' }).then(function (res) {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
-    }).then(function (state) {
+    getState(shown, span).then(function (state) {
       var caught = applyState(state, change.retry);
       if (span) {
         span.attributes['hrv.swapped'] = caught.swapped;
@@ -2629,14 +2599,9 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     return value;
   }
 
-  // The save that ends typing may be the page's last act, so its request outlives the page
-  // (keepalive). The browser refuses such a request once those on their way pass 64 KB in all, so
-  // a big one goes as a plain request, which a page that closes at once can still lose.
-  var KEEPALIVE_MAX = 60000;
-  function putOptions(change, body, headers) {
-    var options = { method: 'PUT', headers: headers, body: JSON.stringify(body) };
-    if (isTypedSave(change) && !body.draft && new Blob([options.body]).size < KEEPALIVE_MAX) options.keepalive = true;
-    return options;
+  // The save that ends typing may be the page's last act, so its request should outlive the page.
+  function outlives(change, body) {
+    return isTypedSave(change) && !body.draft;
   }
 
   document.addEventListener('input', function (e) {
@@ -2662,7 +2627,8 @@ import { icon, button, label, fieldAction, fit, setField, typeOver } from './int
     unsent = typed.concat(unsent.filter(function (c) { return typed.indexOf(c) < 0; }));
     saveNow();
     if (going) unsent.filter(isTypedSave).forEach(function (c) {
-      fetch(location.pathname, putOptions(c, bodyFor(c), { 'Content-Type': 'application/json' })).catch(function () {});
+      var body = bodyFor(c);
+      putChange(body, outlives(c, body)).catch(function () {});
     });
     updateDocket();
   }
