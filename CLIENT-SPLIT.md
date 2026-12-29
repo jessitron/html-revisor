@@ -67,7 +67,7 @@ const $1 = (function () { const { joinTurn, pastSent: past } = $0; /* body */ re
 
 `createSaveQueue` ports, each with a do-nothing default as in `domain/step-port.mjs`:
 
-- `server`: put, done, ack, state. `put(body, {outlive})`: the queue says which save ends typing and should outlive the page; the gateway decides whether it fits in a keepalive request
+- `server`: put, done, ack, state: the gateway's putChange, postDone, postAck and getState, in their shapes. The queue says which save ends typing and should outlive the page (`outlives` in main today); the gateway decides whether it fits in a keepalive request
 - `clock`: now, later, cancel
 - `trace`: start, event, text, end
 - `page`: has, ancestorsOf, fieldValue, isTyped, tagOf, htmlOf
@@ -80,14 +80,14 @@ Building a field's body changes the queue's state: fieldBody writes `sentValues`
 | Module | Functions moving in |
 |---|---|
 | `page.mjs` | readServed (the served JSON scripts); elementFor, noRevise, targetElement, isField, isPageField (takes `inLayer`), isTyped (both take the element), FIELD, fieldValue, follows, innerFirst, scopesOut, ancestorIds, describe, SPACE, isHidden, isCell, placeInPage, scrollToShow, returnFocus |
-| `scope-rules.mjs` | isScope, isTextScope, isLabel, isImage, canGoInPage, canSwitch, hasEditingState, editScope, and the tag lists. Takes `markdownOf(id)` |
-| `layer.mjs` | the layer; inLayer, layerOrigin, isTool, cropGap, makeCrop, positionCrop |
+| `scope-rules.mjs` | isScope, isTextScope, isLabel, isImage, canGoInPage, canSwitch, hasEditingState, editScope, and the tag lists: `createScopeRules(markdownOf)` |
+| `layer.mjs` | the layer; inLayer, layerOrigin, isTool, cropGap, makeCrop, positionCrop: `createLayer()` |
 | `placement.mjs` | arithmetic only: clamp, overlapMiddle, overlaps, markerSpot, and boxWidth and boxSpot, the width, side, left, top and notch math from positionBox; their constants |
 | `widgets.mjs` | icon, button, label, fieldAction, fit, setField, typeOver |
 | `keys.mjs` | `keysFor(platform)`: MAC and the key names, modeKey, isModeKey, isPlaceKey, stepKey, markKey, typingSomewhere |
-| `spans.mjs` | randomHex, clock, startSpan, addEvent, setText, endSpan, flushSpans |
-| `gateway.mjs` | the four fetches, the EventSource, traceparent; putOptions and KEEPALIVE_MAX. `put` calls back when headers arrive, before the body is read. The fifth fetch, finishTyping's as the page goes, is `put` with its answer and its failure ignored, and no traceparent |
-| `box-size.mjs` | readBoxSize, saveBoxSize |
+| `spans.mjs` | randomHex, clock; and startSpan, addEvent, setText, endSpan, flushSpans: `createSpans(path, tracing)` |
+| `gateway.mjs` | the requests, the EventSource, traceparent; putOptions and KEEPALIVE_MAX. `putChange(body, outlive, span, answered)`, `postDone(body, span, answered)`, `postAck(body)`, `getState(since, span)`, `hearEvents(handlers)`. `answered(status)` hears the headers arrive, before the body is read. finishTyping's request as the page goes is `putChange` with its answer and its failure ignored, and no span |
+| `box-size.mjs` | readBoxSize, `saveBoxSize(size)` |
 | `marks.mjs` | hover, markers, tip, notice marks: setHover, positionHover, positionMarkers, showTip, hideTip, positionTip, noticeMark, positionNotices, noticeElements, the drawing half of syncMarker and syncNotices |
 | `docket.mjs` | the docket's DOM, stepButton, updateDocket as `render(facts)`, showProblem, showNotice, replyArrived. The facts hold the counts (directiveCount, newReplyCount, the notices), the mode, and `saves`, which is the queue's typingUnsaved: a problem's words win over "saving…" |
 | `box-view.mjs` | openBox's DOM, grip, applyBoxSize, positionBox, threadView, showThread, syncBar's DOM, boxStatus, wrapTab, clearDirective, toEditButton |
@@ -197,10 +197,12 @@ Keep the quirk: `putChange` tests `'change' in change` before knowing the body i
 - `readServed(PAGE_DATA)` in `page.mjs` gives the served state, with `replying` and `tracing`. `isPageField(t, inLayer)` takes `inLayer`, still in main with `isTool`: once `layer.mjs` has them, both are interface, but the layer is made when `main.mjs` runs, so they stay arguments.
 - `main.mjs` measures and moves (positionBox, positionMarkers); `boxSpot` and `markerSpot` choose.
 
-**Stage 4. Gateways.**
-- Move `spans`, `gateway`, `box-size`, `layer`, `scope-rules`. The state machine stays in main and calls the gateway.
-- Protected by: client-sync, client.test, client-fields and browser-fields (keepalive, and the size past which a save goes without it), client-scope-rules (keep `layer.hrvRules`), telemetry.
-- Tests first, in the tab: span names, parents and attributes for a directive save, a Done, and a refresh, plus the `close box` event; a failed ack puts its mark back and says `ack failed`; a failed Done and a failed refresh leave the queue running; box size survives a reload and a double-click clears it.
+**Stage 4. Gateways.** Done: `layer`, `scope-rules`, `box-size`, `spans` and `gateway` are modules, and `main.mjs` makes no request of its own. The suite after it is 680 tests: 679 pass, 1 skipped.
+
+- `test/client-gateway.test.mjs` pins the spans and the requests that fail, for stage 5 too: an ack, a Done or a catch-up that fails leaves the queue as it should. `test/client-placement.test.mjs` has the box's dragged size.
+- `boxSize`, FIELD_MAX, applyBoxSize and grip stay in main until stage 8. `layer.hrvRules` is set in main.
+- The listeners that call flushSpans are in main, in their place in the order.
+- After an ack that fails, the queue waits for the next change; after a Done or a catch-up that fails, it goes on. A save that gets no answer goes back in the queue and waits; one refused lets it go on.
 
 **Stage 5. The sync engine.** The riskiest coupling and the best covered: client-sync, client-agent, client-fields, browser-fields, client.test's reply and spill tests, two text-in-place race tests. Three commits, suite green at each:
 - **5a.** Create `page-copy` and `notices`. Replace the loose variables with `copy.x` in place, then move the functions.
