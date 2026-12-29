@@ -35,13 +35,13 @@ export function createScopeRules(markdownOf) {
   }
 
   // An svg label: a <text> holding text alone, an editable scope. In edit mode its text edits in
-  // a field laid over it (askLabel). The rule is svgLabel in domain/scopes.mjs.
+  // a field laid over it (askLabel in asks.mjs). The rule is svgLabel in domain/scopes.mjs.
   function isLabel(id) {
     var el = elementFor(id);
     return !!el && isScope(id) && el.localName === 'text' && !!el.closest('svg') && el.children.length === 0 && !noRevise(el);
   }
 
-  // An image: in edit mode, its alt and src edit in a popover under it (askImage).
+  // An image: in edit mode, its alt and src edit in a popover under it (askImage in asks.mjs).
   function isImage(id) {
     var el = elementFor(id);
     return !!el && isScope(id) && el.localName === 'img' && !noRevise(el);

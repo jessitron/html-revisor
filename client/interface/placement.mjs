@@ -23,7 +23,7 @@ function overlapMiddle(a0, a1, b0, b1) {
 export const BOX_MARGIN = 8;   // between the box and the viewport edge
 var BOX_GAP = 16;     // between the element and the box: the crop gap, the notch, air
 var NOTCH_END = 12;   // the notch stays this far from the box's corners
-export const BOX_WIDTH = 320;   // until you drag it (grip)
+export const BOX_WIDTH = 320;   // until you drag it (grip in box-view.mjs)
 
 // The box's width in a window vw wide: the width it wants, or what fits.
 export function boxWidth(wanted, vw) {

@@ -100,9 +100,9 @@ export function mergeMarks(root, tag) {
 // Enter in a p types a newline into its text. The file's own whitespace went as the text came
 // in place (collapseSpace), so a newline there is one you typed, and a <br> is the file's.
 // While you edit, each save sends the newlines as <br>s, and the p stays one element under the
-// caret. When the edit is complete (the box closes, ⌘/, or ⌘\), one more save sends them as
-// newlines with paragraphs: true, and the server makes a div with a p for each line, with this
-// p's ID. Until its answer the text stays out of place: it's no p in the file any more.
+// caret. When the edit is complete (the box closes, ⌘/, or ⌘\), finishText in editing.mjs sends
+// them as newlines with paragraphs: true, and the server makes a div with a p for each line, with
+// this p's ID. Until its answer the text stays out of place: it's no p in the file any more.
 export function draftHtml(el) {
   if (el.localName !== 'p' || el.textContent.indexOf('\n') < 0) return el.innerHTML;
   var copy = el.cloneNode(true);

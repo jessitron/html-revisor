@@ -4,9 +4,10 @@ import { icon, button } from './widgets.mjs';
 var EDIT_MODE = 'edit mode', DIRECTIVE_MODE = 'directive mode';
 
 // Bottom right of the window. It counts the directives, steps through them in document order,
-// and holds a save error or the stale-file warning. Rows below it count new replies and
-// changes (the notices). It names the mode, then the key that switches it and the mode it
-// goes to, "⌘\ directive mode"; a click on its first row switches it, as ⌘\ and m do. A click on a row below goes to that row's first.
+// and holds a save error, or what happened to the open box's element. Rows below it count new
+// replies and changes (the notices). It names the mode, then the key that switches it and the
+// mode it goes to, "⌘\ directive mode"; a click on its first row switches it, as ⌘\ and m do. A
+// click on a row below goes to that row's first.
 //
 // Adds it to the layer. modeKey(): what the key that switches is called here.
 // ports, what the docket tells:
@@ -16,7 +17,7 @@ var EDIT_MODE = 'edit mode', DIRECTIVE_MODE = 'directive mode';
 //   firstReply(), firstChange()   to the first of a row
 //   seenAll()        every change is seen
 export function createDocket(layer, modeKey, ports) {
-  var problem = null;       // the save error or stale warning the docket shows, if any
+  var problem = null;       // what the docket's message says, if anything: a save error, or a notice
 
   var docket = document.createElement('div');
   docket.className = 'hrv-docket';
@@ -60,7 +61,8 @@ export function createDocket(layer, modeKey, ports) {
   docket.appendChild(stepButton('↑', 'Previous new reply', -1, 'replies')).classList.add('hrv-row2');
   docket.appendChild(stepButton('↓', 'Next new reply', 1, 'replies')).classList.add('hrv-row2');
   // The third row counts the notices, content changed since you last saw it, steps through
-  // them, goes to the first on a click, and acks them all with its check. It shows only when there is one.
+  // them, goes to the first on a click, and acks them all with its check. It shows only when
+  // there is one.
   var changesMain = document.createElement('div');
   changesMain.className = 'hrv-docket-main hrv-row3';
   var changesIcon = document.createElement('span');
@@ -124,7 +126,8 @@ export function createDocket(layer, modeKey, ports) {
     ports.update();
   }
 
-  var problemIsNotice = false;   // the docket shows a notice, not an error
+  // The message is a notice, what happened to the open box's element, and not an error.
+  var problemIsNotice = false;
 
   function showProblem(text, isNotice) {
     problem = text;

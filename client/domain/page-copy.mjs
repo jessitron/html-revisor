@@ -19,7 +19,7 @@ export function createPageCopy(served) {
   var heldBases = {};       // id -> true: elements whose base stays as the tab had it until the box closes
   // id -> true: elements held for a box now closed. The page shows their old content until the
   // catch-up behind Done swaps the new in, so a save's answer that lands first, as when Done
-  // follows a keystroke, leaves their bases old. Taking its bases made the swap look done.
+  // follows a keystroke, leaves their bases old. With its bases, the swap would look done.
   var staleBases = {};
 
   function hasText(id) {

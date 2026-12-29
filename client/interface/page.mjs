@@ -46,7 +46,7 @@ export function targetElement(node) {
 
 export const SPACE = /[ \t\n\r\f]+/g;   // the whitespace HTML collapses; not U+00A0
 
-// What the header calls the element: its tag, then the start of its text.
+// What the box and its bar call the element: its tag, then the start of its text.
 // An element with no text falls back to its alt, aria-label, or title.
 export function describe(el) {
   var text = (el.textContent || '').replace(SPACE, ' ').trim() ||

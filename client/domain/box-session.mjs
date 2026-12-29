@@ -32,7 +32,7 @@ export function createBoxSession(copy, { replying = false, tagOf = function () {
   }
 
   // The box is gone. What the file did under it (behind, held, movedTo) and what was refused
-  // stay, for closeBox to tell of and clear.
+  // stay, for closeBox (box.mjs) to tell of and clear.
   function drop() {
     session.id = null;
     session.tucked = false;

@@ -28,6 +28,9 @@ export function createAnswers(copy, queue, ports) {
   var heldHtml = {};        // id -> the answer to an html save, for the page once its text leaves place
 
   // A PUT landed: the page, the box, and the docket take its answer. body is what it sent.
+  // The order matters. First the element: its bases, its directive and where that landed, its new
+  // HTML, and the marks. Then the versions: copy.version and copy.shown are compared with the
+  // file before the save, and only then move on. Last, the docket and the box say how it went.
   function answered(change, data, body) {
     copy.takeBases(data.bases);
     if (change.kind === 'directive') copy.savedDirectives[change.id] = body.directive;
@@ -153,7 +156,7 @@ export function createAnswers(copy, queue, ports) {
       for (var k in m) ids[k] = true;
     });
     for (var id in ids) {
-      var there = !!elementFor(id);   // an element new to the file shows after a reload
+      var there = !!elementFor(id);   // not when the swap that brings it is held
       var directive = there ? state.directives[id] : undefined;
       var thread = there ? state.threads[id] : undefined;
       var threadNow = JSON.stringify(thread || null) !== JSON.stringify(copy.threads[id] || null);

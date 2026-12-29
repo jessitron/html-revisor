@@ -153,8 +153,8 @@ export function createBox(copy, queue, ports) {
   // tucked: edit mode's click on an editable scope. The box opens out of sight, its session
   // running, and the scope is in its editing state: a text scope's text in place with the caret
   // where the click landed (spot), any other scope's markdown in the page, the caret at the
-  // same words. The scope's
-  // tag's ✎ ⌘\ shows the box, in directive mode. Otherwise focus goes to the directive.
+  // same words. The ✎ ⌘\ on the scope's tag shows the box, in directive mode.
+  // Otherwise focus goes to the directive.
   // Open on the same element, a tucked box stays tucked, and the edit goes on.
   function openBox(id, hit, spot, tucked) {
     if (view.box && session.id === id) {

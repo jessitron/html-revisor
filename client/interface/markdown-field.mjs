@@ -102,8 +102,7 @@ export function createMarkdownField(ports) {
 
   // The field sits just before its element, in its stand-in cell for a cell, and the element
   // hides. A save's answer and a swap put in a new element, or move nodes around the field; this
-  // puts it back.
-  // el: the box's element. spill: the elements its last save made beside it, or null for one gone.
+  // puts it back. el: the box's element. spill: the elements its last save made beside it, or null for one gone.
   function seat(el, spill) {
     var seated = standIn || field;
     var typing = document.activeElement === field;

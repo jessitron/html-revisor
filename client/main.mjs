@@ -1,6 +1,10 @@
-// html-revisor client. Directives live in the file on disk; this script edits them through PUT,
-// and tells the server when a box closes (Done) through POST. An event stream from the server
-// tells it when the file changes, and it catches up (Live notice).
+// html-revisor's client: the wiring. The server joins this module, and those it imports, into the
+// one script of each page it serves. It reads what the server put in the page, makes each part,
+// connects them through their ports, adds the page's listeners, and starts. Tier I.
+//
+// Directives live in the file on disk. The tab changes them and the content with PUTs, tells the
+// server when a box closes (Done) with a POST, and hears on an event stream that the file
+// changed, and catches up.
 import { PAGE_DATA, SPANS_PATH, CHANGE_EVENT, NOTICES_EVENT } from '../domain/protocol.mjs';
 import { createAnswers } from './answers.mjs';
 import { createBox } from './box.mjs';
@@ -70,6 +74,10 @@ var queue = createSaveQueue(copy, {
   }
 });
 
+// The layer's children stand in the order they are made: the hover crop, the selected crop, the
+// tip, the docket, then markers, check tiles, and notices' crops as they come, and last the open
+// box's editing tag and the box. With the same z-index (client.css), the later one is on top. So
+// the marks are made before the docket.
 const { layer, inLayer, isTool, layerOrigin, makeCrop, positionCrop } = createLayer();
 
 // What the tool shows beside and around the page's elements.
@@ -144,6 +152,11 @@ var answers = createAnswers(copy, queue, {
   setDirective: setDirective, scheduleSave: scheduleSave, schedulePosition: schedulePosition,
   setText: setText, inLayer: inLayer, isTool: isTool
 });
+
+// ---- the page's listeners ----
+// From here on, the order they are added in is behavior: two that hear one event at the same
+// place run in that order. In the test tab, which has no capture phase, it is the whole order.
+// Editing and stepping make handlers and add none themselves, so the order is all in this file.
 
 // ---- hover ----
 
@@ -390,6 +403,7 @@ layer.hrvRules = {
 };
 
 // ---- start ----
+// What the page came with is marked before the tab listens for more.
 
 for (var id in copy.directives) syncMarker(id);
 for (var t in copy.threads) syncMarker(t);

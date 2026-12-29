@@ -7,7 +7,7 @@ import { changeBody, doneBody, ackBody } from '../../domain/protocol.mjs';
 var unanswered = function () { return new Promise(function () {}); };
 var nothing = function () { return null; };
 var NO_PORTS = {
-  // The requests, as in the gateway: put(body, outlive, span, answered), done(body, span, answered),
+  // The requests, as in interface/gateway.mjs: put(body, outlive, span, answered), done(body, span, answered),
   // ack(body), state(since, span). Each gives a promise of the answer.
   server: { put: unanswered, done: unanswered, ack: unanswered, state: unanswered },
   // now(), later(f, ms), which gives a timer, and cancel(timer).
@@ -44,7 +44,9 @@ export function createSaveQueue(copy, ports = {}) {
   const told = Object.assign({}, NO_PORTS.told, ports.told);
 
   var queue = {
-    unsent: [],             // changes not yet sent, oldest first: {kind: 'directive'|'markdown'|'done', id}
+    // What waits, oldest first: {kind, id, ...}. kind is a change's (directive, markdown, html,
+    // attributes, resolve, or field), or done, ack, or refresh, a catch-up, which has no id.
+    unsent: [],
     inFlight: null,         // the change the PUT in flight carries
     // What each change's body takes, as its request goes out:
     edits: {},              // id -> markdown typed for an editable scope in this tab, not yet answered
@@ -162,6 +164,7 @@ export function createSaveQueue(copy, ports = {}) {
     if (change.kind === 'done') return sendDone(change);
     if (change.kind === 'refresh') return refresh(change);
     if (change.kind === 'ack') return sendAck(change);
+    // A field that left the page has no value to send: no request goes out, and the queue goes on.
     if (change.kind === 'field' && !page.has(change.id)) {
       saving = false;
       refused(change, 'that element is gone from the page');
@@ -202,7 +205,7 @@ export function createSaveQueue(copy, ports = {}) {
       trace.end(apply);
       trace.end(change.span, failed);
       saving = false;
-      queue.inFlight = null;
+      queue.inFlight = null;   // before settled: who hears it asks the queue what is still to save
       told.settled(change);
       // No answer: the next edit tries again. A refusal is an answer: the queue goes on.
       if (!unreachable) saveNow();
@@ -233,8 +236,8 @@ export function createSaveQueue(copy, ports = {}) {
 
   // Done: tell the server the box session ended, with the directive the box opened with and the
   // version of the element it showed. It goes out after the box's changes, so the server has
-  // every one of them, and announces what the session did. Its span,
-  // started when the box closed, ends with whether the server announced.
+  // every one of them, and announces what the session did. Its span, started when the box closed,
+  // ends with whether the server announced.
   function sendDone(change) {
     var span = change.span;
     var body = doneBody(change.id, { session: change.opened.session, directive: change.opened.directive, saw: change.saw, ancestors: change.ancestors });
@@ -270,7 +273,7 @@ export function createSaveQueue(copy, ports = {}) {
       told.problem(failed);
     }).then(function () {
       saving = false;
-      if (!failed) saveNow();
+      if (!failed) saveNow();   // failed, the next change starts the queue again
     });
   }
 
@@ -345,7 +348,8 @@ export function createSaveQueue(copy, ports = {}) {
     queue.unsent.unshift({ kind: 'directive', id: id, session: session, edits: 1, firstEdit: t, lastEdit: t });
   }
 
-  // A scope's own element went, and the element to holds it now: its changes go there.
+  // A scope's own element went, and the element to holds it now: its changes go there. A field is
+  // no scope, so drafts and sentValues stay as they are.
   function moveId(from, to) {
     if (from in queue.edits) queue.edits[to] = queue.edits[from];
     delete queue.edits[from];

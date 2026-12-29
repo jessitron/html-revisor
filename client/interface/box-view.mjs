@@ -165,8 +165,8 @@ export function createBoxView(layer, keys, ports) {
   }
 
   // The thread's turns above your field, [{agent, text}] with {working: true} last while the agent
-  // works on yours; the field's words, and Resolve beside Done. Scrolled to the end,
-  // where the newest turn is. While the agent works, the box's icon is its three squares.
+  // works on yours; the field's words, and Resolve beside Done. Scrolled to the end, where the
+  // newest turn is. While the agent works, the box's icon is its three squares.
   function showThread(turns, working) {
     var view = turns.length ? threadView(turns) : null;
     headIcon.classList.toggle('hrv-icon-working', working);
@@ -209,8 +209,9 @@ export function createBoxView(layer, keys, ports) {
     typeOver(ta, '');
   }
 
-  // Tab and Shift-Tab go round the box's fields and buttons in order, Clear,
-  // Directive (You, in a thread), Resolve in a thread, Done, and wrap at the ends. Esc is the way out. A hidden action takes no stop.
+  // Tab and Shift-Tab go round the box's fields and buttons in order, Clear, Directive (You, in
+  // a thread), Resolve in a thread, Done, and wrap at the ends. Esc is the way out. A hidden
+  // action takes no stop.
   function wrapTab(e) {
     if (e.key !== 'Tab' || e.altKey || e.metaKey || e.ctrlKey) return;
     var stops = Array.prototype.filter.call(box.querySelectorAll('textarea, button:not([tabindex="-1"])'), function (s) {

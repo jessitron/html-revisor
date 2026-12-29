@@ -174,10 +174,8 @@ export function createMarks({ layer, layerOrigin, makeCrop, positionCrop }, port
 
   // Content that changed since you last saw it wears green crop marks, and a check tile placed
   // as a marker is (positionMarkers), beside the element's marker when it has one. Clicking the
-  // tile acks the notice:
-  // the mark goes at once, and the server's answer is the truth. An element the tab doesn't have
-  // (new on disk, shown after a reload) wears none; one whose content changed on disk wears its
-  // mark over what the tab still shows.
+  // tile acks the notice: the mark goes at once, and the server's answer is the truth. An element
+  // the tab doesn't have wears none.
 
   // Mark what the notices name. list: [{id}], in document order.
   function syncNotices(list) {

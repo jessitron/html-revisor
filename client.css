@@ -309,7 +309,7 @@ td#hrv-stand-in, th#hrv-stand-in { padding: 0 !important; }
 :is(#hrv-layer, .hrv-layer) .hrv-editing .hrv-btn { padding: 0; font-size: 12px; }
 
 /* The docket: bottom right of the window. Icon, count, and mode switch the mode; the arrows step through
-   the directives. A save error or the stale-file warning sits on top, in the error color. */
+   the directives. A save error, or what happened to the open box's element, sits on top, in the error color. */
 :is(#hrv-layer, .hrv-layer) .hrv-docket {
   position: fixed; right: 16px; bottom: 16px; z-index: 1; display: flex; flex-wrap: wrap; max-width: 400px;
   background: var(--hrv-surface); box-shadow: var(--hrv-material);
